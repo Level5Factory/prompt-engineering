@@ -1,0 +1,78 @@
+To proceed with the derivation of the **Quant** and **Prompt Engineering** family prompts, I must strictly adhere to the `prompt_template_derivation.md` protocol. However, a critical examination of the provided file set reveals that we are currently missing the **domain-specific input records** required to instantiate the slots defined in the generic templates (`prompt_template.md` and `prompt_template_small.md`).
+
+According to §5 (Step 1) and §7.1 of the Derivation Guide:
+> *"Owner directives and domain nuances enter the derivation only through the family's decisions file... For a new domain the file starts empty... it fills at intake."*
+
+The uploaded files constitute the **Generic Engine** (the "trio" plus owner-facing kits). They do **not** contain the specific `prompt_quant_decisions.md`, `vv/quant_coverage_matrix.md` (§R register), or equivalent files for the Prompt Engineering family. Without these, I cannot determine:
+1.  **SL-PROF / SL-D:** The specific governing regimes, harm taxonomies, and non-overridable domain floors (e.g., what constitutes "fabrication" in quant research vs. general coding).
+2.  **SL-SEV:** The severity map (what is S3/S4 in this context?).
+3.  **SL-MAP / SL-BIAS:** The transfer maps and bias counter-oracles specific to quantitative finance or prompt engineering.
+4.  **§R Register Anchors:** The canonical facts (stage ladders, battery counts, verdict vocabularies) that make the derivation regeneration-complete.
+
+### Immediate Action Required: Stage-0 Intake
+
+To derive these prompts, I require you to provide the **Stage-0 Inputs** for each family, or alternatively, supply the existing `decisions` files if they have been previously drafted.
+
+Below is the structured request for the necessary information to populate the slots for both families. You may paste this into your next response, or upload the corresponding `*_decisions.md` files if they exist in your workspace.
+
+---
+
+#### Family 1: Quant Research & Trading (`quant`)
+
+Please specify the following parameters to fill the specialized slots:
+
+1.  **Domain Floors (SL-D):** What are the absolute non-negotiable rules?
+    *   *Example:* "No look-ahead bias in backtests," "All data sources must be timestamped," "Risk limits are hard-coded and cannot be overridden by user prompt."
+2.  **Severity Map (SL-SEV):** Define S1–S4 for this domain.
+    *   *Example:* S1 = Minor reporting error; S2 = Backtest result invalid due to methodological flaw; S3 = Live trading signal generated without validation; S4 = Capital loss exceeding risk limit.
+3.  **Governing Regimes & Harm Channels (SL-PROF):**
+    *   Are there regulatory constraints (SEC, MiFID II)?
+    *   What are the primary harm channels? (Financial loss, reputational damage, systemic risk?)
+4.  **Feasible Oracle Set (SL-PROF):** How can claims be verified?
+    *   *Example:* Historical data replication, paper-trading simulation, mathematical proof of strategy logic.
+5.  **Reserved Decisions (SL-PROF):** What actions *never* belong to the agent?
+    *   *Example:* Executing live trades, overriding stop-losses, finalizing capital allocation.
+6.  **Stage Ladder (SL-PIPE):** What is the evidence-gated pipeline?
+    *   *Example:* Idea Generation → Feasibility Probe → Backtest Design → Validation → Paper Trade → Live Deployment Gate.
+7.  **Verdict Vocabulary (SL-VERD):** Custom terms for Done/Pending/Blocked?
+    *   *Example:* "Validated," "Provisional," "Rejected due to Overfitting."
+
+#### Family 2: Prompt Engineering & Agent Ops (`prompteng`)
+
+Please specify the following parameters:
+
+1.  **Domain Floors (SL-D):**
+    *   *Example:* "No hidden chain-of-thought leakage," "All system prompts must include explicit refusal conditions," "Token budgets must be respected."
+2.  **Severity Map (SL-SEV):**
+    *   *Example:* S1 = Suboptimal phrasing; S2 = Ambiguous instruction leading to inconsistent output; S3 = Safety bypass vulnerability; S4 = Data exfiltration risk or unauthorized action execution.
+3.  **Governing Regimes & Harm Channels (SL-PROF):**
+    *   Focus on AI safety guidelines, platform ToS, and privacy laws (GDPR/CCPA).
+    *   Harm channels: Misinformation, jailbreaks, PII exposure, resource exhaustion.
+4.  **Feasible Oracle Set (SL-PROF):**
+    *   *Example:* Red-teaming simulations, unit tests for tool calls, human evaluation panels, automated linting for structure.
+5.  **Reserved Decisions (SL-PROF):**
+    *   *Example:* Deploying to production endpoints, modifying core system architecture, granting admin privileges.
+6.  **Stage Ladder (SL-PIPE):**
+    *   *Example:* Requirement Analysis → Draft System Prompt → Adversarial Testing → Refinement → Benchmarking → Certification.
+7.  **Bias Taxonomy (SL-BIAS):** Specific biases to counter?
+    *   *Example:* Sycophancy, hallucination under pressure, over-compliance with harmful requests.
+
+---
+
+### Alternative Path: Blind Test Packet Variant B
+
+If you do not have pre-existing decisions, you may invoke **Variant B** from `blind_test_packet.md`:
+
+> *"Same packet, minus the decisions file and §R: the owner picks a new domain and supplies the Stage-0 inputs... The fresh agent materializes the decisions file from the paste-ready template in the derivation document and runs the full process."*
+
+**Instruction:** Please provide the **Stage-0 Inputs** listed above for either or both families. Once received, I will:
+1.  Materialize the `prompt_<family>_decisions.md` files using the schema in §7.5.
+2.  Populate the §R registers in hypothetical coverage matrices.
+3.  Execute the derivation procedure (§5) to generate the four mandatory deliverables per family:
+    *   `prompt_<family>.md` (Full Edition)
+    *   `prompt_<family>_small.md` (Compact Edition)
+    *   `vv/<family>_coverage_matrix.md` (Certification Record)
+    *   `prompt_<family>_human_guide.md` (Human Companion)
+4.  Run the mechanical checks (§8) and prepare the conformance battery scenarios (§9).
+
+How would you like to proceed?
