@@ -62,7 +62,7 @@ The plugin runs `python3`, which has to be 3.11 or later, and takes about 0.1 s 
 - At the start of a session the agent gets the list of prompts, so that it can read one that the words of a message did not bring in, and the values of each context.
 - After the conversation was compacted, the prompts that always apply and those for the context are given again at once.
 - Claude Code's [documentation](https://code.claude.com/docs/en/hooks) names no hook for a conversation that you rewind. The agent has then lost the prompts given after that point, and prompteng counts them as given. Run `/compact` after a rewind, and what applies is given again. Otherwise that happens after ten messages.
-- A session can run in a folder above several repositories, as cloud sessions do. Then the prompts come from the ones that a message names, or else from those that the agent has worked in since the message before. Another one gives its prompts when the agent first uses a tool there. While nothing tells which it is about, a message brings the prompts of all. The strictest verifier decides, also about a message that names another repository. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. A repository that is fetched later stays out of it, unless you name its own folder. Until then its `unavailable` setting applies, as for one that gives no answer. With `"deny"` that holds back every step of the session, whichever repository it is in.
+- A session can run in a folder above several repositories, as cloud sessions do. Then the prompts come from the ones that a message names, or else from those that the agent has worked in since the message before. Another one gives its prompts when the agent first uses a tool there. While nothing tells which it is about, a message brings the prompts of all. The folder's own prompts, if it has any, are looked through for every message. The strictest verifier decides, also about a message that names another repository. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. A repository that is fetched later stays out of it, unless you name its own folder. Until then its `unavailable` setting applies, as for one that gives no answer. With `"deny"` that holds back every step of the session, whichever repository it is in.
 - An allowed action still goes through your usual permissions. The verifier can hold an action back, and never approves one for you.
 - A response that the verifier denies goes back to the agent once. If it is denied again, the turn ends and you see why.
 
@@ -70,7 +70,7 @@ Without the plugin, put the events of [`hooks/hooks.json`](hooks/hooks.json) in 
 
 ### Any agent that speaks MCP
 
-`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then run `prompteng mcp` in the project's folder as a server over standard input and output. It offers `list_prompts`, `prepend_prompts` and `verify`. `prepend_prompts` returns only the prompts, as the agent has the message already. Here the agent has to call them itself; nothing forces it to.
+`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then run `prompteng mcp` in the project's folder as a server over standard input and output. It offers `list_prompts`, `prepend_prompts` and `verify`. `prepend_prompts` returns only the prompts, as the agent has the message already. Here the agent has to call these tools itself; nothing forces it to.
 
 ### Anything else
 
@@ -120,7 +120,7 @@ Words are a rough guide: they miss a prompt that says the same thing in other wo
 ```toml
 library = "prompts"     # the folder of prompts, or a list: your own first, then shared ones
 budget = 8000           # characters of prompts per message, at most
-limit = 5               # prompts per message that were found by its words or by a `when` phrase
+limit = 5               # prompts per message that its words or a `when` phrase found, also those it only names
 
 [context]               # names of your own, each with the label of the line that gives it in a message
 stage = "STAGE"

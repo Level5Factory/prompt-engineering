@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable
+from collections import deque
+from collections.abc import Iterable, Iterator
 from contextlib import suppress
+from itertools import islice
 from pathlib import Path
 
-from .config import DEFAULT_LIBRARY, FILE, nearest
+from .config import DEFAULT_LIBRARY, FILE, ConfigError, find, nearest
 from .library import holds_prompts
-from .session import add_lines, clear_unused, read_lines, state_file
+from .session import add_lines, read_lines, state_file
 
 _OWN = ["."]  # what is kept in place of the projects, where the session's own folder is the one
 TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
@@ -18,13 +20,23 @@ _QUOTED = re.compile(r"""["']([^"'\n]+)["']""")
 _BARE = re.compile(r"""[^\s"'`;|&(){}<>=,:]+""")
 _LONGEST_PATH = 4096  # a longer text is most likely what a file is to hold
 _LOOKED_AT = 20_000  # characters of a command: this runs at every action
+_FIELDS = 200  # texts of one tool's input, for the same reason
 
 
-def _uses_prompteng(folder: Path) -> bool:
+def _uses_prompteng(folder: Path, above: bool = False) -> bool:
+    """Whether a folder has settings, also `above` it, or prompts."""
     try:
-        return (folder / FILE).is_file() or holds_prompts(folder / DEFAULT_LIBRARY)
+        return bool(nearest(folder) if above else (folder / FILE).is_file()) or holds_prompts(folder / DEFAULT_LIBRARY)
     except OSError:
         return True  # it cannot be read, so it is asked like the others, and says why
+
+
+def _only_prompts_of(folder: Path, taken: set[Path]) -> bool:
+    """Whether it has no settings, and its prompts are among those that another project has `taken` already."""
+    try:
+        return not (folder / FILE).is_file() and (folder / DEFAULT_LIBRARY).resolve() in taken
+    except (OSError, RuntimeError):  # closed to us, or a link that leads to itself
+        return False
 
 
 def _approved() -> list[Path]:
@@ -39,6 +51,19 @@ def trusted(project: Path) -> bool:
 def touched(project: Path, text: str) -> bool:
     """Whether a message names a project's folder. `app.py` is a file, and does not name `app`."""
     return bool(re.search(rf"(?<![\w-]){re.escape(project.name)}(?![\w-]|\.(?!git\b)\w)", text, re.IGNORECASE))
+
+
+def _texts(name: str, value: object) -> Iterator[tuple[str, str]]:
+    """Every text in what a tool was given, also in lists and objects, with the name it stands under."""
+    waiting = deque([(name, value)])
+    while waiting:
+        name, value = waiting.popleft()
+        if isinstance(value, str):
+            yield name, value
+        elif isinstance(value, dict):
+            waiting.extend(value.items())
+        elif isinstance(value, list):
+            waiting.extend((name, each) for each in value)
 
 
 def _paths(text: str, folder: Path) -> set[str]:
@@ -59,7 +84,7 @@ class Workspace:
     So a file of JSON lines keeps which were there when the session began. It is only ever added
     to, and also says in which of them the agent works, and which had a verifier. A session that
     began in a project stays with that one, as another branch can take its settings away for a while.
-    Settings that appear above several projects later take the place of none that had a verifier.
+    One that began above several stays with those, and settings that appear above them come in addition.
     """
 
     def __init__(self, folder: Path, payload: dict, settings: Path | None = None) -> None:
@@ -106,31 +131,41 @@ class Workspace:
 
     def _find(self) -> list[Path]:
         folder = self.folder
-        own = nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY)
-        if own and not any(place != str(folder) for place in self.had):
-            if not self._known:
-                self._known = _OWN
-                self._keep(self._known)
-            return [folder]
+        own = [folder] if _uses_prompteng(folder, above=True) else []
+        if own and self._known is None:
+            self._known = _OWN
+            self._keep(self._known)
         if self._known == _OWN:
-            return []
+            return own
         if folder == Path.home().resolve():
-            return []  # not a place for one session's repositories, and some systems guard what is in it
+            return own  # not a place for one session's repositories, and some systems guard what is in it
         if not os.access(folder, os.R_OK | os.X_OK):
-            return []  # removed since the session began, or closed to us
+            return own  # removed since the session began, or closed to us
         below = (child for child in sorted(folder.iterdir()) if os.access(child, os.R_OK | os.X_OK) and child.is_dir())
         found = [child for child in below if _uses_prompteng(child)]
-        if not self._file:
-            return found
         if self._known is None:
+            if not self._file:
+                return found
             self._known = [place.name for place in found]
             self._keep(self._known)
-            clear_unused()
-        return [place for place in found if place.name in self._known or place.resolve() in _approved()]
+        taken: set[Path] = set()  # prompts below that the folder's own settings bring in already
+        if own:
+            with suppress(ConfigError, OSError, RuntimeError):  # it says so when it answers
+                taken = {library.resolve() for library in find(folder).libraries}
+        return own + [
+            place
+            for place in found
+            if (place.name in self._known or place.resolve() in _approved())
+            and not _only_prompts_of(place, taken)
+        ]
+
+    def _below(self) -> list[Path]:
+        """The projects without the folder that holds them, as whatever the agent does there is inside that one."""
+        return [place for place in self.projects if place != self.folder]
 
     def at_work(self) -> list[str]:
-        """The names of the projects that the agent works in, as far as that is known."""
-        there = {place.name for place in self.projects}  # the agent can have removed one since
+        """The names of the projects below the folder that the agent works in, as far as that is known."""
+        there = {place.name for place in self._below()}  # the agent can have removed one since
         return [name for name in self._now if name in there] or [name for name in self._before if name in there]
 
     def message(self, named: Iterable[str]) -> None:
@@ -142,8 +177,7 @@ class Workspace:
 
     def keep_uncompacted(self, opened: Iterable[str], compacted: bool) -> None:
         """Remember which projects have not been told that the agent has only a summary of what they gave it."""
-        own = [self._settings or self.folder] if self._settings or self._known == _OWN else []
-        every = own or [self.folder / name for name in self._known or ()]
+        every = [self._settings or self.folder, *(self.folder / name for name in self._known or ())]
         left = {*self.uncompacted, *(str(place) for place in every if compacted)}.difference(opened)
         if left != set(self.uncompacted):
             self._keep({"uncompacted": sorted(left)})
@@ -154,16 +188,14 @@ class Workspace:
 
     def works_in(self, payload: dict) -> list[str]:
         """The names of those that a tool was just used in: that it was given the name of, or the folder it ran in."""
-        given = payload.get("tool_input")
-        fields = given.items() if isinstance(given, dict) else ()
         folder = Path(payload.get("cwd") or self.folder)
         paths: set[str] = set()
-        for name, text in fields:
+        for name, text in islice(_texts("", payload.get("tool_input")), _FIELDS):
             # A text of several lines is also most likely what a file is to hold, unless it is a command.
-            if isinstance(text, str) and (name == "command" or len(text) <= _LONGEST_PATH and "\n" not in text):
+            if name == "command" or len(text) <= _LONGEST_PATH and "\n" not in text:
                 paths |= _paths(text[:_LOOKED_AT], folder)
         names = []
-        for place in self.projects:
+        for place in self._below():
             ways = self._ways(place)
             inside = tuple(way + os.sep for way in ways)
             if folder.resolve().is_relative_to(place.resolve()) or any(

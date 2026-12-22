@@ -17,7 +17,7 @@ from .choose import divide, prepend, render
 from .context import Context, ContextError, describe, from_pairs
 from .library import LibraryError, Prompt, is_prompt, load, load_file, missing
 from .session import Session, session_here
-from .split import SIZE, apply, front_matter, plan, split_text
+from .split import SIZE, apply, front_matter, plan, split_text, to_lines
 
 
 def _split(args: argparse.Namespace, config: settings.Config) -> int:
@@ -72,11 +72,16 @@ def _split_one(
         if folder == name and (config.root / other).is_file() and not args.force:
             raise LibraryError(f"{config.library / name} already holds {other}; pass --name to keep {source} apart")
     changes = plan(prompts, config.library / name, args.always)
+    ids = {prompt.id for prompt in changes.prompts}
+    moved = {prompt.id: prompt.path for prompt in changes.remove if prompt.id in ids}
+    for prompt in changes.stray:
+        print(f"note: {prompt.path} is {prompt.id}, which is not in {source}. If it was split from there, delete it")
     if args.check:
         for prompt in changes.write:
-            print(f"out of date: {prompt.id}")
+            print(f"in the wrong place: {moved[prompt.id]}" if prompt.id in moved else f"out of date: {prompt.id}")
         for prompt in changes.remove:
-            print(f"no longer in {source}: {prompt.id}")
+            if prompt.id not in moved:
+                print(f"no longer in {source}: {prompt.id}")
         return int(bool(changes.write or changes.remove))
     if changes.edited and not args.force:
         names = ", ".join(prompt.id for prompt in changes.edited)
@@ -86,10 +91,12 @@ def _split_one(
         f"{source}: {len(prompts)} prompts in {config.library / name} "
         f"({len(changes.write)} written, {len(changes.remove)} removed)"
     )
+    for path_before in moved.values():
+        print(f"note: {path_before} was in the wrong place and is moved back")
     for folder, other in others:
         if folder != name and not (config.root / other).is_file():
             print(f"note: {other} is gone, but its prompts are still in use. If it was moved, delete {config.library / folder}")
-    if skipped := front_matter(text.splitlines()):
+    if skipped := front_matter(to_lines(text)):
         print(f"note: lines 1-{skipped} are the file's own settings and were left out")
     for prompt, now in changes.dropped:
         said, says = _settings(prompt) or "nothing", _settings(now) or "nothing" if now else "its text is gone"

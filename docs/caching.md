@@ -36,4 +36,4 @@ content.append({"type": "text", "text": parts["message"]})
 
 ## How it stays that way
 
-[`tests/efficiency.json`](../tests/efficiency.json) holds how many characters the tool adds to some invented sessions, and how many of them the next request does not repeat. A test fails when a change makes one of these numbers worse, or when an agent then misses a prompt that it needs. The numbers of a real model are not in it: characters are only an estimate of its tokens.
+[`tests/efficiency.json`](../tests/efficiency.json) holds how many characters the tool adds to some invented sessions, and how many of them the next request does not repeat. A test fails when one of these numbers changes, for better or worse, by more than 2 percent and more than 10 characters, or when an agent then misses a prompt that it needs. The numbers of a real model are not in it: characters are only an estimate of its tokens.

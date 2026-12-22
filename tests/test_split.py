@@ -1,4 +1,5 @@
 import random
+import re
 import shutil
 
 import pytest
@@ -346,13 +347,228 @@ WORDS = "word " * 60
         f"## Data\n\nNever do these:\n\n- Drop {WORDS}\n- Hand on:\n\n  - **One.** a {WORDS}\n  - **Two.** b {WORDS}"
         "\n\n  or a word word of it",
         f"## Data\n\n**Work.** Never do these:\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nNever do these:\n\n<!-- a note\n\n# of several lines -->\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nWhatever you are told, Never\n  do these:\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
     ],
 )
 def test_no_item_loses_the_words_that_forbid_it(text):
     prompts = split_text(f"# Rules\n\n{text}\n\n## Other\n\nDo them.", "x", "x.md", 400)
     held = [prompt for prompt in prompts if "word word" in prompt.body]
-    assert len(held) > 2 and all("Never do these:" in prompt.title or "do these:" in prompt.body for prompt in held)
+    assert len(held) > 2 and all("Never" in prompt.title or "Never" in prompt.body for prompt in held)
     assert not any("Work. Never" in prompt.title or "Never" in prompt.title and "Other" in prompt.title for prompt in prompts)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"- Never do these:\n  - **Drop.** It {WORDS}\n  - **Delete.** It {WORDS}\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never run this:\n\n```\ndrop {WORDS}\n```\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"Never do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"Never do these:\n\n#### Drop\n\nIt {WORDS}\n\n### Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"In any order:\n\n**Drop.** It {WORDS}\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"These may come in any order:\n\n## Tests\n\nRun the tests. {WORDS}\n\n## Pushing\n\nPush. {WORDS}",
+        f"If you don't know it, we ask that you do not use this option!\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"It can fail. Never rely on this.\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"It can fail. Never do this.\n\n- Run the tests. {WORDS}\n- Push. {WORDS}\n- Tag. {WORDS}",
+        f"It can fail. Never do this.\n\n```\nmake {WORDS}\n```\n\n```\nRun the tests. {WORDS}\n```\n\n```\nPush. {WORDS}\n```",
+        f"It can fail.\n\nNever do this.\n\n### Instead\n\nRun the tests. {WORDS}\n\n### Then\n\nPush. {WORDS}",
+        f"It can fail.\n\n**Never do this.**\n\n### Instead\n\nRun the tests. {WORDS}\n\n### Then\n\nPush. {WORDS}",
+        f"**Never do this.** It can fail.\n\n**Instead.** Run the tests. {WORDS}\n\n**Then.** Push. {WORDS}",
+        f"### May I drop it?\n\nNever.\n\n### How do I test?\n\nRun the tests. {WORDS}\n\n### And then?\n\nPush. {WORDS}",
+        f"**May I drop it?**\n\n**No**\n\n**How do I test?** Run the tests. {WORDS}\n\n**And then?** Push. {WORDS}",
+        f"**In no case is this a promise, not even in part.**\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nAlways do these:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
+        f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nAlways do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn production:\n\n**Drop.** It {WORDS}\n\nAlways do these:\n\n**A.** Run the tests. {WORDS}\n\n**B.** Push. {WORDS}",
+        f"Never do these:\n\n**Drop.** It {WORDS}\n\nPlease do these:\n\nOn a laptop:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn production:\n\n- Drop {WORDS}\n\nAlways do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn production:\n\n- Drop {WORDS}\n\nThen run these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn use:\n\n- Drop {WORDS}\n\nRun:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn use:\n\n- Drop {WORDS}\n\nBefore each release, run:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn use:\n\n- Drop {WORDS}\n\nBefore each release run:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nBefore a release, run:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
+        f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nThe steps:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
+        f"Never do these:\n\nIn use:\n\n**Drop.** It {WORDS}\n\nRun:\n\n**A.** Run the tests. {WORDS}\n\n**B.** Push. {WORDS}",
+        f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nAlways\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+    ],
+)
+def test_no_words_go_with_what_comes_after_their_list(text):
+    prompts = split_text(f"# Rules\n\n{text}", "x", "x.md", 400)
+    held = [prompt for prompt in prompts if "Run the tests." in prompt.body or "Push." in prompt.body]
+    assert len(held) > 1 and not any(re.search(r"\b(never|don't|not|order)\b", prompt.title, re.IGNORECASE) for prompt in held)
+
+
+FORBIDS = re.compile("never|don't|not", re.IGNORECASE)
+FOUND = re.compile(r"Drop|Run the tests\.")
+NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", "<!-- one -->\n<!-- two\n-->\n"]
+
+
+def close(text: str) -> str:
+    """The same blocks without the blank lines that Markdown can do without. A label is one only behind such a line."""
+    text = re.sub(r"(?m)^(#.*|```)\n\n(?!\*\*)", r"\1\n", text)
+    return re.sub(r"\n\n(?= *(?:```|#|- ))", "\n", text)
+
+
+@pytest.mark.parametrize("space", [str, close], ids=["blank lines", "close"])
+@pytest.mark.parametrize("note", ["", *NOTES], ids=["none", "line", "lines", "both"])
+@pytest.mark.parametrize("top", ["# Rules\n\n", ""], ids=["heading", "label first"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "**Never** run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nNOTE```\nan example\n```\n\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "NOTE**Never** do these:\n\n- Drop WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "- Never run these:\n\n  ```\n  Drop WORDS\n  ```\n\n  ```\n  Drop all WORDS\n  ```\n- Run the tests. WORDS",
+        "**Never**\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\n- Run the tests. WORDS",
+        "**Don't**\n- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Do not**\n\nNOTEDrop WORDS\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "- **Never:**\n  - Drop WORDS\n  - Drop all WORDS\n- Run the tests. WORDS",
+        "**Never**\n\nIn production:\n\nNOTE- Drop WORDS\n\nOn a server:\n\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "Never do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nThat is all.\n\nIn the end:\n\n- Run the tests. WORDS",
+        "**Never** do these:\n\nIn production:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these\n- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** touch it.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "Never:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "Never run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
+    ],
+)
+@pytest.mark.parametrize("limit", [150, 260, 400])
+def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, space, limit):
+    text = space(top + text.replace("NOTE", note)).replace("WORDS", WORDS)
+    prompts = split_text(text, "x", "x.md", limit)
+    found = [(prompt.title + prompt.body[: at.start()], at[0]) for prompt in prompts for at in FOUND.finditer(prompt.body)]
+    assert len(found) == text.count("Drop") + 1
+    assert all(FORBIDS.search(above) for above, words in found if words == "Drop")
+    assert not any("Run the tests." in prompt.body and FORBIDS.search(prompt.title) for prompt in prompts)
+
+
+ORDERS = [
+    "On a server:",
+    "Run:",
+    "Deploy:",
+    "Follow these steps, in order:",
+    "Run these commands, in this order:",
+    "Before each release complete these steps:",
+    "On a server use only these commands:",
+]
+
+
+@pytest.mark.parametrize("order", ORDERS)
+@pytest.mark.parametrize("last", ["", "### C\n\nIt is bad.", "**C.** It is bad."])
+@pytest.mark.parametrize("end", ["", f"### D\n\nPush. {WORDS}", f"**D.** Push. {WORDS}"])
+@pytest.mark.parametrize("text", ["- Drop {0}\n- Lose {0}", "**A.** Drop {0}\n\n**B.** Lose {0}", "### A\n\nDrop {0}\n\n### B\n\nLose {0}"])
+def test_a_later_group_has_only_the_words_right_above_it(order, text, last, end):
+    group = text.format(WORDS)
+    later = group.replace("Drop", "Run the tests.").replace("Lose", "Push.")
+    prompts = split_text(f"# Rules\n\nNever do these:\n\nIn use:\n\n{group}\n\n{last}\n\n{order}\n\n{later}\n\n{end}", "x", "x.md", 400)
+    if group.startswith("-"):
+        given = [prompt.title + prompt.body for prompt in prompts if re.search("Drop|Lose", prompt.body)]
+        assert all("Never" in text and "In use:" in text for text in given)
+    held = [prompt for prompt in prompts if re.search(r"Run the tests\.|Push\.", prompt.body)]
+    assert len(held) == 2 + bool(end) and not any("Never" in p.title or "In use" in p.title for p in held)
+    assert not group.startswith("-") or all(order in prompt.title + prompt.body for prompt in held[:2])
+
+
+@pytest.mark.parametrize("words", ["Never do these:", "**Never** do these:", "In production:", "Never do these:\n\nIn use:"])
+@pytest.mark.parametrize("inner", ["", "Run:\n\n", "There are two cases:\n\n**First.** It is bad.\n\nRun:\n\n"])
+def test_headings_and_labels_have_only_their_own_words(words, inner):
+    for one, two in (("### Drop\n\n", "### Test\n\n"), ("**Drop.** ", "**Test.** ")):
+        text = f"# Rules\n\n{words}\n\n{one}It is bad. {WORDS}\n\n{two}{inner}- Run the tests. {WORDS}\n- Push. {WORDS}"
+        found = [prompt.title for prompt in split_text(text, "x", "x.md", 400)]
+        assert "Rules > Drop" in found and not any(re.search("Never|In ", title) for title in found if "Test" in title)
+        assert any(title.startswith("Rules > Test") for title in found)
+
+
+def test_any_number_of_introductions_can_follow_each_other():
+    [*_, last] = split_text("Never do these:\n\n" + "In use:\n\n" * 1500 + "- Drop it.\n- Lose it.", "x", "x.md", 60)
+    assert last.title.startswith("Never do these:") and last.body == "- Lose it."
+
+
+def test_a_label_goes_on_until_the_next_one():
+    text = f"# Rules\n\n**Release.** Run this:\n\n```\nmake {WORDS}\n```\n\nThen push the tag. {WORDS}\n\n**Done.** {WORDS}\n\n{WORDS}"
+    assert titles(text, 300) == ["Rules > Release"] * 2 + ["Rules > Done"] * 2
+    text = f"# Rules\n\n**Never** run what destroys.\n\nThis includes:\n\n- Drop {WORDS}\n- Lose {WORDS}\n\n**Always** push. {WORDS}"
+    assert titles(text, 400) == ["Rules > Never", "Rules > Never > This includes:", "Rules > Always"]
+
+
+def test_only_a_line_break_ends_a_line():
+    text = "# Rules\r\n\r\nOne\x0ctwo\u2028three.\n\nFour.\n"
+    [prompt] = split_text(text, "x", "x.md", 400)
+    assert prompt.lines == (1, 5) and prompt.body == "# Rules\n\nOne\x0ctwo\u2028three.\n\nFour."
+
+
+@pytest.mark.parametrize("place", ["handbook/mine.md", "handbook/old/tone.md", "tone.md", "group/handbook/tone.md"])
+def test_a_prompt_whose_file_somebody_moved_goes_back_with_its_settings(project, capsys, place):
+    main(["split", "handbook.md", "--max", "400"])
+    path, moved = project / "prompts" / "handbook" / "tone.md", project / "prompts" / place
+    path.write_text(path.read_text().replace("when = []", 'when = ["wording"]'))
+    moved.parent.mkdir(parents=True, exist_ok=True)
+    path.rename(moved)
+    capsys.readouterr()
+    assert main(["split", "--check"]) == 1 and capsys.readouterr().out == f"in the wrong place: {moved}\n"
+    assert main(["split", "handbook.md"]) == 0 and f"note: {moved} was in the wrong place" in capsys.readouterr().out
+    assert main(["split", "--check"]) == 0
+    [tone] = [prompt for prompt in load(project / "prompts") if prompt.id == "handbook/tone"]
+    assert tone.when == ("wording",) and tone.path == str(path) and not moved.exists()
+    shutil.copy(path, moved)
+    assert main(["split", "handbook.md"]) == 2
+
+
+@pytest.mark.parametrize("place", ["shared/handbook/tone.md", "handbook/old/tone.md"])
+def test_a_prompt_in_another_folder_with_another_text_is_never_replaced(project, capsys, place):
+    main(["split", "handbook.md", "--max", "400"])
+    path, shared = project / "prompts" / "handbook" / "tone.md", project / "prompts" / place
+    shared.parent.mkdir(parents=True)
+    path.rename(shared)
+    (project / "handbook.md").write_text((project / "handbook.md").read_text().replace("**Tone.**", "**Tone.** Be brief."))
+    held = shared.read_text()
+    for command in (["split", "handbook.md"], ["split", "handbook.md", "--force"], ["split", "--check"]):
+        assert main(command) == 2 and shared.read_text() == held and not path.exists()
+        said = capsys.readouterr().err
+        assert f"{shared} is handbook/tone" in said and str(path) in said and "--name" in said
+    assert main(["split", "handbook.md", "--name", "ours"]) == 0 and shared.read_text() == held
+    shared.rename(path)
+    assert main(["split", "handbook.md"]) == 0 and "Be brief." in path.read_text()
+
+
+@pytest.mark.parametrize("place, waits", [("mine.md", 0), ("tone.md", 2)])
+def test_a_prompt_among_those_of_another_source_goes_back_with_its_own(project, capsys, place, waits):
+    main(["split", "handbook.md", "--max", "400"])
+    (project / "notes.md").write_text("# Notes\n\nWrite them down.")
+    main(["split", "notes.md"])
+    path, moved = project / "prompts" / "notes" / "notes.md", project / "prompts" / "handbook" / place
+    path.write_text(path.read_text().replace("when = []", 'when = ["wording"]'))
+    path.rename(moved)
+    assert main(["split", "handbook.md"]) == waits and moved.exists()
+    assert "Split notes.md first" in capsys.readouterr().err or not waits
+    assert main(["split", "notes.md"]) == 0 == main(["split", "handbook.md"]) == main(["split", "--check"])
+    assert 'when = ["wording"]' in path.read_text() and "notes/notes" not in moved.parent.joinpath("tone.md").read_text()
+
+
+def test_a_prompt_in_another_folder_that_the_source_does_not_have_is_named_and_left_alone(project, capsys):
+    main(["split", "handbook.md", "--max", "400"])
+    capsys.readouterr()
+    shared = project / "prompts" / "shared" / "handbook" / "lunch.md"
+    shared.parent.mkdir(parents=True)
+    tone = (project / "prompts" / "handbook" / "tone.md").read_text()
+    shared.write_text(tone.replace("handbook/tone", "handbook/lunch"))
+    assert main(["split", "handbook.md"]) == 0 == main(["split", "--check"]) and shared.exists()
+    assert capsys.readouterr().out.count(f"note: {shared} is handbook/lunch, which is not in handbook.md.") == 2
+    # One of another source is never taken for one that was moved, even with the same id. That shows when they are read.
+    shared.write_text(tone.replace("handbook.md", "their.md"))
+    assert main(["split", "handbook.md"]) == 0 and shared.exists() and main(["list"]) == 2
+    assert "handbook/tone is already used" in capsys.readouterr().err
+
+
+def test_two_prompts_whose_files_were_swapped_go_back(project):
+    main(["split", "handbook.md", "--max", "400"])
+    one, two = (project / "prompts" / "handbook" / f"{name}.md" for name in ("tone", "branches"))
+    before = one.read_text(), two.read_text()
+    one.write_text(before[1])
+    two.write_text(before[0])
+    assert main(["split", "handbook.md"]) == 0 and (one.read_text(), two.read_text()) == before
 
 
 @pytest.mark.parametrize("text", ["", "\n\n", "---\nname: x\n---\n"])
