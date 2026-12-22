@@ -137,6 +137,10 @@ unavailable = "allow"       # when it gives no answer: "allow" and say so, or "d
 
 With `"allow"`, a verifier that gives no answer three times in a row is left alone until your next message. You are told, and so is the agent, which passes it on where Claude Code does not show you such notes.
 
+With `"deny"`, a step that cannot be verified is held back. That is also so while a slip keeps `prompteng.toml` from being read, if a line of it says `"deny"` or gives `unavailable` any other value than `"allow"`.
+
+In a Claude Code session, a verifier can go missing: the repository was moved, or the settings are not in the branch that was checked out. With `"allow"` you are told with each message and at the end of each turn. With `"deny"` every step is held back. Both end when the settings are there again, or when you end the session and resume it.
+
 ## The verifier
 
 The command is run once per check. It reads one JSON event from standard input and writes one JSON decision to standard output, in the form of [agent-verifier's harness protocol](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PROTOCOL.md). So agent-verifier answers it, or a command of your own.
@@ -216,7 +220,7 @@ Any other exit code than 0, an answer in any other form, or none in time counts 
 
 ## What is stored
 
-For a named session, the prompts it was given, its context, how often in a row the verifier gave no answer, which kinds of step you were told have no check, the names of the repositories that were there when it began, and which of them the agent works in, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
+For a named session, the prompts it was given, its context, how often in a row the verifier gave no answer, which kinds of step you were told have no check, the names of the repositories that were there when it began, which of them the agent works in, and the folders that had a verifier, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
 
 ## Working on it
 

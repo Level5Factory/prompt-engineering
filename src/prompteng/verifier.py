@@ -41,8 +41,9 @@ class Decision:
         lines = [self.note] if self.note else []
         for finding in self.findings:
             line = f"- {finding.get('rule', 'unnamed rule')}"
-            if where := finding.get("where") or finding.get("part"):
-                line += f" ({where}, line {finding['line']})" if finding.get("line") else f" ({where})"
+            at = [finding.get("where") or finding.get("part"), finding.get("line") and f"line {finding['line']}"]
+            if any(at):
+                line += f" ({', '.join(str(each) for each in at if each)})"
             if why := finding.get("why") or finding.get("derivation"):
                 line += f": {str(why).rstrip('.')}."
             if fix := finding.get("fix"):

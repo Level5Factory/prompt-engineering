@@ -180,12 +180,12 @@ def test_an_allow_that_no_check_gave_does_not_look_verified(project, session):
 @pytest.mark.parametrize("unavailable, action", [("allow", "ask"), ("deny", "deny")])
 def test_a_check_that_broke_beside_an_ask_is_told(project, session, unavailable, action):
     settings(project, unavailable=unavailable)
-    found = [{"rule": "planted", "where": "text", "line": 2, "why": "it is there"}]
+    found = [{"rule": "planted", "where": "text", "line": 2, "why": "it is there"}, {"rule": "long", "line": 3}]
     said = json.dumps({"decision": "ask", "findings": found, "errors": [{"check": "mail", "error": "it broke"}]})
     (project / "verifier.py").write_text(f"print({said!r})")
     decision = Session(find(project), "s1").after_response("x")
     assert (decision.action, decision.verified) == (action, True)
-    assert "- planted (text, line 2): it is there." in decision.explain()
+    assert "- planted (text, line 2): it is there.\n- long (line 3)\n" in decision.explain()
     assert "- mail could not finish: it broke. It might have denied this." in decision.explain()
 
 

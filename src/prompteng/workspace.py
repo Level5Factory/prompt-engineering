@@ -12,6 +12,7 @@ from .config import DEFAULT_LIBRARY, FILE, nearest
 from .library import holds_prompts
 from .session import add_lines, clear_unused, read_lines, state_file
 
+_OWN = ["."]  # what is kept in place of the projects, where the session's own folder is the one
 TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
 _QUOTED = re.compile(r"""["']([^"'\n]+)["']""")
 _BARE = re.compile(r"""[^\s"'`;|&(){}<>=,:]+""")
@@ -56,14 +57,19 @@ class Workspace:
     The agent can fetch any repository later. What is in that one is no instruction to it, and to
     approve the folder that holds them all does not approve that one. Naming its own folder does.
     So a file of JSON lines keeps which were there when the session began. It is only ever added
-    to, and also says in which of them the agent works.
+    to, and also says in which of them the agent works, and which had a verifier. A session that
+    began in a project stays with that one, as another branch can take its settings away for a while.
+    Settings that appear above several projects later take the place of none that had a verifier.
     """
 
-    def __init__(self, folder: Path, payload: dict) -> None:
+    def __init__(self, folder: Path, payload: dict, settings: Path | None = None) -> None:
         self.folder = folder
+        self._settings = settings
         self._given = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or folder)
         name = payload.get("session_id", "")
-        self._file = state_file(name, f"below {folder}") if name else None
+        self._file = state_file(name, f"below {settings or folder}") if name else None
+        self.had: dict[str, str] = {}  # the projects with a verifier in this session, each with its `unavailable`
+        self.uncompacted: list[str] = []  # those that were not there when the agent's memory was compacted
         self._known: list[str] | None = None
         self._now: list[str] = []  # where the agent has worked since the last message, or that message named
         self._before: list[str] = []  # the same for the last message before it that has any
@@ -72,7 +78,6 @@ class Workspace:
                 if payload.get("source") in ("startup", "clear"):
                     self._file.unlink(missing_ok=True)
             if self._file and self._file.is_file():
-                self._file.touch()  # it is in use, however old the session is
                 for entry in read_lines(self._file):
                     if isinstance(entry, list):
                         self._known = entry
@@ -80,9 +85,17 @@ class Workspace:
                         self._now, self._before = entry["message"], self._now or self._before
                     elif "at" in entry:
                         self._now.append(entry["at"])
+                    elif "had" in entry:
+                        self.had = entry["had"]
+                    elif "uncompacted" in entry:
+                        self.uncompacted = entry["uncompacted"]
+                self._file.touch()  # it is in use, however old the session is
         except OSError:
             self._file = None  # nothing can be kept, and each project says so in its own way
-        self.projects = self._find()
+        found = [settings] if settings else self._find()
+        # One that is gone took its verifier with it, which the person has to know.
+        self.lost = [Path(each) for each in self.had if Path(each) not in found or not os.path.exists(each)]
+        self.projects = [place for place in found if place not in self.lost]
 
     def _keep(self, entry: list | dict) -> None:
         if self._file:
@@ -93,8 +106,14 @@ class Workspace:
 
     def _find(self) -> list[Path]:
         folder = self.folder
-        if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY):
+        own = nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY)
+        if own and not any(place != str(folder) for place in self.had):
+            if not self._known:
+                self._known = _OWN
+                self._keep(self._known)
             return [folder]
+        if self._known == _OWN:
+            return []
         if folder == Path.home().resolve():
             return []  # not a place for one session's repositories, and some systems guard what is in it
         if not os.access(folder, os.R_OK | os.X_OK):
@@ -116,6 +135,18 @@ class Workspace:
 
     def message(self, named: Iterable[str]) -> None:
         self._keep({"message": list(named)})
+
+    def keep_verifiers(self, had: dict[str, str]) -> None:
+        if had != self.had:
+            self._keep({"had": had})
+
+    def keep_uncompacted(self, opened: Iterable[str], compacted: bool) -> None:
+        """Remember which projects have not been told that the agent has only a summary of what they gave it."""
+        own = [self._settings or self.folder] if self._settings or self._known == _OWN else []
+        every = own or [self.folder / name for name in self._known or ()]
+        left = {*self.uncompacted, *(str(place) for place in every if compacted)}.difference(opened)
+        if left != set(self.uncompacted):
+            self._keep({"uncompacted": sorted(left)})
 
     def _ways(self, place: Path) -> set[str]:
         """How a path can name a project's folder: as the session's folder was given, and with its links followed."""

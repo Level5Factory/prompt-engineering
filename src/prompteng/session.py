@@ -194,14 +194,22 @@ class Session:
         if self._file and entries:
             add_lines(self._file, *entries)
 
+    def _try_to_keep(self, entry: dict) -> None:
+        """For what is kept around a check: a full disk must not take the decision with it.
+
+        The person is told of it with the next message, whose prompts have to be kept.
+        """
+        with suppress(OSError):
+            self._keep(entry)
+
     def _count(self, failed: bool) -> None:
         # A step and not the sum, as another hook may have had an answer since this one read the file.
         if failed:
             self.failures += 1
-            self._keep({"failed": True})
+            self._try_to_keep({"failed": True})
         elif self.failures:
             self.failures = 0
-            self._keep({"failures": 0})
+            self._try_to_keep({"failures": 0})
 
     def _has(self, prompt: Prompt) -> bool:
         """Whether the agent still has this prompt in front of it, as far as that can be known."""
@@ -244,13 +252,18 @@ class Session:
         """The agent works on, so what was given for its last message has reached it. What still waits has not."""
         if self.waiting is None and (self._unsure or self._unsaid or self._moved or self._waited):
             self._settle()
-            self._keep({"arrived": True})
+            self._try_to_keep({"arrived": True})
 
-    def restart(self) -> None:
-        """Give a verifier that stood down another chance, and clear away what is long unused."""
+    def restart(self, anew: bool = True) -> None:
+        """Give a verifier that stood down another chance, and clear away what is long unused.
+
+        Without `anew` the session only goes on after a compaction, and the person still knows what they were told.
+        """
         self.failures = 0
-        self._said.clear()
-        self._keep({"failures": 0}, {"began": True})
+        self._keep({"failures": 0})
+        if anew:
+            self._said.clear()
+            self._keep({"began": True})
         clear_unused()
 
     def first(self, what: str) -> bool:
@@ -258,7 +271,7 @@ class Session:
         if what in self._said:
             return False
         self._said.add(what)
-        self._keep({"said": what})
+        self._try_to_keep({"said": what})
         return True
 
     def forget(self) -> None:
