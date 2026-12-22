@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:e946ca0e5af6b696cddd770b07a9f1fa66c67d4a46b77acdbdef5e38a7a52fc3",
+  "claims": [
+    {
+      "id": "claim_5906f1d142014552ae30a90520328881",
+      "statement": "If the folder of the session has settings or prompts when the session begins, it is the only project, and the session stays with it. The home folder is not searched for others.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/workspace.py#L132-L143",
+          "version": "repo-lines-v1:sha256:08be63d13258793ffd86d2d408403d9eb8b5d46b519b80b56110b175d126af5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlYTZmNGFhMDQyY2M4YTY4NzEwMmNjZGYwZGFmZmMyMDA1MzdlYTI1ZDkxNDBkZjk4MzJhZmEyZWZlOWE5ZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhZjE3ODlhMTE3Njg2NGU5NGM4ZTkwNjdhODg0ZGYyMGIwMGU5NjE4Njg5ZWY5ODFjYWE3YTUzN2VmNzEyOWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyOWVlMDEwNzA1NmZmMDFlY2U5MmYyM2JiMzgwODA2Y2RkMjU0NzExZjk4MmFlNWY2Yjc0ZTlmNGVlYWYxMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA3OGY2YjJjZmY1ZmQ1MDdlMThmYzdmOTlmNDY1YzBiMWM3ZjdhODkyMGY0MGMwMGE1NTdlM2MxYTBlNDJjNTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cc5f91f7142442cb8bd02d1259ffd410",
+      "statement": "Projects below that were not found when the session began are left out, by the names of their folders, unless PROMPTENG_TRUST names their own folder. A project in the folder of the session itself comes in addition.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/workspace.py#L144-L160",
+          "version": "repo-lines-v1:sha256:9f6fd23b0611aaa9aaf8b1c3693ad149e14f457de8d8602f3f63705ed7e8470f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2YWNhYzdlZTYwZjg5NTViMjViOWI5YzI5YzhlYWVjY2Y3NTM4YzM1NGQzYzM1MmI3MzJhMGQ2Njc3ZTFhZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhYWU4YTBjYTc2Zjk4ZjdiN2RjNzk4NDk1MWQ2M2U1N2RiM2M2NDU1NzljYTUxYmFkNmE1MzlkNjE0ZWRiYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjM2I4NDczYjg4MmQxYWFkM2RjYzcwYjdhNjNlYmM3NDQzZDIyMzYyMzFmZjA0NDI3MDRjYjZhMmQ4NTBkZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3OTVkNjkyYjA2ODQ5MDg5YTAwMjc5OWE4M2M3YjI1ODAzMjQyYzZmMmJjYTEzZDU0NzBmZDk0OGUzYWRmNjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3da37d4f41c74621bdff324aa003e906",
+      "statement": "Below the folder of the session, a verifier that nobody approved is not run. If the settings of its project deny what cannot be verified, that is an error.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/claude_code.py#L173-L181",
+          "version": "repo-lines-v1:sha256:5dc7d17d01702d7dc2082ef82539b26549f6568e05f5e38171491f52e2a4f463:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRjYTk5ZjVkOTVmOGJmNjE2M2MwMWU3NmY0MTIwNzVjMWJlNTAzMjJhMmYxZjk1ZTE0YWI4NTg3MmJjZmIzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDMxMjg4YTYzYjYyMTZkNzYwMzczOWI4NTcxOWM4YzQxODlkMDAwNDlkMTUzMmMxZTYwYWFiNWFhODA5MzhmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTM1ZWJlYzkzOTc0MjZjYTJiMzljZmVkODc0MGU1MjU0NjBkNWNmYzFmMTAyYmFlM2I5OGEwNGUzOTIxMmI1MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWNmY2YwMjk1NmJlNDliZWFjZTU0NDg5OTVhZmMwMDE4Y2U1ZWRiZTNlYjM1OTk5NGRjN2Q1OWRlOWIzZWQ0MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ab73f0854e9340629d804d9277dd2073",
+      "statement": "A message is about the projects that it names, or else about those that the agent works in. If neither is known, it is about all of them.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/claude_code.py#L329-L337",
+          "version": "repo-lines-v1:sha256:403981f3ab664c1eac3b94b06c30098bfb871aa55385ead1b0c152a1255f33e8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzUxMmJjY2M4ZGYxNDg3NmI0ZjRmODE0MWIzODU0NTljOWQyZWVlNWNlMzU5MjIwNjYzN2QxNjkxYmY0ZTRjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDUxY2M0Yzk0MDBlMWZhM2QxMDU0YmQ2NDgyN2NlZjI1NzI0MDdlZGY5NGExOWI2YTBkMGU0YTQxY2QwODc5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ2ZWUzYTUzZDAwYTFjZTk5MjcyZTQ2OWQ1YzA0ZDM3NDE2Njc2ZjNiY2FhY2JkY2ViMWE5NTM0NDQ1NzMzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWY0ZGQxNmI1YzczZGFhZDhjYjVkMTFmYjMzZDc5NzY3ZTIwNjZiMjJmMTIyOWM0ODg2MzNlM2RiNmUyYWVjOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5cb72b68fc944115a902101d74ed142b",
+      "statement": "The agent works in a project if a tool ran in its folder or if a text in what the tool was given leads there as a path.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/workspace.py#L189-L208",
+          "version": "repo-lines-v1:sha256:2d758cabb7ec9d7c405dfd50bf98a47a541de48def15d8cc6c0032b4e7004249:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwMjNmZTdlNjYxY2I3ZjE3MDQzMmE0ODg0ZjQ1NjFkNTYxZTA3ZTEwOWIzNzQyMTBjZGVhNTUzZTk4N2NhMzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxMGZlMjMxNThhYmY5MjIyNzA3MzFmZmQ0ZWZkN2U2OTQzOWIwN2RjZTY5ZjIxZjA2NGU5NjU1NGVlZWFlMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1NzhmMzY3M2NjNTc4ZDI4MjRmMjg1NmUwZTFlZWZhYmZjMjhhZmFlMTM0ZjVjZDc0NDIwMDgzZWZkNzkzOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cee92bb7f4a24a0893961defbdc29ae2",
+      "statement": "A project that a message is not about changes its context at once and notes the prompts that the message brought in, without putting them in force.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L388-L401",
+          "version": "repo-lines-v1:sha256:fbb6a4852d294bcff54f0fc9385684b0fcfe4abfbe6b3380035f448b05edff5c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZmI1MDczNTJjMTU0MDllZDU4ZjU4Y2JlMTJjYjFiOTZkYjc4MjM5YTk0MmRkMmQyYzYzODBmOTdlM2YzYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4N2E0ODdjMTQyM2VhMjg0NjQ3OTNkYzk4NDYwN2UwZGMwOTRmNWNlMDMzMWViMGVlOTU1ZmNjNjJkMzg4MmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZWZjY2IzM2VmZjZjYWY4NmI5MWYxYjE5MWI0ZmM5ZTZhMTdiNWU0MjA0MzJkOTQwMmNhZjQzNmZlYmE5MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwYmNmNzZlMWY0MjQyZTcwZDNlOGVmZDIyNTY2NDk1MTk5OWEyYWFmNTEzZTMwNjUyYmFmMTMyODBmYmRmMWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d1173620d608410cba340f606e3cc434",
+      "statement": "If several hooks could give what waits, the first claim in the file of the session holds, for a limited time.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L407-L421",
+          "version": "repo-lines-v1:sha256:09136896c0a2dabaa8541de1eba57c6fbc758bed710885ef587e64bae3597fc6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhN2Y1ZDBhOThlYmRkMWNjYjgwMzE0NmYyNzBmMjY3NjgyMWFlNDdhMWFiOTJiZTQwNjVkYmEyYWM2NjdmZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmODZkOGNiNjE4YWZhM2UzYTc1MmNmY2FiMDlhMmQ0ZGMzN2M5M2UxMjZjYzdhYzJmMmE0MGEzNTg1ODBiZTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhYTMwYjE1MjhlZWMyN2JkZGVkMzA3NzdlOWFhMjA4MDRlMmZmNmQ1MzBiYTRkY2E3NGQ2ZTc3MGFjODcwNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhMjQ5OWM2ODkwNTMxNzliNjdhMmYyYjZkYzk5ZjBjYjA4ZWI0ZTg5YTUwMDk1NGQxODVmNzBiYjE3NWVlYzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c9fce2fc541245ccae66525cf63de1a1",
+      "statement": "Of several answers about an action the strictest holds.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/claude_code.py#L420-L423",
+          "version": "repo-lines-v1:sha256:b69d2ff7d9186f3e3ec44d59f4262556e3027a6dac9479526b53bc71e2e425fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDNhZmU4N2Q5YTI0ZWI3YmY0MTdhYTg4ZDk1YjEyYjA0YjAyOWM0YmU2MGZlMjgyMzZlZGU3OWIzODBlYTg2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY1Y2RhOWQ0M2E0ZGFjM2U2NWQxM2M2Y2IxMjYyMTlkMGI3M2MxMTAzOTNmOGI3MWNlZGFhYWFmMTYwYTAzOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWMwOTVlYzE2NWY5ZjE0NTY1NDBhMWQxZmZmZGU1NDU2MDE0YzdlZGQ4Zjg0NWFiYWIwMDk5NGI0NDA0ZDFjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDU0YTc0MDJjZGNmNGYxNTJhYzMzM2JkN2MxOGMyZDExOGVhNTk3YTJlZTM1Y2Q1NzI2MzcyMjY3MzhhZGVjOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5f67e385a73a49f386762d4e3f35134f",
+      "statement": "If the list of projects cannot be kept, settings that appear in the folder of the session hide the projects below it.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/workspace.py#L132-L139",
+          "version": "repo-lines-v1:sha256:224ff3e40efc857cd4cdc8fb63a25938d84c0b8e83ba384694cfad77d3ea2852:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGVhNmY0YWEwNDJjYzhhNjg3MTAyY2NkZjBkYWZmYzIwMDUzN2VhMjVkOTE0MGRmOTgzMmFmYTJlZmU5YTlmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA3OWUxNDVkNzU3OTg1NjdjYmU1NWRmMjhkZDUwNGY1MTAwMWQwMGIxNzA2ZWUyMjIwNGQ0MGI4YmQ0NGViOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODI5ZWUwMTA3MDU2ZmYwMWVjZTkyZjIzYmIzODA4MDZjZGQyNTQ3MTFmOTgyYWU1ZjZiNzRlOWY0ZWVhZjExMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWU5NzI4ZDAzYzBkZDJmZGQ4MzZmOGVmMTViMmY4NzIzN2RhMjA1OGQ0MzcyZDhmYmY5MmE2NzExMjE4ODNkMCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-22T21:57:32.462Z"
+  }
+}

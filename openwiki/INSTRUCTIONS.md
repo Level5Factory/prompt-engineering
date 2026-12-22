@@ -28,9 +28,9 @@ This is the brief for whoever updates this wiki. An agent writes it with [OpenWi
 
 ## Rules for an update
 
-- Update the wiki when a piece of work is finished, or before a release. The agent that did the work does it.
+- Update the wiki once a week or after a larger change, and not with each pull request. `wiki.py due` from [the same guide](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/documentation.md#keep-the-wiki-true) says whether it is due, and what to do then.
 - Always use OpenWiki's update. Its init deletes everything here except this file.
 - Never change the `id` of a page, or the `namespace` in `manifest.ai-xf.yaml`. Other wikis link by them.
 - Before a merge, let an agent that did not write the change read it against the code.
-- Where the code does what it should not, say that it is a known fault. Whoever fixes it changes the page as well.
+- Where the code does what it should not, say that it is a known fault, and cite its lines for that. `wiki.py due` then names the statement once somebody has mended it.
 - Write in British English, in short sentences.

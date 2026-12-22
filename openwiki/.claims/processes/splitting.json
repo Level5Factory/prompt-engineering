@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c4c30f6f7dfb00899a8209791c66342aff41230b006662e3278dd8d1b6951493",
+  "pageVersion": "sha256:71e3fe0e1b3e54c49e88256df3631c9ba86d858d45a1108f0952a99ab934e8f8",
   "claims": [
     {
       "id": "claim_82666b184728419eac256aa38111d0e9",
       "statement": "A section starts at a heading, at a paragraph that opens with a bold label, at a list item that is a topic of its own, and at the text that goes on after a divided list.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L148-L169",
-          "version": "repo-lines-v1:sha256:c92dff2d94aad09f5bf1b43ea2fa749ad645c299dbf7432f2d40ccbb58c1bc27:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkY2UwMjc2NTUxZjI5MDMyZmYxMWU4MDg0OTFlODkyNjcyNWVkYzcxNTUxNTE5NzFiNmNjNjZkOTk5NDIzZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NTllZjA5MjYxZTEzMDYwMGI0ZWYxNjY5ZmE1MWFiNzcyZmFjZTNhYTRkYjY3ZDEwNzlmMzYzOGY4ODRjZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzZjQ3YzNhOTVhNzFkOGRkOWIwOWM2NmQwMGMzYzgwOGYzZGU1ZDY4YzdiYmNiNTE3ODM3OTFlNmIzMTEzYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0MjgzMDNkMGIxZGQ1OTFmMjQ3NTBjNGNhZDVmNGY2YzI3ZTQxNDYxZmQyODRkYjc5MmYzNWZiNmMzYTkxZTIifQ"
+          "resource": "repo://src/prompteng/split.py#L173-L194",
+          "version": "repo-lines-v1:sha256:db3b499bbef0ed10c69133ee69c5baadf78a8eaa94d56e1dffe63880e71e1b4b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkY2UwMjc2NTUxZjI5MDMyZmYxMWU4MDg0OTFlODkyNjcyNWVkYzcxNTUxNTE5NzFiNmNjNjZkOTk5NDIzZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NTllZjA5MjYxZTEzMDYwMGI0ZWYxNjY5ZmE1MWFiNzcyZmFjZTNhYTRkYjY3ZDEwNzlmMzYzOGY4ODRjZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzZjQ3YzNhOTVhNzFkOGRkOWIwOWM2NmQwMGMzYzgwOGYzZGU1ZDY4YzdiYmNiNTE3ODM3OTFlNmIzMTEzYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0MjgzMDNkMGIxZGQ1OTFmMjQ3NTBjNGNhZDVmNGY2YzI3ZTQxNDYxZmQyODRkYjc5MmYzNWZiNmMzYTkxZTIifQ"
         }
       ]
     },
@@ -17,8 +17,8 @@
       "statement": "A list item is a topic of its own only if every item of the list opens with a bold label and they are long enough on average.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L89-L105",
-          "version": "repo-lines-v1:sha256:c3d16640670286544f1c2fe317e22337a591bb40ff3c536552dfcb767c36174d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhODI3NzVkYTNkY2FkNDFlNDc1MDA0NWQ2NjU1MTg4MjYxNzNjZGRiZGFkNzI4MjM4YWU1NGZlYjkzNWNjYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkMzhmMWNhMmJjMjFlYzYwZWZhM2RhMzk2ZWJjYzU4NjRhY2M2NGIyZGEwMTkzNDVlZjdlZmYxMDViOThjZGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MzVkZWI3NzE2NzU1MGE1ZjdmNjkwZWI0MDBkNTMzZjg4ZmZjMDBhNjE2MGJlMDg3YjRlN2ZhN2UyMjBlY2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiZDU2NjcwNjlhZmI0YmYxNmI4OTdiYTg4ZWUxMGE3YzY3MzE5MzM3MzdiYzIwYmIzMWFjZTY1Njg2NTNjY2EifQ"
+          "resource": "repo://src/prompteng/split.py#L112-L128",
+          "version": "repo-lines-v1:sha256:7c5e58eec1ccec4bb2546595a431b39e61ec9a33a964a29facb59531b2a4b5a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxZGY0NzlkNmNjMTAwY2M3ZGYzZjJiNjQ5YTE3ZmU5YWQ3ODliNzE5Y2NhODUzZjMwYzJmYzhmNjZhODI4ZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkMzhmMWNhMmJjMjFlYzYwZWZhM2RhMzk2ZWJjYzU4NjRhY2M2NGIyZGEwMTkzNDVlZjdlZmYxMDViOThjZGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MzVkZWI3NzE2NzU1MGE1ZjdmNjkwZWI0MDBkNTMzZjg4ZmZjMDBhNjE2MGJlMDg3YjRlN2ZhN2UyMjBlY2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiZDU2NjcwNjlhZmI0YmYxNmI4OTdiYTg4ZWUxMGE3YzY3MzE5MzM3MzdiYzIwYmIzMWFjZTY1Njg2NTNjY2EifQ"
         }
       ]
     },
@@ -27,8 +27,8 @@
       "statement": "A section that does not become one prompt has its own text packed into pieces up to the limit, and each section below it is treated in the same way.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L265-L288",
-          "version": "repo-lines-v1:sha256:057db5804331a45efdf33d911de81424a91c88483ffba2c01b6fdccd91cd83c9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5YmI0YmE3NjI1YjFhMzRhMDY4NjYzMDk2ZjhmNjNiMjk5ZDNlMjVmNzhkOTg0MzYxNTg3YTA0ZmZmYjgwNzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3MjNlZjQ5ZDUzMWM2MTIwN2U4M2Y5MTkwMzJmZTcxMmVlZTU2ZDBkNjUyNzM3YTNlYTRiNzFlNDRlNDllODYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwYTU2MTY2NTQzZTI0N2FhOWZhZjY2Y2QyODcwM2MzOGJlYmRiMzNhOTBkYTljOGNiMjRkZWI1MzA4OTY1MWMifQ"
+          "resource": "repo://src/prompteng/split.py#L354-L369",
+          "version": "repo-lines-v1:sha256:1b04f33ff6429d1231d03418f9a3be7218792f44c2fd6b3e70e6e13d221ed4ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhMmYzMWZhNjcwYzI0MGQ0NmE3ZDA1ZTdhMzJiYmM1Y2FiNmFlYjQ0Y2YzZTI1ZmNhZTIzMGYzM2QzODU5ZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwMGE1NzNlNDMxZWVmYTRiNDkyMDQ3YmY1MWNhZDJhNTk2ZWNkMTg2MzIxMGQ1N2ZiYWI1OGRmNzlhZTQ3Y2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwYTU2MTY2NTQzZTI0N2FhOWZhZjY2Y2QyODcwM2MzOGJlYmRiMzNhOTBkYTljOGNiMjRkZWI1MzA4OTY1MWMifQ"
         }
       ]
     },
@@ -37,18 +37,18 @@
       "statement": "Blocks are paragraphs, list items, tables and code fences. A heading, a label alone and words that end with a colon stay with the block after them.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L178-L206",
-          "version": "repo-lines-v1:sha256:f5cd623620c6c605983dfafcbc5f4fb5e22714389c9769c0a5a74f34df09de87:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ZTA0MTZmZTIwMzZiMjE1NDNiOGRiNGYzMTYzZTlkYTZjNWFiODM1MWY1MTI2OTU5ZDczZWEwMDFkNTIzZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5OWM0NmFlYjg0NmRkMzY2MmQ0MTAxNzU0MWQwYzM2OGY4ZTNjZWY0NjRlMDNlOTgyMmUyM2I0OWU5OGNjNDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3NTI5NmEzOTNkOTZhNGY3NzY1YWQ0OWRiMTk5Y2M0ZWVlYzFmMjQyNTNhNzExMGVhMWQ5NDczNDE3OWNjNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhZWI1Y2YzM2Y2OWU2NjYzZDEzYzg2ZDdlNWE1ZWNiMzc3NmYzNjQ5MGNhOWQzZDA4OTliODJlZDI5MTBhYjcifQ"
+          "resource": "repo://src/prompteng/split.py#L229-L260",
+          "version": "repo-lines-v1:sha256:5361ee4fee1a81ddc4412cb10258c79affa90a9b030aa305871a74719d3571b8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5MTVhNTE4OGQ3ZTkyMTVlOGU5M2E3ZmE1ZjNiOWZmNTI2OWY1ZTNmNDQ1OTBhODU2OTFkMGI3NGJiNTMzYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5OWM0NmFlYjg0NmRkMzY2MmQ0MTAxNzU0MWQwYzM2OGY4ZTNjZWY0NjRlMDNlOTgyMmUyM2I0OWU5OGNjNDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4Y2FmY2QyNGE5ZDI5MDdmNzA0OWE3ZWY3OWVjNGVlMGZjNDJlZWI2NjkwNTA0MDQ2OWY2YzQ3Njg0MjczNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0NTk4YzhhZmNhODllODAwNzE3YTdiZTdmZDBmZWY4NGNkOWVmMWQ1MGE4ZWJmNGQ3ZWNmMmY5NGRiYjMxZjgifQ"
         }
       ]
     },
     {
       "id": "claim_7a99063087164523a0f67ccd5f88044c",
-      "statement": "Only a list item that is too long is divided further, at an item inside it. Another block over the limit is kept whole.",
+      "statement": "Of a block over the limit, only a list item is divided, at the items inside it and at its own paragraphs after them. An item that is indented further than the words above it is cut off from them. Any other block is kept whole.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L209-L222",
-          "version": "repo-lines-v1:sha256:cdc9dcbb3fcc4b3843472afc992e62e82ece0d6b2095e2fc694b936ee7f9bb12:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiYTI3NjFmMDE0ODQxOTk1OGU3MGJkZTMzYTYxNjJhYWNlMjA2YjY5ZjcxMDc3ODJiMDQ2NzMyMGEzNTVhODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjMTJmMzU0NTNjNjNiMTljMjdjYTJhZWMzYjE3M2UyYjdiNGJkNjEwMThiY2EyNzQ3YjA4NjE1YzgwMzBjMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1Y2U5ODU2MDVhMDg5YjZlZDQ1ZDYyMmE1MTI4MzU5OTRlMmI0YTBmZjg1ODU1ZjVlYjVhNTRkZWRmYWI1YjcifQ"
+          "resource": "repo://src/prompteng/split.py#L263-L276",
+          "version": "repo-lines-v1:sha256:e40860e8812fbd0faea6cc10fe43ad1c31e10c8d25e869efe592899385fc6b19:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzZDYxNGFkNTc2MzZhNTYyYmJjNjM3NjI1YjJiNzkzMzA3Mzk5YzI3YmYwM2Y2Y2U3MjQ1YTM5NWUwYjFhMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjMTJmMzU0NTNjNjNiMTljMjdjYTJhZWMzYjE3M2UyYjdiNGJkNjEwMThiY2EyNzQ3YjA4NjE1YzgwMzBjMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1Y2U5ODU2MDVhMDg5YjZlZDQ1ZDYyMmE1MTI4MzU5OTRlMmI0YTBmZjg1ODU1ZjVlYjVhNTRkZWRmYWI1YjcifQ"
         }
       ]
     },
@@ -57,7 +57,7 @@
       "statement": "A block between two --- lines at the top is left out only if it holds a setting that skill or rule files use.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L73-L82",
+          "resource": "repo://src/prompteng/split.py#L96-L105",
           "version": "repo-lines-v1:sha256:aa0f2349ac98f65b0be9ac796ebd4f53bfd3099ae13aebc70aacd448e2246503:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4NmY2MDI0NTU5YWY0YjVkZWJhN2IyMWUzMmQ1NzE5MmRlMGY2M2Y1YzE3Njc5YThkMjZkY2Y4MTlkMjM2MjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MDAyODgwNzBlODAxZGU4YjU0N2QyOGUxMTk3NmM3NjM4MTdmMDE5NTk0MDFkMjQ0YzNmMGVkM2I5YjQ0OWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MjIzMTA2ZmQ4NzQyYjcwZWEyMzNmOWRjMzU5ZjRiMDJiYmIwNjliNzI4M2VlZjc2MjQ5OTUxNmJkN2I5YzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3ZmZmZmViZDZhMzE1ODliYWQwOTg3NjI2MWZmMzVhZTlkN2RmZjc0NzE0YmUxZWExZTNhNTdkOWExY2M0ZTAifQ"
         }
       ]
@@ -67,28 +67,28 @@
       "statement": "An id is the name of the split and a slug of the nearest heading or label, with a number if it is taken.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L316-L325",
+          "resource": "repo://src/prompteng/split.py#L397-L406",
           "version": "repo-lines-v1:sha256:d46b8435f2b9967f1e83d65793b25de36756ef5455b138d71f562393d4f63770:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyMzQwODlkY2U3MTQ2NzhlNDNjNmRmM2UwY2RlZDMxYWU0ODEyNWUzODY5YWE5MGFiYzBhMjdhNmNjM2NhM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzNDg3NmFkZDQ4OGZmNzNlNDEwYmI5MWViYTExYzRmYjBhMzIyOGExNWM1ZGQzY2RiYjY0ZTYzMmNmZDc5N2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAxNWUzODQzMmZjNDFhNDllOTc0ZDU2NmM3YmY1OWQ2N2FiMmZjZTlmNDZmMWI3NmVkMzU0NjhmOTIxM2EyZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1MTRmNGEzYWE3M2EwMmU0N2Y5YmU5MWQyM2Q2YWJlZjBkYjAzYmZmZTNkNTQ5ZjdlYmI2MzhjODM2NzVmYjAifQ"
         }
       ]
     },
     {
       "id": "claim_35cc5b205ac04726abe89359f93c49c6",
-      "statement": "The words that introduce a list go into the title of the parts that are cut off from them, but not of what goes on after a divided list.",
+      "statement": "The words that introduce a list or code go into the title of the parts that are cut off from them. Those above a group with words of its own go there too, but only if they forbid something.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L276-L286",
-          "version": "repo-lines-v1:sha256:fd90987db439bb1b83c93d0613935d5052ea9f575802fd935b6df1f4986d1deb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMTNiNDBiM2U1ZmI1MGExYWZmN2M4MjFhYTI5ODdhYmU5YWI3YTVkZWViZWUzMjhmNWU3MWNjOWJhMmE5NmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YmQ0MjZmMzZkODMxYmIxOTE3ZWQyM2ZlNzNkYWIwZGRjZDViZGEyOTE2NDBhMjVjNTQ4NmI1ZDcyOWE1YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwMWMyMmQ1ZWUwM2JiMmRhNDAyZmQwNzVjNTU2YjE4NDk3ODc0MWQ5M2Q0YWNmOTc1MGQ0ZDcxMDVkM2RkNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxODMyODUyMDI1NTI5NWYzMjRkMDAwOTlkNTZhYWMzZTdlY2UzZjJkZWJjNmE2Mzg0ZGM4NDc0ZjA0MTk3ZDIifQ"
+          "resource": "repo://src/prompteng/split.py#L283-L325",
+          "version": "repo-lines-v1:sha256:3ff5132e823170b0ecbfa1a16a03fa8d8581ce11d11ea461746ee9a9f3b37d1f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiZmY2NzhlMTE3MWQxMTZmYTQ1MTJiN2RkNmNiMDZiMTk5NDY5ZjkyM2NmNGQzMzc3NThhM2ZlZWQ3OTBkNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmOTY0Nzc2MGJhZGY5M2IzOWRjYzI0MjQ0YjU0ZDBkZmVhOGMyMzdiNjliMzM4MzA1NDYyNTA1ZjJkNmEwNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhMzc2NTJiY2NjMGQyZWM5ODMwMGU3YTQyOGQxYjk1NDg5MDhkYjk4ZDQyMjFhZTBhMDVmZjAxYTViNjk1YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2ZGZhMzg5NDJiYzM3OTllYjBjZjY3OGI2YjliOTM2YjgyMWZhZDQyZWY0YThmMTg3Y2ExOTkzMGJlYWMxYmYifQ"
         }
       ]
     },
     {
       "id": "claim_cf6f7a9af4284bb5b5351f636c80cca6",
-      "statement": "A line that begins as a comment with settings is refused with its number if it is not on one line, not right above a heading, or cannot be read.",
+      "statement": "A line that begins as a comment with settings is refused with its number if it is not on one line, stands inside another comment, is not right above a heading, or cannot be read.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L128-L138",
-          "version": "repo-lines-v1:sha256:c29dc73ffec00e02a8c403e987646e946786537531c1f911cff90537a5c3efb5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjOGRlZDE1ZWE5M2I3YWQ5ZmQwN2I1Y2JhZTcyODMxOWI3Mjc0MDg0NTE3MmY5ZDk1MzdkYmRlNDk0ZTk5OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4ZGNmZTlmZGE0OGZhZjNlNTNiNWE3YWFkODA4NjZiZTJjMjc5MjhlNzFmNjczMDE0MTYwOTM0OGY5NmU3NGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiYWI1MWFiMGU0YmYyOGY4OGU1MWE1M2JkMTlkMGJiOGJiY2JmNTlkYmQyODcxZDUxOWM3ZGVkYWMzMjJhN2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyZDY4ZDMwM2FlOGYwNWVhZTczYTA3YWExODg4ZmE1MTY3ZDY2YjJhNGQwOTRkMTlmYmIzNWM1MTE5ZmQ1OTYifQ"
+          "resource": "repo://src/prompteng/split.py#L146-L164",
+          "version": "repo-lines-v1:sha256:4bc27d20e86c77e5a666c7818bb7609f6cfe07ac0b9f68febe183ee40e195a14:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5Y2RkN2QyZGM1NjlmZjhkZDVkZTc1ZDVlMzE0ODlmMTUxZWRkNmYzZTRhM2U5OGQ3YTRkMGQxNDJjZTI2ZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NzU3NGNmYzVjZTgxNGExYzM4NjdmMGE2NTNmZmUzMGJiZDU1ODI1YjVkOTc4OGJhY2QxNjViODhmNjUwOTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyZDY4ZDMwM2FlOGYwNWVhZTczYTA3YWExODg4ZmE1MTY3ZDY2YjJhNGQwOTRkMTlmYmIzNWM1MTE5ZmQ1OTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjMWJjZDc1YThlYzg3YzkwNTRjMzcwM2I3N2FjZGJjMTQyMzQwZTM4NGZhMzczOGI3MTczZGEwMDBiZjE1ZGYifQ"
         }
       ]
     },
@@ -97,7 +97,7 @@
       "statement": "Settings of a section replace those of the one above it name by name, and always stays once it is set above.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/context.py#L140-L147",
+          "resource": "repo://src/prompteng/context.py#L141-L148",
           "version": "repo-lines-v1:sha256:1119b91cc2879c9f52f1983c7a14eb6b52b7ce2387cba314bb5d2c816697faff:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDFmZDA3Yzg4MDI3N2ZhYzNiY2NiNTg0N2MxYzEzZjYxMWU4NTQ0MjZlZDc4OWExYzExOGEzN2MwMjE5N2UwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2I3YzgxNDg0NTk2YjkzNjlkYThiY2IxYzdlZjEyZWI2ZmE2MjZjNzEyZTZmZGIzNzVjMmRlZTljNDQ0M2Q2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTM2MDlmYzE2NjQ3NmJlMWE2YWE1MTllMGJiNjZjMmY5OTM2ZDhkYzExMjk1MzdiYWIyZmJiMjk5YTgzNjBlZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjNkZjJhY2YwNmU4YzNmMDNjNzEzNWM2ZThhYzVhOWNhNTQzMmFiZTA2YTc0YWNhMGZkZDlhNTNhMDA4Zjk4NyJ9"
         }
       ]
@@ -107,7 +107,7 @@
       "statement": "What was set by hand in a prompt is not taken over if its source has settings.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L350-L351",
+          "resource": "repo://src/prompteng/split.py#L433-L434",
           "version": "repo-lines-v1:sha256:d1844a2a31afccdd37240ea25559d87e26d34cb68b953375bca1269ba803c55d:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzE0ZmQwNWIzM2I3ZThkZGNiYWNiOGExM2E0YmNhNDY4MzkxMTE1ZDBhZmFjMTBjNGIyMzE0NzY3OGEwNTBkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYyOGUxMDZjYjczYTg0MmZmOGUwODgzMDgzN2Q1MjBmOTU1YjRjMDk0YTk3MGQwZTYzZjQwNTI1YzE4ZmMyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjdlMGY3YzE0ODNkZDFmNDkwYWUxNDg2OTBkNTUwMjU3OTgzNmRiZWY2YWI2YTBhN2JiMjM4MmQ0ZWI4YzcwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzkwZDNlMGVkZTE0OWQ5ODY4YWNhNzYxNDcxODQ1YjU0YmI2ZTc5NjM4MTgyODkyZjg3MTFiYzIyNjg4MjkxNiJ9"
         }
       ]
@@ -117,8 +117,8 @@
       "statement": "Settings made by hand go to the same text under the same id, then to the same text under another id, then to the same id if the old text is nowhere in the source.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L372-L386",
-          "version": "repo-lines-v1:sha256:d7ebee9ad63df39103962aa0196b9fc2084b5b0548023b42dd00493fa542ef63:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlODhiN2E4MjQxN2U2NmZlYTU1NjEzYzIzZDk4YjIxNjhiNzgyMzU2MTc1YzRhZjRhYTQxNmYxNzMwMGM5MjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMDI0YzQ3ZjAzM2U5YjdhNzcxYjk4NDEwZTMxNTdjM2ViY2ZlNGViMTUyNGI5YjhhMzBmZjhiODAyYTdhYTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiMzQ4NGViZmMyY2FlMjdkZmU0YTIxOThlZjk1NGIyNmFiMTk5ODk5MzQwNzljZGMyNTc4YjE3MDAyYjJkYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkMzBlNWI3YWQwNDBmMWMwMDE2OTJjOWE4NWQxNDRiM2FkMDU0YjgyYWIwZDhiYzk5YjcwNzNkM2U3NDZmMzMifQ"
+          "resource": "repo://src/prompteng/split.py#L478-L492",
+          "version": "repo-lines-v1:sha256:48e0fc3a4c7d22ae0aea551a0edef7423a3c64765b39ee55bf376e5fbde846e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlODhiN2E4MjQxN2U2NmZlYTU1NjEzYzIzZDk4YjIxNjhiNzgyMzU2MTc1YzRhZjRhYTQxNmYxNzMwMGM5MjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMDI0YzQ3ZjAzM2U5YjdhNzcxYjk4NDEwZTMxNTdjM2ViY2ZlNGViMTUyNGI5YjhhMzBmZjhiODAyYTdhYTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzMmMwNGFiY2Y3NjhlMTg0OGQwZGI3MDM0NTVkMzlkOWUwOTcyMjY3NmUxNmY5ZTExYTIxNDU2MDg0MmU0YjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkMzBlNWI3YWQwNDBmMWMwMDE2OTJjOWE4NWQxNDRiM2FkMDU0YjgyYWIwZDhiYzk5YjcwNzNkM2U3NDZmMzMifQ"
         }
       ]
     },
@@ -127,7 +127,7 @@
       "statement": "If a text was edited in the file of a prompt, the split is refused before anything is written, unless --force is given.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/cli.py#L38-L41",
+          "resource": "repo://src/prompteng/cli.py#L86-L89",
           "version": "repo-lines-v1:sha256:e9a97077e88f78eeb61f47ae87e58a87d7bf893f9d60c090e32b947ac6c00066:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzNjZTYwMDI1MjkxZDM5Y2FkZTFmYzQzYTUxODRiNGExMDdhYWM5YjhlOGRhNTdjMWExNzhhODE2YTkwN2UxZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTAwYjUxOTQ4OGYwMTVjY2FjN2NlOWI1MDVhYTQ0ZDAxN2RkNDI0OTFmMGYxMDNmNTA4MGJiMWEwODMwZDZmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjkxNDY3NzYzM2JhYjlmMGE1MmFkNGI4ZmRhNWE2ODZkODRiYTA5OTYyZDNjMmZjMmJjNGIyNjZhNmIxMDg2ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTEwNjI1ODZlZTNmYjQyYzk5NjYwZmM4ZmQ1N2RiZmJmYzcwOWM1NGQwYzNlYmRjMmU5MDA5MTIzMmQ5YTAxMyJ9"
         }
       ]
@@ -137,24 +137,44 @@
       "statement": "A folder that holds the prompts of another source is refused.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L367-L370",
-          "version": "repo-lines-v1:sha256:7885c02ce72b7c8f8b9d408e54d8aff29eb6a8932e13ebd1b54fd111fce57151:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNThiYmJmNGZhMWQ3ZDk3N2U5YTk3YzI3NGUwZDQyNTRmYWY5ZmVmY2JhZDkwY2FhMzBjYTFiNTIwYjJjNzM0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNhZGM2ZmU1ZTRkZTk5MGZlMzczMjZjZjkxNTA3MmRmOWE0ZDk3MDU0OThhMjNkNTBjOGU1MGI5ODIxNzFhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzI2ZmFjYTdlZTMyMThmMTBmNTI1MzFiY2E1MWE3NjMxMWJlNzU2NGM1MWVjNGEzNWIwZjBlMzM0Njc0NzEyYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTkzNjJmZWQ0YzRlZGQwNTU2ZWQyNjg2MmY4YTUyYTRhYTJjMWFiMjdiYmEwM2E4ZDEzYTM0ZDdhZGU5MDZlMSJ9"
+          "resource": "repo://src/prompteng/cli.py#L69-L73",
+          "version": "repo-lines-v1:sha256:952acdb493ef7cac8ba200e01476397441cbe318735c52626268e88911a0ad6e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQ2NjMxZGU1MzBlODFjYWIyYzM0MDIxNzAwODA0MzU3MTYxMmIzYzU5NjJkZTAxNGIyMGUwNDk0ZTBiOTRhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGQ2ZjdhNDE1NTkwNjdmMzAxZTU2NjZkY2QxMzQwM2E4MjE3N2ZmZDk5ODAwYzFjNTFjYzliMjdhZDI0YTc1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjBhMWVlYmNkOGI2NDM3YjVjNzcwOTQzMGQyODQ4NDA1OWIzZWE1ZTY3MDljNjA2ZTkxZGM4MTA1OTEzMDE0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODZlZjAxZWNjNTc0NGRmYzU2YWNmMGM2YmFmYzdkOWY3MjI4NDZkYjcwYWFlODViMmYxM2JiMzBkODU5OTU3ZSJ9"
         }
       ]
     },
     {
       "id": "claim_13749dedee98427da5861d1be0797495",
-      "statement": "A file is meant as a prompt if it starts with +++ or has a digest line near its top. A folder belongs to prompteng if a file in it has two of its own fields.",
+      "statement": "A file is meant as a prompt if one of its first three lines starts with +++ or with a field that every prompt has. A folder belongs to prompteng if a file in it has two of its own fields.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/library.py#L107-L130",
-          "version": "repo-lines-v1:sha256:60625c747851ee7f213f3d4f0c055bc940c77ccec6b45bbbb161a79bf6120dae:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMDhlNWU1MGU1MjQxNzlmZjFiYjc4OTFhYjY4ZGJjMGY2ODFhZWQ3ZDExMGJjNGI3NGNjZjQ1YTI3YjE5OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZjNmMGQ3MzhmNmQ4ZjM1YjIyNDA5YjAwMTM4NDFkMzA3ZDIyZmNlZThiMzJmNWVmM2VjMmRiZmRmNjFhMjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMThlMmNmZjg0ZWExZDFkOTAxYzQ5OThmMjUxN2UwMzI1NGNmYTliMWY1YTBiNWQ0YjA0NGQ5MjllZTdlZDQifQ"
+          "resource": "repo://src/prompteng/library.py#L119-L132",
+          "version": "repo-lines-v1:sha256:14ccb2430890dec5f7cadcb191924fc9bbf4c34e95c3311f15885a4d056b8368:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5OTI5MjYzZjZhZjdiZDJkOTgzZDQ3YmQ5MDY1NDVkMTc0ZTU4ZjYzMmQxNzU2OTAwNmI3MGMxYjIwMGE2YWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZjNmMGQ3MzhmNmQ4ZjM1YjIyNDA5YjAwMTM4NDFkMzA3ZDIyZmNlZThiMzJmNWVmM2VjMmRiZmRmNjFhMjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2ZDA5ZmEyYzIwYmUxZjgwZjhkMzBlOTkxYjUzOThkZTIzMDFmZTAxNTI0MzlmMGQ2NTQ5YjI1MzY4ZGQ3YzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMThlMmNmZjg0ZWExZDFkOTAxYzQ5OThmMjUxN2UwMzI1NGNmYTliMWY1YTBiNWQ0YjA0NGQ5MjllZTdlZDQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b4617605260b4ea59b73a1bfe6ccd3e0",
+      "statement": "A prompt of this source in another folder of the library, for whose id the source still has a section, is moved back if the source has its text and no other file of this source, or in its own folder, has its id. Otherwise it stops the split. One without such a section is only mentioned or passed over.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/split.py#L458-L480",
+          "version": "repo-lines-v1:sha256:036ee31135e05fb2d2959dfe1aecee48a174ce9342b98fe2277721a6cb43026f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxZTcyZmZkMmViYTI2OWUxNzAxNmI1ZDVhOTRjYTg4MjdiOWUwZDUxMzBkYTlmYjFkZjQ1NDVmNjA1Mzk3M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MjRiNmRhYTI2OWQzNjFlNWQ1ZGMzNWEwOTljYTMxMjlmMTYwNzQ4MWE1OTE5YTcxOTQ5MGJjZDgyYjZhMDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4NGVlNWY5OTdmYWM5ODI4OWY3NzVjODlhZjUwYjkxNDZlNWI2ZDcxNGFlNTI4ZjEzOTFjMzg0NTIyYzQ0NTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4NzI5NDZjYTE2MmJlNzlmNTgzYWQzNjI4YjdhNTc2ZjcwMDk0Mzk1YjE3ZDg0ZDM2OTAwY2MzODZiZmNkMTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b890babaa0cf4ca6b21d4b5ce74a16ac",
+      "statement": "What follows a list gets the words of the list if any of its items goes on in a line without an indent. What comes after a paragraph, a table or a quote in a divided item that is no section of its own does not get them, unless that paragraph introduces it. Both are known faults.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/split.py#L299-L324",
+          "version": "repo-lines-v1:sha256:ef1603fc5af17d6d20842ee2afffb50295a8808ad2769ecf3db72ee56b590282:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0ZWY0MTM1NjcxNzViNDIwMGI1YWQ0ZDA1NDFlN2FkYzMyYjdmZWEyZWM1OTIzZDAwM2FkZjg3YmQ0MzZmMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMjk0YWZjZTU1YWU1NDhjMTE1YjgzZjhmN2ZmMzRhNTAyMDY1NGRkMzFhMTc2OThhNzNkMjE2ZWU4NWU1MzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1NzYxZGM5NWNkNTA5NzI0ZWYyNDMzM2M5NDJlZjRjMDIwZjE1YjAyZjU0ZDBhNDhmOGIyN2Y5ZmU3YTk2YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmMzA2ZjQ2MzE4N2ZiYjU5NTM3NGU5NmQzZGQ3ZWNiYjcyYjFmMjcwNGUyZTY0YWFjMTA5MDk5MDA0OGJlNjgifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:55:22.155Z"
+    "at": "2026-12-22T22:02:24.723Z"
   }
 }
