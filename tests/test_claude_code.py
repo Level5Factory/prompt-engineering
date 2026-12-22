@@ -202,6 +202,19 @@ def test_a_project_without_settings_is_known_by_its_prompts(hook, tmp_path, chan
     assert says in reply
 
 
+@pytest.mark.parametrize("front", ["+++\ntitle = 'x'\n+++\n", ""])
+def test_prompts_of_another_tool_are_left_alone(hook, tmp_path, front):
+    other = tmp_path / "other"
+    (other / "prompts").mkdir(parents=True)
+    (other / "prompts" / "a.md").write_text(f"{front}\nRun:\n\n```toml\nlines = 3\n```\n")
+    assert hook("UserPromptSubmit", prompt="run the lines", cwd=str(other)) == {}
+    assert hook("SessionStart", source="startup", cwd=str(other)) == {}
+
+
+def test_a_folder_that_was_removed_is_no_fault(hook, tmp_path):
+    assert hook("PreToolUse", **bash("ls"), cwd=str(tmp_path / "gone")) == {}
+
+
 def test_a_project_without_prompts_is_left_alone(hook, project, tmp_path):
     other = tmp_path / "other"
     other.mkdir()
@@ -326,8 +339,33 @@ def test_a_repository_that_the_agent_fetched_later_gives_no_prompts(hook, worksp
     hook("SessionStart", source="compact", cwd=str(workspace))
     text = hook("UserPromptSubmit", **ask)["hookSpecificOutput"]["additionalContext"]
     assert "app" in text and "fetched" not in text
+    monkeypatch.setenv("PROMPTENG_TRUST", str(workspace))  # says nothing of a repository that is not there yet
+    assert "fetched" not in hook("UserPromptSubmit", **ask)["hookSpecificOutput"]["additionalContext"]
+    assert not (workspace / "fetched" / "event.json").exists()
     monkeypatch.setenv("PROMPTENG_TRUST", str(workspace / "fetched"))
     assert "fetched" in hook("UserPromptSubmit", **ask)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_a_session_that_is_resumed_after_a_long_time_still_knows_its_repositories(hook, workspace, tmp_path):
+    hook("SessionStart", source="startup", cwd=str(workspace))
+    shutil.copytree(workspace / "app", workspace / "fetched")
+    for file in (tmp_path / "state" / "prompteng").iterdir():
+        os.utime(file, (0, 0))
+    hook("SessionStart", source="resume", cwd=str(workspace))
+    text = hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace))["hookSpecificOutput"][
+        "additionalContext"
+    ]
+    assert "app" in text and "fetched" not in text
+
+
+def test_a_state_folder_that_cannot_be_written_opens_nothing(hook, workspace, tmp_path, monkeypatch):
+    (tmp_path / "file").write_text("")
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "file"))
+    settings(workspace / "app", unavailable="deny")
+    (workspace / "app" / "verifier.py").unlink()
+    output = hook("PreToolUse", **bash("ls"), cwd=str(workspace))["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    assert hook("PreToolUse", **bash("ls"), cwd=str(workspace / "plain")) == {}
 
 
 def test_the_room_that_one_repository_leaves_goes_to_the_others(hook, workspace, monkeypatch):

@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .library import LibraryError, Prompt, dump, is_prompt, load_file
+from .library import SEPARATOR, LibraryError, Prompt, dump, is_prompt, load_file, topic
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _LABEL = re.compile(r"^(\*\*|__)(?=\S)(.+?)[.:,;]?\1")  # a paragraph's opening "**Name.**"
@@ -21,6 +21,7 @@ _FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}(?!.*`)|~{3,})")
 _KEY = re.compile(r"""^["']?[\w.-]+["']?\s*:(\s|$)""")
 _SETTING = re.compile(r"""^["']?(name|description|title|globs|paths|applyTo|alwaysApply)["']?\s*:(\s|$)""")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
+_COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
 _TOPIC = 10  # list items are topics of their own from this part of the limit on
@@ -116,7 +117,7 @@ def _tree(lines: list[str], fenced: list[bool], start: int, name: str, least: in
         line, before = lines[index], lines[index - 1] if index > start else ""
         title, resumed = "", False
         if not fenced[index] and (match := _HEADING.match(line)):
-            level, title = len(match[1]), match[2]
+            level, title = len(match[1]), match[2].rstrip(": ")
         elif not fenced[index] and (match := _LABEL.match(line)):
             if before.strip() and not _LABEL.match(before):
                 continue  # bold words in the middle of a paragraph
@@ -135,6 +136,11 @@ def _tree(lines: list[str], fenced: list[bool], start: int, name: str, least: in
         stack[-1].children.append(section)
         stack.append(section)
     return root
+
+
+def _introduces(text: str) -> bool:
+    """Whether a paragraph announces what follows, as in "Do these:" or "**Never** do *these:*"."""
+    return text.rstrip(" *_").endswith(":")
 
 
 def _blocks(lines: list[str], fenced: list[bool], start: int, end: int) -> list[tuple[int, int]]:
@@ -164,7 +170,7 @@ def _blocks(lines: list[str], fenced: list[bool], start: int, end: int) -> list[
             joined.append((first, last))
         text = "\n".join(lines[first:last]).rstrip()
         named = _HEADING.match(text) or _LABEL.fullmatch(text)
-        leads = text.endswith(":") or (not fenced[first] and "\n" not in text and bool(named))
+        leads = _introduces(text) or (not fenced[first] and "\n" not in text and bool(named))
     return joined
 
 
@@ -197,6 +203,7 @@ def _leads(lines: list[str], fenced: list[bool], start: int, block: int) -> tupl
     while index >= start and (
         fenced[index]
         or not lines[index].strip()
+        or _COMMENT.match(lines[index])
         or _indent(lines[index]) > margin
         or _indent(lines[index]) == margin
         and _ITEM.match(lines[index])
@@ -212,9 +219,9 @@ def _leads(lines: list[str], fenced: list[bool], start: int, block: int) -> tupl
     text = " ".join(line.strip() for line in lines[first : index + 1])
     outer = _leads(lines, fenced, start, first) if _ITEM.match(lines[first]) else ()
     text = _LABEL.sub("", _ITEM.sub("", text)).strip()
-    if not text.endswith(":") or not _ITEM.match(lines[block]):
+    if not _introduces(text) or not re.search(r"\w", text) or not _ITEM.match(lines[block]):
         return outer
-    sentences = re.split(r"(?<=[.!?])\s+", _LINK.sub(r"\1", text))
+    sentences = re.split(r"(?<=[.!?])\s+", _LINK.sub(r"\1", text).replace("**", "").strip(" *_"))
     while len(sentences) > 1 and len(" ".join(sentences)) > _LEAD:
         sentences.pop(0)
     return (*outer, " ".join(sentences))
@@ -266,7 +273,7 @@ def split_text(text: str, name: str, source: str, limit: int = 2000) -> list[Pro
             end -= 1
         if start == end:
             continue
-        slug = unique = _slug(path[-1])
+        slug = unique = _slug(topic(path))
         count = 1
         while unique in used:
             count += 1
@@ -275,7 +282,7 @@ def split_text(text: str, name: str, source: str, limit: int = 2000) -> list[Pro
         prompts.append(
             Prompt(
                 id=f"{name}/{unique}",
-                title=" > ".join(path[1:] or path),
+                title=SEPARATOR.join(path[1:] or path),
                 source=source,
                 lines=(start + 1, end),
                 body="\n".join(lines[start:end]),

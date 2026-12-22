@@ -58,7 +58,7 @@ The plugin runs `python3`, which has to be 3.11 or later, and takes about 0.1 s 
 
 - A hook cannot change what was typed, so Claude Code receives the prompts beside the message rather than inside it.
 - At the start of a session the agent gets the list of all prompts, so that it can read one that the words of a message did not bring in.
-- A session can run in a folder above several repositories, as cloud sessions do. Then each one that was there when the session began gives its prompts, and the strictest verifier decides. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. Until then its `unavailable` setting applies, as for one that gives no answer.
+- A session can run in a folder above several repositories, as cloud sessions do. Then each one that was there when the session began gives its prompts, and the strictest verifier decides. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. A repository that is fetched later stays out of it, unless you name its own folder. Until then its `unavailable` setting applies, as for one that gives no answer.
 - An allowed action still goes through your usual permissions. The verifier can hold an action back, and never approves one for you.
 - A response that the verifier denies goes back to the agent once. If it is denied again, the turn ends and you see why.
 
@@ -155,8 +155,19 @@ An exit code other than 0, an answer in any other form, or none in time counts a
 
 ## What is stored
 
-For a named session, the prompts in force and a count of the verifier's failures, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
+For a named session, the prompts in force, a count of the verifier's failures, and the names of the repositories that were there when it began, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
 
 ## Working on it
 
 `pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). What this repository held before is in its history, at commit [`61382a2`](https://github.com/Level5Factory/prompt-engineering/tree/61382a2a3a49ba1843a9fceaa2e49df2f3f620a2).
+
+## Licence
+
+Licensed under either of
+
+- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
+- the MIT licence ([LICENSE-MIT](LICENSE-MIT)),
+
+at your option (SPDX: `MIT OR Apache-2.0`).
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 licence, shall be dual licensed as above, without any additional terms or conditions.

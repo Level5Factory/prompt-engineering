@@ -19,7 +19,7 @@ from pathlib import Path
 from .choose import render
 from .config import DEFAULT_LIBRARY, FILE, ConfigError, named, nearest
 from .library import Prompt, holds_prompts, load, missing
-from .session import STOOD_DOWN, Session, state_file
+from .session import STOOD_DOWN, Session, clear_unused, state_file
 from .verifier import NOT_CONFIGURED, Decision
 
 # Claude Code replaces a longer string by a preview, so prompts and findings stay under 10,000.
@@ -43,7 +43,7 @@ def catalogue(session: Session, most: int = _PROMPTS) -> str:
         return f"The {len(prompts)} prompts for {project} are in {library}."
     lines, size = [head], len(head)
     for index, prompt in enumerate(prompts):
-        line = f"- {prompt.id}: {prompt.title.rsplit(' > ', 1)[-1]}"
+        line = f"- {prompt.id}: {prompt.label}"
         size += len(line) + 1
         if size > room:
             lines.append(f"{len(prompts) - index} more are in {library}.")
@@ -100,30 +100,39 @@ def _uses_prompteng(folder: Path) -> bool:
         return True  # it cannot be read, so it is asked like the others, and says why
 
 
-def _trusted(folder: Path) -> bool:
-    """Whether the person has approved the commands of the projects in this folder."""
-    approved = [Path(name).expanduser().resolve() for name in os.environ.get(TRUST, "").split(os.pathsep) if name]
-    return any(folder.resolve().is_relative_to(each) for each in approved)
+def _approved() -> list[Path]:
+    """The folders whose projects may run their commands, by the person's own word."""
+    return [Path(name).expanduser().resolve() for name in os.environ.get(TRUST, "").split(os.pathsep) if name]
+
+
+def _trusted(project: Path) -> bool:
+    return any(project.resolve().is_relative_to(folder) for folder in _approved())
 
 
 def _known(folder: Path, payload: dict, found: list[Path]) -> list[Path]:
     """Those of the projects below `folder` that were there when the session began.
 
-    The agent can fetch any repository later, and what is in that one is not an instruction to it.
+    The agent can fetch any repository later. What is in that one is no instruction to it, and to
+    approve the folder that holds them all does not approve that one. Naming its own folder does.
     """
     if not (name := payload.get("session_id", "")):
         return found
     file = state_file(name, f"below {folder}")
-    if payload.get("hook_event_name") == "SessionStart" and payload.get("source") in ("startup", "clear"):
-        file.unlink(missing_ok=True)
-    if not file.is_file():
-        file.parent.mkdir(parents=True, exist_ok=True)
-        draft = file.with_suffix(f".{os.getpid()}")  # another hook may read it at this moment
-        draft.write_text(json.dumps([place.name for place in found]), encoding="utf-8")
-        draft.replace(file)
-        return found
-    known = json.loads(file.read_text(encoding="utf-8"))
-    return [place for place in found if place.name in known or _trusted(place)]
+    try:
+        if payload.get("hook_event_name") == "SessionStart" and payload.get("source") in ("startup", "clear"):
+            file.unlink(missing_ok=True)
+        if not file.is_file():
+            file.parent.mkdir(parents=True, exist_ok=True)
+            draft = file.with_suffix(f".{os.getpid()}")  # another hook may read it at this moment
+            draft.write_text(json.dumps([place.name for place in found]), encoding="utf-8")
+            draft.replace(file)
+            clear_unused()
+            return found
+        file.touch()  # it is in use, however old the session is
+        known = json.loads(file.read_text(encoding="utf-8"))
+    except OSError:
+        return found  # nothing can be kept, and each project says so in its own way
+    return [place for place in found if place.name in known or place.resolve() in _approved()]
 
 
 def _projects(folder: Path, payload: dict) -> list[Path]:
@@ -132,6 +141,8 @@ def _projects(folder: Path, payload: dict) -> list[Path]:
         return [folder]
     if folder == Path.home().resolve():
         return []  # not a place for one session's repositories, and some systems guard what is in it
+    if not os.access(folder, os.R_OK | os.X_OK):
+        return []  # removed since the session began, or closed to us
     below = (child for child in sorted(folder.iterdir()) if os.access(child, os.R_OK | os.X_OK) and child.is_dir())
     return _known(folder, payload, [child for child in below if _uses_prompteng(child)])
 

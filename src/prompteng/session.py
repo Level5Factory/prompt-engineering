@@ -32,9 +32,15 @@ def _state_folder() -> Path:
 
 
 def state_file(name: str, place: str) -> Path:
-    """Where a session keeps what it knows of one place. `restart` clears it away when it is long unused."""
+    """Where a session keeps what it knows of one place."""
     digest = hashlib.sha256(f"{name}\n{place}".encode("utf-8", "replace")).hexdigest()[:32]
     return _state_folder() / f"{digest}.jsonl"
+
+
+def clear_unused() -> None:
+    for file in _state_folder().glob("*.jsonl"):
+        if file.stat().st_mtime < time.time() - _UNUSED:
+            file.unlink(missing_ok=True)
 
 
 def _how(config: Config, name: str) -> str:
@@ -114,9 +120,7 @@ class Session:
         """Give a verifier that stood down another chance, and clear away what is long unused."""
         self.failures = 0
         self._keep({"failures": 0})
-        for file in _state_folder().glob("*.jsonl"):
-            if file.stat().st_mtime < time.time() - _UNUSED:
-                file.unlink(missing_ok=True)
+        clear_unused()
 
     def forget(self) -> None:
         """Begin anew: the agent no longer has any prompt in front of it."""

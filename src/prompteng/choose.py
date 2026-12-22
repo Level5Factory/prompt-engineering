@@ -79,7 +79,7 @@ class Chosen:
 def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Choice]:
     """BM25 over titles and bodies, keeping only prompts that share enough telling words."""
     asked = set(_telling(message))
-    titles = [set(_telling(prompt.title.rsplit(" > ", 1)[-1])) for prompt in prompts]
+    titles = [set(_telling(prompt.topic)) for prompt in prompts]
     counts = []
     for prompt, title in zip(prompts, titles):
         count = Counter(_telling(prompt.body))

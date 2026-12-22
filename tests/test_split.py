@@ -116,6 +116,20 @@ def test_the_words_around_a_list_inside_a_list_go_with_its_parts_too():
     assert titles(text, 200)[-1] == "Never do these: > Without asking:"
 
 
+@pytest.mark.parametrize(
+    "words, title",
+    [
+        ("You must **never do these:**", "You must never do these:"),
+        ("*Never do these:*", "Never do these:"),
+        ("Never do these:\n\n<!-- a note -->", "Never do these:"),
+        ("**Never do these**:", "Never do these"),
+    ],
+)
+def test_an_introduction_is_known_however_it_is_written(words, title):
+    items = f"- **Push.**{LONG}\n- **Tag.**{LONG}"
+    assert titles(f"## Rules\n\n{words}\n\n{items}", 200)[-1] == f"Rules > {title} > Tag"
+
+
 def test_a_long_introduction_gives_its_last_sentences():
     story = f"It was so{' and so' * 40}."
     text = f"{story} See [the guide](https://a.example/b.html). Never:\n\n- **One.**{LONG}\n- **Two.**{LONG}"

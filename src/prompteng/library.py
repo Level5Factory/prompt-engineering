@@ -10,8 +10,11 @@ import hashlib
 import json
 import re
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+SEPARATOR = " > "  # between the headings in a title
 
 
 class LibraryError(Exception):
@@ -32,6 +35,23 @@ class Prompt:
     @property
     def digest(self) -> str:
         return hashlib.sha256(self.body.encode()).hexdigest()[:16]
+
+    @property
+    def topic(self) -> str:
+        """The nearest heading or label; empty where there is none."""
+        return topic(self.title.split(SEPARATOR))
+
+    @property
+    def label(self) -> str:
+        """The title from its topic on, for a list of prompts."""
+        parts = self.title.split(SEPARATOR)
+        start = max((index for index, part in enumerate(parts) if part == self.topic), default=0)
+        return SEPARATOR.join(parts[start:])
+
+
+def topic(titles: Sequence[str]) -> str:
+    """The last of these that is a heading or a label. One with a colon only introduces what is under it."""
+    return next((title for title in reversed(titles) if not title.endswith(":")), "")
 
 
 _FIELDS = {"id": str, "title": str, "source": str, "lines": list, "when": list, "always": bool, "digest": str}
@@ -79,10 +99,11 @@ def is_prompt(path: Path) -> bool:
 def holds_prompts(folder: Path) -> bool:
     """Whether `split` wrote a prompt somewhere in this folder. Another tool may use the same name.
 
-    One damaged line does not hide a prompt: two of the fields are enough to know it by.
+    A damaged line does not hide a prompt: two of the fields that others do not have are enough.
     """
     files = (path for path in folder.rglob("*.md") if path.is_file()) if folder.is_dir() else ()
-    return any(re.search(r"^(digest|lines) = ", _start(path), re.MULTILINE) for path in files)
+    heads = (_start(path).split("\n+++", 1)[0] for path in files)
+    return any(len(set(re.findall(r"^(digest|lines|source|always|when) = ", head, re.MULTILINE))) > 1 for head in heads)
 
 
 def load_file(path: Path) -> tuple[Prompt, bool]:
