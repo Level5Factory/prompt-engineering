@@ -151,7 +151,7 @@ def choose(
     """The prompts for a message: what always applies, then what is for the context, then the most relevant.
 
     `use` names the prompts by id instead, for an agent that has read the list and
-    knows which it wants. `budget` is in characters of the finished block of prompts,
+    knows which it wants. Those come on top of `budget`, which is in characters of the finished block,
     and `limit` counts the prompts that were found by words. `how` tells the agent
     how to read a prompt that was left out, and `project` whose prompts they are.
     `given` holds the ids of the prompts that the agent still has in front of it, each with
@@ -208,11 +208,16 @@ def choose(
             slip,
         )
 
-    room = limit if use is None else len(found)
-    # What the agent asks for by id comes first, or one that did not fit would never do.
-    for choice in sorted(picked + found, key=lambda choice: choice.prompt.id not in asked):
+    room = limit
+    # What the agent asks for by id always comes, or it could never read one that is longer than the budget.
+    used += [choice for choice in picked + found if choice.prompt.id in asked]
+    if used:
+        budget += len(render(result()))
+    for choice in picked + found:
         name = choice.prompt.id
-        if name in given and name not in asked:
+        if name in asked:
+            continue
+        if name in given:
             if choice.must or room > 0:
                 before.append(choice)
                 again += [] if choice.must and given[name] else [name]
@@ -223,11 +228,11 @@ def choose(
         room -= enters and not choice.must
     # The names take room too. What applies here whatever the message says is the last to go.
     while len(render(result())) > budget:
-        if used and not used[-1].must:
+        if len(used) > len(asked) and not used[-1].must:
             left_out.insert(0, used.pop())
         elif named:
             named -= 1
-        elif used:
+        elif len(used) > len(asked):
             left_out.insert(0, used.pop())
             named = Chosen.named  # there is room again
         else:

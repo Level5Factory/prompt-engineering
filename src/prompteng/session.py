@@ -105,6 +105,7 @@ class Session:
         self._unsaid: set[str] = set()
         self._moved = False
         self._messages = 0  # since what applies was last given anew
+        self._begun = False  # whether there was a message at all
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
@@ -121,7 +122,7 @@ class Session:
                 elif "compacted" in entry:
                     self._forget_texts()
                 elif "messages" in entry:
-                    self._messages = entry["messages"]
+                    self._messages, self._begun = entry["messages"], True
                     self._unsure, self._unsaid = set(entry["unsure"]), set(entry["unsaid"])
                     self._moved = entry["moved"]
                 elif "arrived" in entry:
@@ -213,7 +214,7 @@ class Session:
 
     def forget(self) -> None:
         """Begin anew: the agent no longer has any prompt in front of it."""
-        self.context, self.failures = {}, 0
+        self.context, self.failures, self._begun = {}, 0, False
         self._given.clear()
         self._forget_texts()
         self._settle()
@@ -256,8 +257,8 @@ class Session:
         given = {choice.prompt.id for choice in (*chosen.used, *chosen.before)}
         ended = tuple(name for name in dict.fromkeys(chosen.ended) if name not in given)
         # A shared library can have more contexts than this project. Their prompts still come by a phrase or `always`.
-        # That is said until the session has its first prompts, and not with every message after them.
-        unnamed = "" if self._last else ", ".join(sorted(named - config.contexts.keys()))
+        # That is said with the first message, and not with every one after it.
+        unnamed = "" if self._begun else ", ".join(sorted(named - config.contexts.keys()))
         # What is not recognised is said once, and not with every message after it.
         missed = chosen.missed if self._moved or context != self.context else ""
         return replace(chosen, ended=ended, unnamed=unnamed, missed=missed)
@@ -289,7 +290,7 @@ class Session:
             self._enter(chosen.context)
             self._keep({"context": new})
         self.give(choice.prompt for choice in (*chosen.used, *chosen.before))
-        self._messages += 1
+        self._messages, self._begun = self._messages + 1, True
         if sure:
             self._settle()
         else:

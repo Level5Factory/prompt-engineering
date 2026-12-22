@@ -324,7 +324,11 @@ def test_prompts_for_a_context_that_the_settings_do_not_name_are_told_and_stop_n
     assert "are for situation, task, which [context] in prompteng.toml does not name" in chosen.warning
     assert {"in-every-step", "builder", "a-test-fails"} <= set(used(chosen))
     session.accept(chosen)
-    assert session.choose("hello").warning == ""  # said once
+    for again in session, open_session(playbook):
+        again.compacted()
+        assert again.choose("hello").warning == ""  # said once
+    session.forget()
+    assert session.choose("hello").warning
     listed = hook("SessionStart", source="startup")["hookSpecificOutput"]["additionalContext"]
     assert "for a certain stage or role," in listed and "\ntask: " not in listed
 
@@ -415,7 +419,12 @@ def test_what_a_context_needs_is_never_left_out_quietly(session):
 def test_what_did_not_fit_can_be_read_by_its_id():
     full = len(render(choose(RULES[:2], "")))
     assert used(choose(RULES, "", budget=full + 200)) == ["one", "two"]
-    assert used(choose(RULES, "", budget=full + 200, use=["x/three"]))[0] == "three"
+    assert used(choose(RULES, "", budget=full + 200, use=["x/three"])) == ["three", "one", "two"]
+    # Also those that are longer than the whole budget, and without the others going for them.
+    found = Prompt("x/four", "Four", "x.md", (1, 1), "Four. " * 60)
+    for budget in 1, 100:
+        chosen = choose([*RULES, found], "", budget=budget, use=["x/four", "x/three"])
+        assert used(chosen) == ["three", "four"] and "did not fit: x/one, " in render(chosen)
 
 
 def test_the_agent_is_told_what_applies_and_did_not_fit_however_full_the_block_is():

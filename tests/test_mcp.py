@@ -48,6 +48,10 @@ def test_an_agent_can_list_prepend_and_verify(project):
             assert [bool(each["prompts"]) for each in again] == [True, False]  # the first as in a second conversation
             night = await call("prepend_prompts", message="hello", context={"role": "night-shift"})
             other = await call("prepend_prompts", message="hello", context={"role": "night-shift"}, agent="helper")
+            # What did not fit is longer than the budget, and comes when the agent does as it is told.
+            rooms = await call("prepend_prompts", message="hello", ids=["handbook/rooms"], agent="helper", kept=True)
+            assert "word " * 1999 in rooms["text"] and "did not fit" not in rooms["text"]
+            assert rooms["given_before"] == ["handbook/at-night"]
             await call("verify", event="before-action", tool="Bash", input={"command": "ls"}, agent="helper")
             heard = [prompt["id"] for prompt in sent(project)["prompts"]]
             assert sent(project)["session"] == "helper"
@@ -60,7 +64,8 @@ def test_an_agent_can_list_prepend_and_verify(project):
     assert found["prompts"][0]["id"] == "handbook/branches" and found["text"].endswith("push this fix to main")
     assert [prompt["id"] for prompt in named["prompts"]] == ["handbook/incidents"]
     assert [prompt["id"] for prompt in night["prompts"]] == ["handbook/at-night"]
-    assert [prompt["id"] for prompt in other["prompts"]] == heard == ["handbook/at-night"]
+    assert [prompt["id"] for prompt in other["prompts"]] == ["handbook/at-night"]
+    assert heard == ["handbook/at-night", "handbook/rooms"]
     asked = "did not fit: handbook/rooms. Before you go on, call prepend_prompts again with its id in ids"
     assert f"{asked} and kept=true." in night["text"]
     assert f"{asked}, agent='helper' and kept=true." in other["text"]

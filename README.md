@@ -103,7 +103,7 @@ A prompt goes in front of a message when one of these holds:
 
 Those of the first two kinds should fit the budget together. When they do not, you are warned which one was left out.
 
-An agent keeps what it was given, so a later message only names what applies again, until ten messages have passed. `--use` always gives the text.
+An agent keeps what it was given, so a later message only names what applies again, until ten messages have passed. `--use` always gives the text, on top of the budget.
 
 An agent that has read the list can also choose for itself, with `prompteng prepend --use ID` or the `ids` of `prepend_prompts`.
 
