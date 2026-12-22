@@ -32,11 +32,6 @@ def _values(text: str) -> Values:
     return tuple(dict.fromkeys(part.strip() for part in text.split(",") if part.strip()))
 
 
-def _more(values: Values, text: str) -> Values:
-    """A name that is given twice has all of these values, as with `-c`."""
-    return tuple(dict.fromkeys((*values, *_values(text))))
-
-
 def _named(name: str, names: Iterable[str]) -> str:
     if name in names:
         return name
@@ -59,7 +54,7 @@ def from_message(message: str, labels: Mapping[str, str]) -> Context:
     the first line has to be one of them, and up to the last one there is nothing but labels of one word.
     """
     names = {label.lower(): name for name, label in labels.items() if label}
-    found: Context = {}
+    found: dict[str, str] = {}
     for line in message.lstrip().splitlines():
         label, colon, text = line.partition(":")
         name = names.get(label.strip().lower())
@@ -69,8 +64,8 @@ def from_message(message: str, labels: Mapping[str, str]) -> Context:
             # What follows the value is for people: "2.3.1 - Implementation", "Builder (lead)".
             # A whole task written on that line would come back in front of every message, so it is cut.
             value = re.split(r"\s[-–—]\s", re.sub(r"\([^()]*\)", "", text), maxsplit=1)[0]
-            found[name] = _more(found.get(name, ()), clip(value.strip(), LONGEST))
-    return found
+            found[name] = clip(f"{found[name]},{value.strip()}" if name in found else value.strip(), LONGEST)
+    return {name: _values(text) for name, text in found.items()}
 
 
 def follow(context: Context, changes: Context, within: Mapping[str, Values]) -> Context:
@@ -174,5 +169,6 @@ def read_settings(text: str, names: Iterable[str]) -> Settings:
         elif name == "when":
             when.append(value)
         else:
-            where[_named(name, names)] = _more(where.get(name, ()), value)
+            # A name that is given twice has the values of both, as with `-c`.
+            where[_named(name, names)] = tuple(dict.fromkeys((*where.get(name, ()), *_values(value))))
     return Settings(tuple(where.items()), words["kind"], words["rule"], tuple(when), always)

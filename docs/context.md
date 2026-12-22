@@ -12,6 +12,7 @@ In `prompteng.toml`, each with the label of the line that gives it in a message:
 [context]
 stage = "STAGE"
 role = "ROLE"
+task = "TASK"
 situation = { label = "SITUATION", within = ["stage", "role", "task"] }
 ```
 

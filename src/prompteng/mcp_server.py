@@ -51,10 +51,9 @@ def build(config: Config) -> MCPServer:
         the same time, passes a name of its own as agent, here and to verify.
         When decision is "deny", do not answer the message; when it is "ask", confirm first.
         """
-        session = of(agent)
+        session, changes = of(agent), from_pairs(context or {}, config.contexts)
         if start:
             session.forget()
-        changes = from_pairs(context or {}, config.contexts)
         chosen, decision = session.before_response(message, use=ids, context=changes)
         return {
             "text": prepend(chosen, message),

@@ -113,10 +113,10 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
 
 def _prepend(args: argparse.Namespace, config: settings.Config) -> int:
     message = sys.stdin.read() if args.message == "-" else args.message
-    session = Session(config, args.session)
+    session, changes = Session(config, args.session), _changes(args, config)
     if args.start:
         session.forget()
-    chosen, decision = session.before_response(message, use=args.use, context=_changes(args, config))
+    chosen, decision = session.before_response(message, use=args.use, context=changes)
     warning = " ".join(filter(None, [chosen.warning, missing(*config.libraries)]))
     if args.json:
         answer = {

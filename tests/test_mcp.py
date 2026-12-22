@@ -39,7 +39,9 @@ def test_an_agent_can_list_prepend_and_verify(project):
             names = [tool.name for tool in (await client.list_tools()).tools]
             found = await call("prepend_prompts", message="push this fix to main")
             named = await call("prepend_prompts", message="The site is down!", ids=["handbook/incidents"])
+            await client.call_tool("prepend_prompts", {"message": "x", "start": True, "context": {"rol": "slip"}})
             held = await call("verify", event="before-action", tool="Bash", input={"command": "rm -rf /"})
+            assert "handbook/incidents" in [prompt["id"] for prompt in sent(project)["prompts"]]  # nothing is forgotten
             night = await call("prepend_prompts", message="hello", context={"role": "night-shift"})
             other = await call("prepend_prompts", message="hello", context={"role": "night-shift"}, agent="helper")
             await call("verify", event="before-action", tool="Bash", input={"command": "ls"}, agent="helper")

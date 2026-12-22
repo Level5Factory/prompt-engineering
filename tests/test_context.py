@@ -200,6 +200,40 @@ def test_a_whole_task_on_the_line_of_a_context_does_not_push_out_the_guardrails(
     assert "still applies" in later and len(later) < 900
 
 
+def test_many_lines_for_one_context_are_cut_like_one(session):
+    chosen = session.choose("ROLE: builder\n" + "".join(f"TASK: job {n}\n" for n in range(2000)) + "\nGo on.")
+    assert used(chosen)[:2] == ["in-every-step", "builder"] and len(render(chosen)) < 2500
+    assert chosen.context["task"][0] == "job 0" and len(",".join(chosen.context["task"])) == 100
+
+
+def test_a_slip_in_the_context_leaves_the_session_as_it_was(playbook, session):
+    session.before_response("", context=BUILDER)
+    assert main(["prepend", "hello", "--session", "s1", "--start", "-c", "rol=reviewer"]) == 2
+    assert Session(find(playbook), "s1").context == BUILDER
+
+
+def test_the_examples_in_the_guides_can_be_used_as_they_are(project, capsys):
+    root = PLAYBOOK.parent.parent
+    texts = {file: file.read_text() for file in (root / "README.md", *(root / "docs").glob("*.md"))}
+    settings = [
+        block for text in texts.values() for block in re.findall(r"^```toml\n(.*?)^```", text, re.MULTILINE | re.DOTALL)
+    ]
+    assert len(settings) >= 3
+    for block in settings:
+        (project / "prompteng.toml").write_text(block)
+        find(project)
+    (project / "prompteng.toml").write_text(CONTEXT)
+    marked = [
+        block
+        for text in texts.values()
+        for block in re.findall(r"^```markdown\n(<!-- .*?)^```", text, re.MULTILINE | re.DOTALL)
+    ]
+    assert marked
+    for block in marked:
+        (project / "guide.md").write_text(block)
+        assert main(["split", "guide.md"]) == 0, capsys.readouterr().err
+
+
 def test_a_line_is_cut_where_a_name_ends_and_a_longer_option_is_refused(playbook, capsys):
     labels = {"task": "TASK"}
     assert from_message("TASK: " + "x" * 100, labels) == {"task": ("x" * 100,)}
