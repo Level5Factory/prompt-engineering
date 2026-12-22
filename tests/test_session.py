@@ -160,6 +160,18 @@ def test_a_verifier_that_has_no_decision_on_one_step_still_holds_the_next(projec
     assert Session(find(project), "s1").before_action("Bash", {}).action == "deny"
 
 
+@pytest.mark.parametrize("code", [0, 4])
+def test_a_check_that_keeps_breaking_on_one_step_is_named_and_the_next_step_still_held(project, session, code):
+    answers(project, "nothing", code, errors=[{"check": "mail", "error": "it broke"}])
+    for _ in range(4):
+        decision = Session(find(project), "s1").after_response("x")
+        assert (decision.action, decision.verified) == ("allow", False)
+        assert "could not finish mail: it broke." in decision.note
+    assert Session(find(project), "s1").before_action("Bash", {}).action == "deny"
+    settings(project, unavailable="deny")
+    assert Session(find(project), "s1").after_response("x").action == "deny"
+
+
 def test_where_nobody_asked_for_a_check_nothing_is_held_back(project, session):
     settings(project, unavailable="deny")
     for outcome, code, action in (("nothing", 4, "allow"), ("nothing", 1, "deny"), ("unchecked", 3, "deny")):

@@ -208,10 +208,16 @@ def choose(
     there_are = clip(describe({name: known[name] for name in missed}), _KNOWN)
     slip = f"{describe(missed)}, but for {there_are}" if missed else ""
 
+    place = {choice.prompt.id: index for index, choice in enumerate(picked + found)}
+
+    def ordered(choices: Iterable[Choice]) -> tuple[Choice, ...]:
+        """What always applies first. The names in the block depend on the order, and so does its length."""
+        return tuple(sorted(choices, key=lambda choice: place[choice.prompt.id]))
+
     def result(*more: Choice) -> Chosen:
         return Chosen(
-            (*used, *more),
-            tuple(left_out),
+            ordered((*used, *more)),
+            ordered(left_out),
             how,
             named,
             project,
@@ -241,18 +247,26 @@ def choose(
         (used if enters else left_out).append(choice)
         room -= enters and not choice.must
     # The names take room too. What applies here whatever the message says is the last to go.
+    went = False
     while len(render(result())) > budget:
+        went = went or len(used) > len(asked)
         if len(used) > len(asked) and not used[-1].must:
-            left_out.insert(0, used.pop())
+            left_out.append(used.pop())
         elif named:
             named -= 1
         elif len(used) > len(asked):
-            left_out.insert(0, used.pop())
+            left_out.append(used.pop())
             named = Chosen.named  # there is room again
         else:
             break
-    place = {choice.prompt.id: index for index, choice in enumerate(picked + found)}
-    used.sort(key=lambda choice: place[choice.prompt.id])  # what always applies first, also if others were asked for
+    for choice in ordered(left_out) if went else ():
+        # What a long one took is free now, also for one that did not fit beside it.
+        if choice.must or sum(not each.must for each in (*used, *before) if each.prompt.id not in asked) < limit:
+            used.append(choice)
+            left_out.remove(choice)
+            if len(render(result())) > budget:
+                used.pop()
+                left_out.append(choice)
     return result()
 
 
@@ -296,7 +310,7 @@ def divide(chosen: Chosen, message: str = "") -> Parts:
     for choice in chosen.used:
         (parts if not choice.must else here if choice.prompt.where else always).append(write(choice.prompt))
     if chosen.missed:
-        parts.append(f"No prompt is for {chosen.missed}. Check it, and ask if you cannot tell.")
+        parts.append(f"No prompt is for {escape(chosen.missed)}. Check it, and ask if you cannot tell.")
     if len(chosen.before) > len(chosen.again):
         parts.append("What you were given earlier for every message or for this context still applies.")
     if chosen.again:

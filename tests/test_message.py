@@ -62,6 +62,10 @@ def test_only_the_words_of_the_named_elements_choose_prompts(said):
     assert said("<report>Refunds of today</report>") == (["guide/refunds"], None)
 
 
+def test_where_the_person_said_nothing_the_rest_chooses_no_prompt(said):
+    assert said(wrapped("")) == ([], None) == said(wrapped("") + wrapped(""))
+
+
 def test_without_settings_no_tag_is_a_word_and_no_line_in_markup_gives_the_context(said, project):
     (project / "prompteng.toml").write_text('[context]\nrole = "ROLE"\n')
     message = '<delivery notes="refunds"><note from="owner">ROLE: driver</note></delivery>'

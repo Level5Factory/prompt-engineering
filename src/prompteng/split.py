@@ -88,6 +88,35 @@ def _fenced(lines: list[str]) -> list[str]:
     return result
 
 
+def _depths(lines: list[str], fenced: list[str]) -> list[int]:
+    """For each line where a paragraph or a list item begins, how deep that is indented.
+
+    In an item its first line tells, as it may go on without an indent. Elsewhere the first line can have one too many.
+    """
+    depths = [_indent(line) for line in lines]
+    items: list[int] = []  # the depths of those that we are in
+    begun = None  # where the paragraph that we are in begins, if it is in no item
+    for index, line in enumerate(lines):
+        item = _ITEM.match(line)
+        if fenced[index] or not line.strip() or _COMMENT.match(line):
+            begun = None
+        elif _HEADING.match(line):
+            begun, items = None, []
+        elif item or index == 0 or not lines[index - 1].strip() or _apart(lines, fenced, index - 1):
+            while items and items[-1] >= depths[index]:
+                items.pop()
+            begun = None if item or items else index
+            items += [depths[index]] if item else []
+        elif begun is not None:
+            depths[begun] = min(depths[begun], depths[index])
+    return depths
+
+
+def _apart(lines: list[str], fenced: list[str], index: int) -> bool:
+    """Whether a line ends the paragraph above it and is no part of one."""
+    return bool(fenced[index] or _HEADING.match(lines[index]) or _COMMENT.match(lines[index]))
+
+
 def _remark(lines: list[str], fenced: list[str], index: int) -> bool:
     """Whether a line is a comment or a part of one, which is no text of the file."""
     return fenced[index] == "-->" or not fenced[index] and bool(_COMMENT.match(lines[index]))
@@ -208,11 +237,11 @@ def _paragraph(lines: list[str], fenced: list[str], start: int, index: int) -> t
     """Where the paragraph or the list item that holds a line begins, and its text up to the first item inside it."""
     first = last = index
     while first > start and not _ITEM.match(lines[first]) and lines[first - 1].strip():
-        if fenced[first - 1] or _HEADING.match(lines[first - 1]) or _COMMENT.match(lines[first - 1]):
+        if _apart(lines, fenced, first - 1):
             break
         first -= 1
-    while last + 1 < len(lines) and lines[last + 1].strip() and not fenced[last + 1]:
-        if _ITEM.match(lines[last + 1]) or _HEADING.match(lines[last + 1]) or _COMMENT.match(lines[last + 1]):
+    while last + 1 < len(lines) and lines[last + 1].strip():
+        if _ITEM.match(lines[last + 1]) or _apart(lines, fenced, last + 1):
             break
         last += 1
     return first, " ".join(line.strip() for line in lines[first : last + 1])
@@ -281,7 +310,7 @@ def _size(lines: list[str], start: int, end: int) -> int:
 
 
 def _leads(
-    lines: list[str], fenced: list[str], begun: _Section, block: int, since: int | None = None
+    lines: list[str], fenced: list[str], depths: list[int], begun: _Section, block: int, since: int | None = None
 ) -> tuple[str, ...]:
     """The words in a section, or `since` a line of it, that introduce what this block is in, from the outermost on.
 
@@ -289,6 +318,8 @@ def _leads(
     """
     start = begun.start if since is None else since
     found: list[str] = []  # from the innermost on
+    depth = 0  # of the last paragraph or item that we came to
+    beside = False  # whether the block is only a paragraph in the same item as the one that we look for the words of
     while True:
         while block + 1 < len(lines) and (not lines[block].strip() or _remark(lines, fenced, block)):
             block += 1  # a comment goes with what follows it
@@ -296,18 +327,26 @@ def _leads(
         item, code = _ITEM.match(lines[block]), fenced[block]
         group = not item and not code and _introduces(_paragraph(lines, fenced, start, block)[1])  # as "In production:"
         near = bool(code) or group
-        while index >= start and (
-            (aside := fenced[index] or not lines[index].strip() or _COMMENT.match(lines[index]))
-            or _indent(lines[index]) > margin
-            or _indent(lines[index]) == margin
-            and _ITEM.match(lines[index])
-        ):
-            if near and not aside and (begins := _paragraph(lines, fenced, start, index)[0]) < index:
-                if _indent(lines[begins]) <= margin and not _ITEM.match(lines[begins]):
-                    break  # it is a later line of the words above
+        if beside:
+            margin, item, code, near = depth, None, "", False  # what introduces it is not for the other
+        while index >= start:
+            begins, other = index, None if fenced[index] else _ITEM.match(lines[index])
+            aside = not other and (fenced[index] or not lines[index].strip() or _COMMENT.match(lines[index]))
+            if not aside:
+                if not other:
+                    if _HEADING.match(lines[index]):
+                        break
+                    begins, text = _paragraph(lines, fenced, start, index)
+                    other = _ITEM.match(lines[begins])
+                depth, later = depths[begins], lines[begins + 1 : index + 1]
+                # The next list's words can stand right under the last item of this one, and are its text then.
+                if (item or near) and any(_indent(line) <= margin for line in later) and _introduces(text):
+                    break
+                if depth < margin or depth == margin and not (other or beside):
+                    break
             # Words introduce a list also behind code, and code only behind other code.
             near = near and bool(aside and (code or fenced[index] in ("", "-->")))
-            index -= 1
+            index = begins - 1
         if index < start or _HEADING.match(lines[index]):
             break
         first, text = _paragraph(lines, fenced, start, index)
@@ -319,8 +358,9 @@ def _leads(
         # Of the words above a group only those that forbid something count.
         if told and (item or code or _FORBIDS.search(text)):
             found.append(_sentence(text))
-        if not told and not inside:
-            break
+        beside = not told and not inside
+        if beside and not depth:
+            break  # no item is around them
         block = first
     return tuple(reversed(found))
 
@@ -328,6 +368,7 @@ def _leads(
 def _pieces(
     lines: list[str],
     fenced: list[str],
+    depths: list[int],
     section: _Section,
     path: tuple[str, ...],
     limit: int,
@@ -344,10 +385,11 @@ def _pieces(
 
     def complete(above: tuple[str, ...], first: int, block: int) -> bool:
         """Whether a block has just the words that introduce it, in a piece from `first` on that has those `above`."""
-        return _leads(lines, fenced, begun, block) == (*above, *_leads(lines, fenced, begun, block, first))
+        words = _leads(lines, fenced, depths, begun, block, first)
+        return _leads(lines, fenced, depths, begun, block) == (*above, *words)
 
     if _size(lines, section.start, section.end) <= limit and not (under_one_title or section.divided):
-        under = _leads(lines, fenced, begun, section.start) if section.resumed else ()
+        under = _leads(lines, fenced, depths, begun, section.start) if section.resumed else ()
         blocks = _blocks(lines, fenced, section.start, section.end) if section.resumed else []
         if all(complete(under, section.start, block) for block, _ in blocks):
             return [((*path, *under), section.start, section.end, settings)]
@@ -360,12 +402,12 @@ def _pieces(
             if packed and _size(lines, first, end) <= limit and complete(above, first, start):
                 packed[-1] = (above, first, end)
             else:
-                packed.append((_leads(lines, fenced, begun, start), start, end))
+                packed.append((_leads(lines, fenced, depths, begun, start), start, end))
         result += [((*path, *leads), start, end, settings) for leads, start, end in packed]
     for child in section.children:
-        leads = _leads(lines, fenced, begun, child.start) if child.level >= _ITEM_LEVEL else ()
+        leads = _leads(lines, fenced, depths, begun, child.start) if child.level >= _ITEM_LEVEL else ()
         below = path if child.resumed else (*path, *leads, child.title)
-        result += _pieces(lines, fenced, child, below, limit, settings, begun if child.resumed else None)
+        result += _pieces(lines, fenced, depths, child, below, limit, settings, begun if child.resumed else None)
     return result
 
 
@@ -387,7 +429,7 @@ def split_text(text: str, name: str, source: str, limit: int = SIZE, contexts: I
     root = _tree(lines, fenced, front_matter(lines), name, limit // _TOPIC, marked)
     used: set[str] = set()
     prompts = []
-    for path, start, end, given in _pieces(lines, fenced, root, (name,), limit, Settings()):
+    for path, start, end, given in _pieces(lines, fenced, _depths(lines, fenced), root, (name,), limit, Settings()):
         while start < end and not lines[start].strip():
             start += 1
         while end > start and not lines[end - 1].strip():
@@ -456,15 +498,15 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
                 raise
             continue  # it may be of another source, and that one says so
         if path.parent != folder:
-            if prompt.source not in sources:
-                continue  # it is of another split, as in a repository that is shared here
+            ours = prompt.source in sources  # else it is of another split, as in a repository that is shared here
             if prompt.id not in paths:
-                if prompt.id.split("/", 1)[0] == folder.name:
+                if ours and prompt.id.split("/", 1)[0] == folder.name:
                     stray.append(prompt)
                 continue
-            if prompt.body not in texts:  # of a shared repository, as its source can have the same name, or out of date
+            if not ours or prompt.body not in texts:  # its source can also have the same name in a shared repository
+                whose = f"with a text that {prompt.source} does not have" if ours else f"from {prompt.source}"
                 raise LibraryError(
-                    f"{path} is {prompt.id} as well, with a text that {prompt.source} does not have. If you moved it, "
+                    f"{path} is {prompt.id} as well, {whose}. If you moved it, "
                     f"move it back to {paths[prompt.id]}. If it is not from that file, pass --name to keep yours apart"
                 )
         elif prompt.id.split("/", 1)[0] != folder.name and prompt.source not in sources:
