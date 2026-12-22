@@ -55,6 +55,8 @@ An agent gets each prompt once in a session, and the ones that apply again after
 
 Then turn on the [Claude Code plugin](../README.md#claude-code), once for each person or account and not for each repository.
 
+If a [verifier](../README.md#the-verifier) is to check each step too, name it in `prompteng.toml`. With `unavailable = "deny"`, one that goes missing holds back every step of a session, for example after a branch without `prompteng.toml` was checked out. The README says [how that ends](../README.md#settings).
+
 ## What works where
 
 | Where the agent runs | How it gets the prompts |

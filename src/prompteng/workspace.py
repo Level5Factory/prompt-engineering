@@ -85,9 +85,10 @@ class Workspace:
                 self._file.touch()  # it is in use, however old the session is
         except OSError:
             self._file = None  # nothing can be kept, and each project says so in its own way
-        self.projects = [settings] if settings else self._find()
+        found = [settings] if settings else self._find()
         # One that is gone took its verifier with it, which the person has to know.
-        self.lost = [Path(place) for place in self.had if Path(place) not in self.projects]
+        self.lost = [Path(each) for each in self.had if Path(each) not in found or not os.path.exists(each)]
+        self.projects = [place for place in found if place not in self.lost]
 
     def _keep(self, entry: list | dict) -> None:
         if self._file:

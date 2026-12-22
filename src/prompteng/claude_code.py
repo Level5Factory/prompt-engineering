@@ -174,7 +174,9 @@ class _Project:
     def _fail(self, error: Exception) -> None:
         # What the verifier found before the fault stays, and what it held back stays held.
         found = self.checked or {}
-        note = (_FAILED if self.checked is None else _NO_PROMPTS).format(str(error).removeprefix("Not verified: "))
+        note = str(error)
+        if note != self.note:  # that a verifier is gone or not approved is no fault in here
+            note = (_FAILED if self.checked is None else _NO_PROMPTS).format(note)
         if "decision" not in found and (self.deny or isinstance(error, ConfigError) and error.deny):
             decision = Decision("deny", verified=False, note=note)
             self.reply = found | _answer(self.event, decision, self.payload, self.share)
@@ -274,6 +276,9 @@ class _Project:
             if reply.get("decision") != "block":
                 self.chosen = chosen
             return _with_prompts(event, reply, chosen, given=bool(self.chosen))
+        # What a subagent does in the background shows nothing about the message to the agent.
+        if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop") and not payload.get("agent_id"):
+            session.arrived()
         if event == "PreToolUse":
             decision = session.before_action(tool, arguments)
         elif event == "PostToolUse":
@@ -284,11 +289,7 @@ class _Project:
             decision = session.after_response(payload.get("last_assistant_message") or "")
         else:
             return {}
-        # The decision comes first, so that no fault in what follows can take it away.
         self.checked = reply = self._say(session, decision)
-        # What a subagent does in the background shows nothing about the message to the agent.
-        if not payload.get("agent_id"):
-            session.arrived()
         if self.late and session.claims():
             self.chosen = session.catch_up(room)
             reply = _with_prompts(event, reply, self.chosen)

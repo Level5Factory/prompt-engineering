@@ -47,7 +47,7 @@ class Config:
 # Or one that gives `unavailable` another value than "allow", which can be a slip in "deny".
 _CLOSES = re.compile(
     r"""^[ \t]*(?:[^#\s].*[=:]\s*|["'\w.-]+(?=[^\w#,]))[^\w#,\n]*deny"""
-    r"""|^(?:[^#\n]*[{,.])?[ \t]*["']?unavailable\b(?![^\w\n]*allow\b)""",
+    r"""|^(?:[^#\n]*[{,.])?[ \t]*["']?unavailable\b(?![^\w\n]*(?-i:allow)\b)""",
     re.MULTILINE | re.IGNORECASE,
 )
 # A command, if it is whole. It can have a program or an option of that name, which closes nothing.
