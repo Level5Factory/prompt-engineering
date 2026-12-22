@@ -494,6 +494,18 @@ def test_a_repository_that_waits_changes_its_stage_at_once_and_says_so_later(hoo
     assert "Read it." not in context("UserPromptSubmit", prompt="Go on with the site.")
 
 
+def test_what_waited_for_a_stage_that_has_ended_does_not_come(hook, workspace):
+    guide = "# Guide\n\n<!-- prompt: stage=build -->\n## Building\n\nBuild it.\n\n"
+    guide += "<!-- prompt: stage=review -->\n## Reviewing\n\nRead it."
+    (workspace / "site" / "prompteng.toml").write_text('[context]\nstage = "STAGE"\n')
+    (workspace / "site" / "steps.md").write_text(guide)
+    main(["--config", str(workspace / "site"), "split", str(workspace / "site" / "steps.md")])
+    for stage in ("build", "review"):
+        hook("UserPromptSubmit", prompt=f"STAGE: {stage}\n\nPush the app.", cwd=str(workspace))
+    text = str(hook("PostToolUse", **bash("ls site"), tool_response="", cwd=str(workspace)))
+    assert "Read it." in text and "Build it." not in text
+
+
 def test_after_a_compaction_only_the_repository_at_work_gives_its_prompts_again(hook, workspace, tmp_path):
     for name in ("app", "site"):
         main(["--config", str(workspace / name), "split", str(workspace / name / "guide.md"), "--always", "."])

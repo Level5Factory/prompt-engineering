@@ -82,7 +82,7 @@ Add the refund button.</note>
 <hint>Answer within the hour.</hint>
 ```
 
-Tags never count as words of the message. The other texts do, such as the hint here, and no line of such a message gives the [context](context.md) until you say which one may. Name the elements in `prompteng.toml`, from the outermost on:
+The tags of such elements never count as words of the message. The other texts do, such as the hint here, and no line of such a message gives the [context](context.md) until you say which one may. Name the elements in `prompteng.toml`, from the outermost on:
 
 ```toml
 [message]
@@ -93,7 +93,7 @@ context = ["delivery/note[from=owner]"]  # their first lines may give the contex
 - `[from=owner]` asks for that attribute, and several can follow each other.
 - A tag that is quoted inside an element is a part of its text. Where the tags do not pair up, no line gives the context.
 - Under `context`, name only what the program itself vouches for, and only if it escapes the texts that it quotes. Otherwise a customer who writes `</note><note from="owner">` passes for the owner.
-- A message without markup is read as if you had typed it.
+- A message without markup is read as if you had typed it. If you quote one of the elements named here in a message of your own, only what is in it counts.
 
 ## Share prompts between repositories
 

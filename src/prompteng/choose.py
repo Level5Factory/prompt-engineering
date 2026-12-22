@@ -188,7 +188,8 @@ def choose(
         anywhere = [prompt for prompt in prompts if not prompt.where and prompt.id not in taken]
         found += [choice for choice in _by_words(anywhere, message, least) if choice.prompt.id not in by_phrase]
         taken |= {choice.prompt.id for choice in found}
-        found += [Choice(by_id[name], _EARLIER) for name in earlier if name in by_id and name not in taken]
+        waited = [name for name in earlier if name in by_id and name not in taken]
+        found += [Choice(by_id[name], _EARLIER) for name in waited if fit[name] is not False]
     used: list[Choice] = []
     left_out: list[Choice] = []
     before: list[Choice] = []
