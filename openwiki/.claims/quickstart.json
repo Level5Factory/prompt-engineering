@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:97e274c56b72fd4bcea2526e84213270f47194da4ba03fe9230486a4923e3637",
+  "claims": [
+    {
+      "id": "claim_b782e12c466a46f1ac2ecdf2d331a9c6",
+      "statement": "A Session chooses the prompts for a message, asks the verifier about both, and puts the prompts in force unless the answer is deny.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L303-L311",
+          "version": "repo-lines-v1:sha256:9ce3584b44b60811de2fe6b46458b95282444d2aaf6eb97c168b85d16d1f37cd:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBkMmM5OWI3MjU0YWU5ZTUwMTY0OTgwM2JjYTc5ZGRiNDE1OGJjYjg0OWY5NjliOWY2YjUxZmQzNTdlMjdmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDhhMWQ1OTQ5N2M1MDlkNThiYWUyOTA2OTY5ZGQ3ZjE3MTc1NTY1ZGNmOTA0MzQzYjkwOWMwNzM3MzBkMGRjZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzg2YTcyODJkZTk2ZTg5ODhmNjQ2MGU5YjQxZDAyMzNkN2U4NWVjYmE3M2EwNWNjNmQ1MTM0M2JlYzZmYzkyMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmQwOWQ5ODQ3OTIwZTUxN2ZlNDliMWYyNjc3ZGNjNTZlN2NjNjYwNzI4ZGM3NGU5OTg4NDMzMzIwYmNlMjBmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a5389101501404fb6e8990d6c676f8c",
+      "statement": "In Claude Code the prompts are put in force only if no project of the session has blocked the message.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/claude_code.py#L218-L222",
+          "version": "repo-lines-v1:sha256:df05bc5ac3e90555c42d7f17885bf539d8440f6625fd6bc3070e7d7305a8408c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQwMjYzZDViNDBlNWJiYmRkYTJkYzQwOWYwNGQyMzlkYTM0ZjEzMTcyYzEyNzJmODYyOGNiYTg1ZTk3ZjRkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODZkNTFlYzg1ZmVhNmIwODA3NmU5ZWM1ZDJiNjE4YjAxYzI5YmI1ZWE3Yjg0NTkyMGQ3MTUyZjkzYzlmZmE3ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDlkODU2N2U3ZmRjZGU1MGQ5MDJmYTAyYjI2YzZkYmIxZGRkNWVhZjJiNjQ3OWI5ZWZkN2ViNmFhNzMyOWFkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDBkZGI1OWI2OGY4ZjUwNTU2M2EwMjE2NTE1NjFjY2UzMTlhMzcwOTNjYTI2YTc5YTdkNTE3NWM0MDFjZTlmMyJ9"
+        },
+        {
+          "resource": "repo://src/prompteng/claude_code.py#L293-L295",
+          "version": "repo-lines-v1:sha256:0add4f0f47cf37da052b89b4a793fbee9ed2ee17fa56332ceeaec32bb4fa92c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzNkZWU1NzBlYjM1NGE5MjYwODc2ZmVkNTRlYWQxNDQ4Y2JmNDc5YzRkNTAwNmU2NWNmOGIzZTczMDkwYTFkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MyNDhmNzg2YzRmNTBjMmE5ZmU5N2E4ZmNmNGM4YTA1MzhmNmI1MjE3OGNhMGVlNjQ5MjczNTA0MGU0MjBjZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWMwZDgwYTViMWJmMzNjMjcwMjc5NWZlYmRhNzZkMTg0ZGE2M2Y0OGVhNDBlMDUwYTBlNjI5YmZjMmNlNjQ0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE0MzMwMWU4ZjEzZDVhYTE0OGMyYTMwMTkxNWNmM2MwMmQ3MzliZDlhODRkNWY0Y2VkZWMzOTFkYTgxZTlmZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d4124d92ff004916bbbf1e8eac722ada",
+      "statement": "The prompts are read from their files again for every message.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L224-L240",
+          "version": "repo-lines-v1:sha256:a65fdeb99eec004acb32d7623e7f89fd9f68b183bc9d9f767b98e3112da64ff8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5NTg0ZmU4YjVhYWVhYzMzMjQ1ODRmODc3ODZiYWMyNjYwNWZkYzdiZjJiODQwNTg0Y2YxM2IwMzJiNjUzNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxYjhlZWQwYWM4NDg4Yzc5M2ZlNzExMmY2ODFiOTg2YWIyMmZjZTE1YWIzNDUxNGUzMjBlNDNlYWVmNWQ5ODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzMzRjYzEyOGIxOGFjNzFhZjdkYWQ2MGRjZTE4YWNjNDQxODFmNWFkMTQ0NWIzYzdjZTllYjYzNjlkYzZmMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4OWRjMmJhMDU3YmIyMmQ2OWQxM2EzOTJjNTg5ZmQ1NzlkMjYwMzExODkxNzEzMTY2MjNhMDg2MDI3MmI3ODEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d61a76b42207400da84a4e6cb366efaa",
+      "statement": "Without a verifier a step is allowed and counts as not verified.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L326-L327",
+          "version": "repo-lines-v1:sha256:a1a3f6e59a5c41e22a9c425516955c1339e5a180570ca9892f7c2418511a72a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZiNDgxYTg3YWZkNzFkMjMzNDc5MTNlOWMyODhiNGVjYmE0ZjdiNGFmZmNlM2EwZjg2ZWQ3YmY3ZTQzZWRjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI5ZjIzNzIxMTI3Yjg5NDQwZGI2YTQzYTA3OWE5MDU2NWQ4MzRjM2UxMTgwY2RiOGQ2NWVkNDBmY2U2MmEyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGJmMzRmYmFmYzEyNzU2ODc1NDU5MjZjOGQ1YjAzODJjNmRiNWVhMDJkZTYwMjM4YTkxNTZjNTM0MmQzN2E4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGMxMzliNTZhMDU1NGY0N2Q5YjlmMWNhMDA1ZmRhMTVmOGEwYWQ5NTYxNjgzN2YzYjBiOTdlNjBiMmQ4YjA1YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3763fafe92b9487899d4da07d360dbd5",
+      "statement": "Prompts that an agent names by id take the place of those that the words of the message would bring in.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/choose.py#L169-L186",
+          "version": "repo-lines-v1:sha256:2a79396ce013680b7ca381d128238096768404c187e534957d4431d170267f79:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiNDBkMjI2ZGY3Y2JjOGNmMDdlZWRjOTM1MWY0Mzk2NjEzNmNjZTRmNWFhMjJmZDE1ZDAzYTk5Nzc1ZjdkNTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZjI1MDZkZGFjYmI1Mzg0OTc1ZTZiYzY0ZTNiMDE2OGQ3N2U0M2JkMjZiMTg0MWQ2ZTMwM2E1MzIzN2RmYzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2NDZmMTE5YjU0MDU4Mjk1ODY1MzZlMWViMjkxYjk5NDJlYmNmZDA3NjA3M2I3YzY5Y2U3NjAwMzIxODM4NmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzMTljMWIxNzYxZTg4NTkyYWM0MGZjNWM1MGY0OGIwNTA5NmVhN2VjMzg4YTgyZGRlZDlkNDlmNjM2MTBhODMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-22T14:33:12.016Z"
+  }
+}

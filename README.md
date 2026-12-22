@@ -174,7 +174,7 @@ For a named session, the prompts it was given, its context, a count of the verif
 
 ## Working on it
 
-`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). What this repository held before is in its history, at commit [`61382a2`](https://github.com/Level5Factory/prompt-engineering/tree/61382a2a3a49ba1843a9fceaa2e49df2f3f620a2).
+`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). How the tool works inside is in [the wiki](openwiki/quickstart.md). What this repository held before is in its history, at commit [`61382a2`](https://github.com/Level5Factory/prompt-engineering/tree/61382a2a3a49ba1843a9fceaa2e49df2f3f620a2).
 
 ## Licence
 
