@@ -8,7 +8,7 @@ A lightweight tool that an AI agent uses to get the right instructions at the ri
 
 There is no language model inside and nothing to install besides Python 3.11 or later: the same message always brings the same prompts.
 
-> **What works today.** Splitting, prepending and the four checks work. [agent-verifier](https://github.com/Level5Factory/agent-verifier) answers the checks once you [connect the two](#connect-agent-verifier). The packs that it ships judge messages and responses. **None of them looks at an action yet**, so that takes a pack of your own. With no verifier configured, every result says that it was not verified.
+> **What works today.** Splitting, prepending and the four checks work. [agent-verifier](https://github.com/Level5Factory/agent-verifier) answers the checks once you [connect the two](#connect-agent-verifier). The packs that it ships judge messages and responses. In an action, its pack `disclosure` looks for the words that you list. **Any other rule about actions takes a pack of your own.** With no verifier configured, every result says that it was not verified.
 
 ## Try it
 
@@ -167,7 +167,7 @@ The command is run once per check. It reads one JSON event from standard input a
 
    ```toml
    [pack.disclosure]                      # words that never go out
-   settings = { terms = ["blue heron"] }
+   settings = { terms = ["blue heron"], required = false }
 
    [pack.our-actions]                     # a pack of your own, kept in this repository
    path = "tools/our_actions"
@@ -176,10 +176,12 @@ The command is run once per check. It reads one JSON event from standard input a
    all = ["disclosure"]
 
    [suite.before-tool]
-   all = ["our-actions"]
+   all = ["disclosure", "our-actions"]
    ```
 
-**What is checked then.** Only the steps that have a suite, and only by packs that read such a step. On 22 December 2026, `disclosure` and `records` read messages and responses, and no pack of agent-verifier reads an action. For actions, [write a pack](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PACKS.md) with a check for the surface `tool`. A step without a suite goes on and counts as not verified. In Claude Code you are told so with the first step of each kind in a session, and not again. With a suite that cannot judge the step you are told each time, and the `unavailable` setting applies. To see what is checked, run `prompteng verify` with a text or an action that has to be denied.
+   Words that not everybody may see stay out of the repository: put them into a file elsewhere, one on each line, and name it in the variable `AGENT_VERIFIER_DISCLOSURE`. Then leave `required = false` out, so that a missing file is told and not taken for a list without words.
+
+**What is checked then.** Only the steps that have a suite, and only by packs that read such a step. On 22 December 2026, `disclosure`, `readings`, `records` and `test-reports` read messages and responses, and of these only `disclosure` reads an action. For other rules about actions, [write a pack](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PACKS.md) with a check for the surface `tool`. A step without a suite goes on and counts as not verified. In Claude Code you are told so with the first step of each kind in a session, and not again. With a suite that cannot judge the step you are told each time, and the `unavailable` setting applies. To see what is checked, run `prompteng verify` with a text or an action that has to be denied.
 
 ### What it is asked
 

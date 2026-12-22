@@ -577,7 +577,8 @@ def test_a_prompt_in_another_folder_that_the_source_does_not_have_is_named_and_l
     # One of another source is never taken for one that was moved, even with the same id. Both can't be read then.
     shared.write_text(tone.replace("handbook.md", "their.md"))
     assert main(["split", "handbook.md"]) == 2 and shared.exists()
-    assert f"{shared} is handbook/tone as well, from their.md." in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert f"{shared} is handbook/tone as well, from their.md. Pass --name to keep yours apart." in said
 
 
 def test_a_byte_order_mark_hides_no_heading_and_no_prompt(project, capsys):

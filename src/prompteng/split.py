@@ -504,10 +504,13 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
                     stray.append(prompt)
                 continue
             if not ours or prompt.body not in texts:  # its source can also have the same name in a shared repository
-                whose = f"with a text that {prompt.source} does not have" if ours else f"from {prompt.source}"
+                back = f"move it back to {paths[prompt.id]}"
                 raise LibraryError(
-                    f"{path} is {prompt.id} as well, {whose}. If you moved it, "
-                    f"move it back to {paths[prompt.id]}. If it is not from that file, pass --name to keep yours apart"
+                    f"{path} is {prompt.id} as well, with a text that {prompt.source} does not have. If you moved it, "
+                    f"{back}. If it is not from that file, pass --name to keep yours apart"
+                    if ours
+                    else f"{path} is {prompt.id} as well, from {prompt.source}. Pass --name to keep yours apart. "
+                    f"If your file was called {prompt.source} before, {back}"
                 )
         elif prompt.id.split("/", 1)[0] != folder.name and prompt.source not in sources:
             if path in paths.values():
