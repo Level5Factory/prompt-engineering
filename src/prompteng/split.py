@@ -88,6 +88,35 @@ def _fenced(lines: list[str]) -> list[str]:
     return result
 
 
+def _depths(lines: list[str], fenced: list[str]) -> list[int]:
+    """For each line where a paragraph or a list item begins, how deep that is indented.
+
+    In an item its first line tells, as it may go on without an indent. Elsewhere the first line can have one too many.
+    """
+    depths = [_indent(line) for line in lines]
+    items: list[int] = []  # the depths of those that we are in
+    begun = None  # where the paragraph that we are in begins, if it is in no item
+    for index, line in enumerate(lines):
+        item = _ITEM.match(line)
+        if fenced[index] or not line.strip() or _COMMENT.match(line):
+            begun = None
+        elif _HEADING.match(line):
+            begun, items = None, []
+        elif item or index == 0 or not lines[index - 1].strip() or _apart(lines, fenced, index - 1):
+            while items and items[-1] >= depths[index]:
+                items.pop()
+            begun = None if item or items else index
+            items += [depths[index]] if item else []
+        elif begun is not None:
+            depths[begun] = min(depths[begun], depths[index])
+    return depths
+
+
+def _apart(lines: list[str], fenced: list[str], index: int) -> bool:
+    """Whether a line ends the paragraph above it and is no part of one."""
+    return bool(fenced[index] or _HEADING.match(lines[index]) or _COMMENT.match(lines[index]))
+
+
 def _remark(lines: list[str], fenced: list[str], index: int) -> bool:
     """Whether a line is a comment or a part of one, which is no text of the file."""
     return fenced[index] == "-->" or not fenced[index] and bool(_COMMENT.match(lines[index]))
@@ -208,11 +237,11 @@ def _paragraph(lines: list[str], fenced: list[str], start: int, index: int) -> t
     """Where the paragraph or the list item that holds a line begins, and its text up to the first item inside it."""
     first = last = index
     while first > start and not _ITEM.match(lines[first]) and lines[first - 1].strip():
-        if fenced[first - 1] or _HEADING.match(lines[first - 1]) or _COMMENT.match(lines[first - 1]):
+        if _apart(lines, fenced, first - 1):
             break
         first -= 1
-    while last + 1 < len(lines) and lines[last + 1].strip() and not fenced[last + 1]:
-        if _ITEM.match(lines[last + 1]) or _HEADING.match(lines[last + 1]) or _COMMENT.match(lines[last + 1]):
+    while last + 1 < len(lines) and lines[last + 1].strip():
+        if _ITEM.match(lines[last + 1]) or _apart(lines, fenced, last + 1):
             break
         last += 1
     return first, " ".join(line.strip() for line in lines[first : last + 1])
@@ -281,7 +310,7 @@ def _size(lines: list[str], start: int, end: int) -> int:
 
 
 def _leads(
-    lines: list[str], fenced: list[str], begun: _Section, block: int, since: int | None = None
+    lines: list[str], fenced: list[str], depths: list[int], begun: _Section, block: int, since: int | None = None
 ) -> tuple[str, ...]:
     """The words in a section, or `since` a line of it, that introduce what this block is in, from the outermost on.
 
@@ -309,9 +338,10 @@ def _leads(
                         break
                     begins, text = _paragraph(lines, fenced, start, index)
                     other = _ITEM.match(lines[begins])
-                depth = _indent(lines[begins])  # also if it goes on in a line without an indent
-                if not other and _introduces(text):  # but only the first line of a paragraph can be indented as well
-                    depth = min(map(_indent, lines[begins : index + 1]))
+                depth, later = depths[begins], lines[begins + 1 : index + 1]
+                # The next list's words can stand right under the last item of this one, and are its text then.
+                if (item or near) and any(_indent(line) <= margin for line in later) and _introduces(text):
+                    break
                 if depth < margin or depth == margin and not (other or beside):
                     break
             # Words introduce a list also behind code, and code only behind other code.
@@ -338,6 +368,7 @@ def _leads(
 def _pieces(
     lines: list[str],
     fenced: list[str],
+    depths: list[int],
     section: _Section,
     path: tuple[str, ...],
     limit: int,
@@ -354,10 +385,11 @@ def _pieces(
 
     def complete(above: tuple[str, ...], first: int, block: int) -> bool:
         """Whether a block has just the words that introduce it, in a piece from `first` on that has those `above`."""
-        return _leads(lines, fenced, begun, block) == (*above, *_leads(lines, fenced, begun, block, first))
+        words = _leads(lines, fenced, depths, begun, block, first)
+        return _leads(lines, fenced, depths, begun, block) == (*above, *words)
 
     if _size(lines, section.start, section.end) <= limit and not (under_one_title or section.divided):
-        under = _leads(lines, fenced, begun, section.start) if section.resumed else ()
+        under = _leads(lines, fenced, depths, begun, section.start) if section.resumed else ()
         blocks = _blocks(lines, fenced, section.start, section.end) if section.resumed else []
         if all(complete(under, section.start, block) for block, _ in blocks):
             return [((*path, *under), section.start, section.end, settings)]
@@ -370,12 +402,12 @@ def _pieces(
             if packed and _size(lines, first, end) <= limit and complete(above, first, start):
                 packed[-1] = (above, first, end)
             else:
-                packed.append((_leads(lines, fenced, begun, start), start, end))
+                packed.append((_leads(lines, fenced, depths, begun, start), start, end))
         result += [((*path, *leads), start, end, settings) for leads, start, end in packed]
     for child in section.children:
-        leads = _leads(lines, fenced, begun, child.start) if child.level >= _ITEM_LEVEL else ()
+        leads = _leads(lines, fenced, depths, begun, child.start) if child.level >= _ITEM_LEVEL else ()
         below = path if child.resumed else (*path, *leads, child.title)
-        result += _pieces(lines, fenced, child, below, limit, settings, begun if child.resumed else None)
+        result += _pieces(lines, fenced, depths, child, below, limit, settings, begun if child.resumed else None)
     return result
 
 
@@ -397,7 +429,7 @@ def split_text(text: str, name: str, source: str, limit: int = SIZE, contexts: I
     root = _tree(lines, fenced, front_matter(lines), name, limit // _TOPIC, marked)
     used: set[str] = set()
     prompts = []
-    for path, start, end, given in _pieces(lines, fenced, root, (name,), limit, Settings()):
+    for path, start, end, given in _pieces(lines, fenced, _depths(lines, fenced), root, (name,), limit, Settings()):
         while start < end and not lines[start].strip():
             start += 1
         while end > start and not lines[end - 1].strip():
