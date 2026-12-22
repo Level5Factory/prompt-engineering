@@ -416,6 +416,12 @@ def test_what_a_context_needs_is_never_left_out_quietly(session):
     assert "playbook/builder, playbook/before-you-hand-over-your-change" in chosen.warning
 
 
+def test_the_headings_above_a_prompt_do_not_repeat_its_own(playbook):
+    source = "# Guide\n\n<!-- prompt: always -->\n## Never do these: ##\n\nOne.\n\n## Other\n\nTwo.\n"
+    split(playbook, source)
+    assert '<prompt id="guide/never-do-these" under="Guide">\n' in render(Session(find(playbook)).choose(""))
+
+
 def test_what_did_not_fit_can_be_read_by_its_id():
     full = len(render(choose(RULES[:2], "")))
     assert used(choose(RULES, "", budget=full + 200)) == ["one", "two"]
@@ -677,6 +683,15 @@ def test_what_did_not_reach_the_agent_is_given_again(hook, say, sign):  # noqa: 
         if number == 0:
             hook(sign, tool_name="Bash", tool_input={"command": "ls"}, last_assistant_message="Done.")
         assert len(told(say("STAGE: build\nROLE: builder\n\nGo on.", lost=True))[0]) == number
+
+
+def test_what_a_subagent_does_shows_nothing_about_the_message_to_the_agent(hook, say):  # noqa: F811
+    say("hello", lost=True)
+    hook("PreToolUse", tool_name="Bash", tool_input={"command": "ls"}, agent_id="a1", agent_type="Explore")
+    assert told(say("hello", lost=True))[0] == ["in-every-step"]
+    # The agent itself can have a type too.
+    hook("PreToolUse", tool_name="Bash", tool_input={"command": "ls"}, agent_type="builder")
+    assert told(say("hello"))[0] == []
 
 
 def test_what_was_lost_with_one_message_does_not_arrive_with_the_next(session, playbook):
