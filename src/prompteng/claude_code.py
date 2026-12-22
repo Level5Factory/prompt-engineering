@@ -137,6 +137,7 @@ class _Project:
     had: str = ""  # its `unavailable`, if it had a verifier in this session
     lost: bool = False  # nothing of it is there any more
     gone: bool = False  # it had a verifier, and now has none
+    uncompacted: bool = False  # it was not there when the agent's memory was compacted
     session: Session | None = None
     deny: bool = False  # its settings close what cannot be verified
     note: str = NOT_CONFIGURED  # why nothing is verified, when no verifier is asked
@@ -160,7 +161,7 @@ class _Project:
         config = None if self.lost else named(self.place)
         if self.had and not (config and config.verifier):
             self.gone, self.note = True, _GONE.format(self.place) + (_IT_ENDED if self.anew else _HOW_IT_ENDS)
-        if not config or self.gone and self.deny:
+        if not config or self.gone and self.deny and self.event != "SessionStart":  # that one holds nothing back
             raise ConfigError(self.note)
         self.deny = config.unavailable == "deny"
         if self.below and config.verifier and not trusted(self.place):
@@ -173,6 +174,9 @@ class _Project:
         if self.share > 1:
             config = replace(config, project=self.place.name)
         self.session = Session(config, self.payload.get("session_id", ""))
+        if self.uncompacted:
+            with suppress(OSError):  # then it is done again at the next step
+                self.session.compacted()
         return self.session
 
     def _fail(self, error: Exception) -> None:
@@ -338,7 +342,15 @@ def answer(text: str, settings: Path | None = None) -> dict:
         return {"systemMessage": _FAILED.format(error)}
     below = not settings and places != [folder]
     projects = [
-        _Project(payload, place, below, len(places), had=workspace.had.get(str(place), ""), lost=place in workspace.lost)
+        _Project(
+            payload,
+            place,
+            below,
+            len(places),
+            had=workspace.had.get(str(place), ""),
+            lost=place in workspace.lost,
+            uncompacted=str(place) in workspace.uncompacted,
+        )
         for place in places
     ]
     named: list[str] = []
@@ -364,6 +376,8 @@ def answer(text: str, settings: Path | None = None) -> dict:
             project.settle()
     had = {str(each.place): each.had for each in projects if each.had and not (each.gone and each.anew)}
     opened = {str(each.place): each.session.config for each in projects if each.session}
+    compacted = payload.get("hook_event_name") == "SessionStart" and payload.get("source") == "compact"
+    workspace.keep_uncompacted(opened, compacted)
     workspace.keep_verifiers(had | {place: config.unavailable for place, config in opened.items() if config.verifier})
     if len(projects) == 1:
         return projects[0].reply

@@ -372,6 +372,94 @@ def test_settings_from_elsewhere_that_go_are_told_too(project, tmp_path, unavail
     assert "No such file" in after["systemMessage"] if named else after == {}
 
 
+@pytest.fixture
+def elsewhere(project, tmp_path):
+    """Check out a branch that has none of the project's settings and prompts, and back again."""
+
+    def switch(away):
+        for name in ("prompteng.toml", "prompts"):
+            here, there = project / name, tmp_path / "away" / name
+            here.rename(there) if away else there.rename(here)
+
+    (tmp_path / "away").mkdir()
+    main(["split", "handbook.md"])
+    return switch
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+@pytest.mark.parametrize("resumed", [False, True])
+def test_a_project_is_there_again_as_soon_as_its_settings_are(hook, project, elsewhere, unavailable, resumed):
+    settings(project, unavailable=unavailable)
+    (project / "examples" / "prompts").mkdir(parents=True)
+    (project / "examples" / "prompteng.toml").write_text("")  # a project below it, which this session is not about
+    hook("SessionStart", source="startup")
+    elsewhere(True)
+    assert "examples" not in str(hook("UserPromptSubmit", prompt="push to main"))
+    if resumed:
+        assert "is gone" in hook("SessionStart", source="resume")["systemMessage"]
+        assert hook("PreToolUse", **bash("ls")) == {}
+    elsewhere(False)
+    assert "handbook/branches" in str(hook("UserPromptSubmit", prompt="push to main"))
+    assert hook("PreToolUse", **bash("ls")) == {}
+    assert hook("PreToolUse", **bash("rm -rf /"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize("verifier, unavailable", [(True, "allow"), (True, "deny"), (False, "allow")])
+@pytest.mark.parametrize("resumed", [False, True])
+def test_a_compaction_while_the_settings_are_away_is_not_missed(
+    hook, project, elsewhere, verifier, unavailable, resumed
+):
+    settings(project, unavailable=unavailable, verifier=verifier)
+    hook("SessionStart", source="startup")
+    rule = '<prompt id="handbook/branches"'
+
+    def given():
+        return rule in str(hook("UserPromptSubmit", prompt="push to main")) and hook("PreToolUse", **bash("ls")) == {}
+
+    assert given() and not given()
+    elsewhere(True)
+    hook("SessionStart", source="compact")
+    if resumed:
+        hook("SessionStart", source="resume")
+    hook("PreToolUse", **bash("ls"))
+    elsewhere(False)
+    assert given() and not given()
+
+
+@pytest.mark.parametrize("source", ["resume", "compact"])
+def test_a_session_whose_verifier_is_gone_still_gets_its_prompts(hook, project, source):
+    settings(project, unavailable="deny")
+    main(["split", "handbook.md"])
+    hook("SessionStart", source="startup")
+    settings(project, unavailable="deny", verifier=False)
+    reply = hook("SessionStart", source=source)
+    text = reply["hookSpecificOutput"]["additionalContext"]
+    assert "handbook/branches" in text and "is gone" in text and "is gone" in reply["systemMessage"]
+
+
+def test_a_repository_that_was_fetched_and_approved_is_not_replaced_either(hook, workspace, tmp_path, monkeypatch):
+    where = {"cwd": str(tmp_path / "empty")}
+    (tmp_path / "empty").mkdir()
+    hook("SessionStart", source="startup", **where)
+    monkeypatch.setenv("PROMPTENG_TRUST", str(tmp_path / "empty" / "app"))
+    (workspace / "app").rename(tmp_path / "empty" / "app")
+    assert hook("PreToolUse", **bash("ls"), **where) == {}
+    (tmp_path / "empty" / "prompteng.toml").write_text("")
+    assert hook("PreToolUse", **bash("rm -rf /"), **where)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_settings_that_appear_above_repositories_without_a_verifier_count_at_once(hook, workspace):
+    where = {"cwd": str(workspace)}
+    for name in ("app", "site"):
+        (workspace / name / "prompteng.toml").unlink()
+    hook("SessionStart", source="startup", **where)
+    (workspace / "prompteng.toml").write_text("")
+    (workspace / "prompts").mkdir()
+    assert hook("UserPromptSubmit", prompt="push to main", **where) == {}
+    (workspace / "prompteng.toml").unlink()
+    assert "Push app to a branch" in str(hook("UserPromptSubmit", prompt="push to main", **where))
+
+
 def test_settings_that_appear_above_the_repositories_replace_none_of_them(hook, workspace):
     where = {"cwd": str(workspace)}
     hook("SessionStart", source="startup", **where)
