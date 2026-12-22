@@ -378,6 +378,14 @@ def test_no_item_loses_the_words_that_forbid_it(text):
         f"If you don't know it, we ask that you do not use this option!\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"It can fail. Never rely on this.\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"**In no case is this a promise, not even in part.**\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nAlways do these:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
+        f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nAlways do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn production:\n\n**Drop.** It {WORDS}\n\nAlways do these:\n\n**A.** Run the tests. {WORDS}\n\n**B.** Push. {WORDS}",
+        f"Never do these:\n\n**Drop.** It {WORDS}\n\nPlease do these:\n\nOn a laptop:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn production:\n\n- Drop {WORDS}\n\nAlways do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\nIn production:\n\n- Drop {WORDS}\n\nThen run these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"**Never** do these:\n\n- Drop {WORDS}\n\nAlways do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"**Never**\n\nDrop {WORDS}\n\nInstead, do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
     ],
 )
 def test_no_words_go_with_what_comes_after_their_list(text):
@@ -440,6 +448,10 @@ def close(text: str) -> str:
         "**Never** do these:\n\nIn production:\n\nNOTE```\nDrop WORDS\n```\n\nRun the tests. WORDS",
         "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
         "**Never** do these:\n\n  - Drop WORDS\n  - Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nYou must not do this:\n\nDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "Never do these:\n\nLose this:\n\n- Drop WORDS\n\nAnd this:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "Never do these:\n\nIn use:\n\n- Drop WORDS\n\nOn what is always on:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "Never do these:\n\n### One\n\nDrop WORDS\n\nIn use:\n\n### Two\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
     ],
 )
 @pytest.mark.parametrize("limit", [150, 260, 400])
@@ -450,6 +462,12 @@ def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, space,
     assert len(found) == text.count("Drop") + 1
     assert all(FORBIDS.search(above) for above, words in found if words == "Drop")
     assert not any("Run the tests." in prompt.body and FORBIDS.search(prompt.title) for prompt in prompts)
+
+
+def test_any_number_of_groups_can_be_under_the_same_words():
+    count = 1500
+    prompts = split_text("Never do these:\n\n" + "In use:\n\n- Drop it.\n\n" * count, "x", "x.md", 60)
+    assert sum("Never" in prompt.title or "Never" in prompt.body for prompt in prompts) == len(prompts) > count / 4
 
 
 def test_a_label_that_names_something_goes_on_until_the_next_one():
