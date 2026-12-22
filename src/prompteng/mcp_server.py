@@ -28,7 +28,7 @@ def _telling(tool: _Tool) -> _Tool:
     def run(*args: Any, **kwargs: Any) -> Any:
         try:
             return tool(*args, **kwargs)
-        except (ConfigError, ContextError, LibraryError) as error:
+        except (ConfigError, ContextError, LibraryError, OSError, UnicodeError) as error:
             raise ToolError(str(error)) from error
 
     return run  # type: ignore[return-value]

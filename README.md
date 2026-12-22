@@ -70,7 +70,7 @@ Without the plugin, put the events of [`hooks/hooks.json`](hooks/hooks.json) in 
 
 ### Any agent that speaks MCP
 
-`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then run `prompteng mcp` in the project's folder as a server over standard input and output. It offers `list_prompts`, `prepend_prompts` and `verify`. `prepend_prompts` returns only the prompts, as the agent has the message already. Here the agent has to call them itself; nothing forces it to.
+`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then run `prompteng mcp` in the project's folder as a server over standard input and output. It offers `list_prompts`, `prepend_prompts` and `verify`. `prepend_prompts` returns only the prompts, as the agent has the message already. Here the agent has to call these tools itself; nothing forces it to.
 
 ### Anything else
 
@@ -120,7 +120,7 @@ Words are a rough guide: they miss a prompt that says the same thing in other wo
 ```toml
 library = "prompts"     # the folder of prompts, or a list: your own first, then shared ones
 budget = 8000           # characters of prompts per message, at most
-limit = 5               # prompts per message that were found by its words or by a `when` phrase
+limit = 5               # prompts per message that its words or a `when` phrase found, also those it only names
 
 [context]               # names of your own, each with the label of the line that gives it in a message
 stage = "STAGE"

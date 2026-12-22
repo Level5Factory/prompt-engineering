@@ -149,6 +149,7 @@ def choose(
     context: Context | None = None,
     given: Mapping[str, bool] | None = None,
     ended: Sequence[str] = (),
+    check: bool = True,
 ) -> Chosen:
     """The prompts for a message: what always applies, then what is for the context, then the most relevant.
 
@@ -159,6 +160,7 @@ def choose(
     `earlier` names those that the words of an earlier message brought in, and that still wait to be given.
     `given` holds the ids of the prompts that the agent still has in front of it, each with
     whether it was in force until now, and `ended` those of the ones that no longer apply.
+    Without `check` nothing is said of a value in the context that no prompt is for.
     """
     context, given, asked = context or {}, given or {}, list(dict.fromkeys(use or ()))
     # One that always applies in some context stays in while that context is not known.
@@ -189,14 +191,14 @@ def choose(
         found += [choice for choice in _by_words(anywhere, message, least) if choice.prompt.id not in by_phrase]
         taken |= {choice.prompt.id for choice in found}
         waited = [name for name in earlier if name in by_id and name not in taken]
-        found += [Choice(by_id[name], _EARLIER) for name in waited if fit[name] is not False]
+        found += [Choice(by_id[name], _EARLIER) for name in waited if fits(by_id[name].where, said) is not False]
     used: list[Choice] = []
     left_out: list[Choice] = []
     before: list[Choice] = []
     again: list[str] = []
     named = Chosen.named
     known = known_values(prompt.where for prompt in prompts)
-    missed = unmatched(context, known)
+    missed = unmatched(context, known) if check else {}
     there_are = clip(describe({name: known[name] for name in missed}), _KNOWN)
     slip = f"{describe(missed)}, but for {there_are}" if missed else ""
 

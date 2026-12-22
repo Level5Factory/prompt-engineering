@@ -8,7 +8,7 @@ from conftest import sent, settings
 from prompteng.cli import main
 from prompteng.config import ConfigError, find
 from prompteng.library import LibraryError, Prompt, load
-from prompteng.session import Session
+from prompteng.session import Session, clear_unused
 
 
 @pytest.fixture
@@ -240,8 +240,20 @@ def test_what_is_long_unused_is_cleared_away(project, session, tmp_path):
     Session(find(project), "new").before_response("push this fix to main")
     old, new = Session(find(project), "s1")._file, Session(find(project), "new")._file
     os.utime(old, (0, 0))
-    Session(find(project), "third").restart()
+    clear_unused()
     assert not old.exists() and new.exists()
+
+
+def test_the_verifier_is_told_where_a_prompt_that_moved_stands_now(project, session):
+    session.before_response("push this fix to main")
+    before = {prompt["id"]: prompt["lines"] for prompt in sent(project)["prompts"]}
+    source = project / "handbook.md"
+    source.write_text(source.read_text().replace("\n\n", "\n\n\n", 1))
+    main(["split", "handbook.md", "--max", "400"])
+    chosen, _ = session.before_response("push this fix to main")
+    session.after_response("Done.")
+    [now] = [prompt["lines"] for prompt in sent(project)["prompts"] if prompt["id"] == "handbook/branches"]
+    assert not chosen.used and now == [line + 1 for line in before["handbook/branches"]]
 
 
 def test_hooks_side_by_side_do_not_undo_each_other(project, session):

@@ -4,7 +4,9 @@ import json
 import re
 import shlex
 import shutil
+import tomllib
 from pathlib import Path
+from textwrap import dedent
 
 import pytest
 from conftest import sent
@@ -262,10 +264,15 @@ def test_a_slip_in_the_context_leaves_the_session_as_it_was(playbook, session):
 def test_the_examples_in_the_guides_can_be_used_as_they_are(project, capsys):
     root = PLAYBOOK.parent.parent
     texts = {file: file.read_text() for file in (root / "README.md", *(root / "docs").glob("*.md"))}
-    settings = [
-        block for text in texts.values() for block in re.findall(r"^```toml\n(.*?)^```", text, re.MULTILINE | re.DOTALL)
+    blocks = [
+        dedent(block)
+        for text in texts.values()
+        for _, block in re.findall(r"^( *)```toml\n(.*?)^\1```", text, re.MULTILINE | re.DOTALL)
     ]
-    assert len(settings) >= 3
+    others = [block for block in blocks if "[suite." in block]  # for verifier.toml, which is not read here
+    assert len(others) == 1 and set(tomllib.loads(others[0])) == {"pack", "suite"}
+    settings = [block for block in blocks if block not in others]
+    assert len(settings) >= 4
     for block in settings:
         (project / "prompteng.toml").write_text(block)
         find(project)
@@ -455,6 +462,21 @@ def test_the_agent_is_told_what_applies_and_did_not_fit_however_full_the_block_i
     many = [Prompt(f"x/{n}", "One", "x.md", (1, 1), "One. " * 50, always=True) for n in range(40)]
     assert re.search(r"did not fit: x/3(, x/\d+){9}, 27 more\. Before", render(choose(many, "", budget=1200)))
     assert "did not fit: x/0, 39 more. Before" in render(choose(many, "", budget=1))
+
+
+def test_a_value_that_is_no_longer_said_takes_no_room(project):
+    """What always applies had no room beside it, and has some as soon as it was said."""
+    (project / "prompteng.toml").write_text('budget = 1100\n[context]\nrole = "ROLE"\n')
+    (project / "rules.md").write_text("# Rules\n\n" + "Wake nobody. " * 74)
+    (project / "steps.md").write_text("# Steps\n\n<!-- prompt: role=builder -->\n## Building\n\nBuild it.\n")
+    main(["split", "rules.md", "--always", "."])
+    main(["split", "steps.md"])
+    session = open_session(project)
+    first = session.choose("", context={"role": ("bilder",)})
+    session.accept(first)
+    second = session.choose("")
+    assert first.missed and names(choice.prompt for choice in first.left_out) == ["rules"]
+    assert not second.missed and used(second) == ["rules"]
 
 
 def test_a_value_that_no_prompt_is_for_is_said_once(session, playbook, capsys):

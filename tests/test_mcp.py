@@ -50,6 +50,8 @@ def test_an_agent_can_list_prepend_and_verify(project):
                 assert says in refused.content[0].text
             held = await call("verify", event="before-action", tool="Bash", input={"command": "rm -rf /"})
             assert "handbook/incidents" in [prompt["id"] for prompt in sent(project)["prompts"]]  # nothing is forgotten
+            failed = await call("verify", event="before-action", tool="Bash", input={"command": "crash"})
+            assert failed["verified"] is False and "planted crash" in failed["note"]  # short, and never silent
             again = [
                 await call("prepend_prompts", message="push this fix to main", kept=kept) for kept in (False, True)
             ]
@@ -65,6 +67,8 @@ def test_an_agent_can_list_prepend_and_verify(project):
             assert sent(project)["session"] == "helper"
             await call("prepend_prompts", message="hello", start=True)
             await call("verify", event="after-response", text="Hello.")
+            next((project / "prompts").rglob("*.md")).write_bytes(b"+++\nid = '\xff'\n")
+            assert "utf-8" in (await client.call_tool("list_prompts", {})).content[0].text
             return names, found, named, held, night, other, heard
 
     names, found, named, held, night, other, heard = anyio.run(talk)

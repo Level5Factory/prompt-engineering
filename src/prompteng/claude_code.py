@@ -22,7 +22,7 @@ from .choose import Chosen, render
 from .config import ConfigError, named
 from .context import clip, known_values
 from .library import load, missing
-from .session import STANDS_DOWN, STOOD_DOWN, Session
+from .session import STANDS_DOWN, STOOD_DOWN, Session, clear_unused
 from .verifier import NOT_CONFIGURED, NOTHING_ASKED, Decision
 from .workspace import TRUST, Workspace, touched, trusted
 
@@ -167,7 +167,9 @@ class _Project:
         if self.below and config.verifier and not trusted(self.place):
             name, folder = self.place.name, self.place.parent
             self.note = f"Not verified: the verifier of {name} is a command that nobody approved for {folder}. "
-            self.note += f"To run it, set {TRUST} to that folder, or to the one of {name}."
+            real = self.place.resolve()  # a link does not approve what it leads to
+            both = real.is_relative_to(folder.resolve())
+            self.note += f"To run it, set {TRUST} to {'that folder, or to the one of ' + name if both else real}."
             if self.deny:
                 raise ConfigError(self.note)
             config = replace(config, verifier=())
@@ -175,8 +177,9 @@ class _Project:
             config = replace(config, project=self.place.name)
         self.session = Session(config, self.payload.get("session_id", ""))
         if self.uncompacted:
-            with suppress(OSError):  # then it is done again at the next step
+            with suppress(OSError):  # it stays on the list then
                 self.session.compacted()
+                self.uncompacted = False
         return self.session
 
     def _fail(self, error: Exception) -> None:
@@ -340,12 +343,11 @@ def answer(text: str, settings: Path | None = None) -> dict:
         places = [*workspace.projects, *workspace.lost]
     except Exception as error:
         return {"systemMessage": _FAILED.format(error)}
-    below = not settings and places != [folder]
     projects = [
         _Project(
             payload,
             place,
-            below,
+            not settings and place != folder,
             len(places),
             had=workspace.had.get(str(place), ""),
             lost=place in workspace.lost,
@@ -376,8 +378,12 @@ def answer(text: str, settings: Path | None = None) -> dict:
             project.settle()
     had = {str(each.place): each.had for each in projects if each.had and not (each.gone and each.anew)}
     opened = {str(each.place): each.session.config for each in projects if each.session}
-    compacted = payload.get("hook_event_name") == "SessionStart" and payload.get("source") == "compact"
-    workspace.keep_uncompacted(opened, compacted)
+    told = [str(each.place) for each in projects if each.session and not each.uncompacted]
+    begins = payload.get("hook_event_name") == "SessionStart"
+    workspace.keep_uncompacted(told, begins and payload.get("source") == "compact")
+    if begins:
+        with suppress(OSError, RuntimeError):  # there is no home folder, or it is closed to us
+            clear_unused()  # after every project has written to its own file, however old that was
     workspace.keep_verifiers(had | {place: config.unavailable for place, config in opened.items() if config.verifier})
     if len(projects) == 1:
         return projects[0].reply

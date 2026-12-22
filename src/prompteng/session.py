@@ -248,7 +248,7 @@ class Session:
         new = [
             _entry(prompt)
             for prompt in prompts
-            if (prompt.id, prompt.digest) not in self._given or not self._has(prompt)
+            if self._given.get((prompt.id, prompt.digest)) != _entry(prompt) or not self._has(prompt)
         ]
         for entry in new:
             self._add(entry)
@@ -266,7 +266,7 @@ class Session:
             self._try_to_keep({"arrived": True})
 
     def restart(self, anew: bool = True) -> None:
-        """Give a verifier that stood down another chance, and clear away what is long unused.
+        """Give a verifier that stood down another chance.
 
         Without `anew` the session only goes on after a compaction, and the person still knows what they were told.
         """
@@ -275,7 +275,6 @@ class Session:
         if anew:
             self._said.clear()
             self._keep({"began": True})
-        clear_unused()
 
     def first(self, what: str) -> bool:
         """Whether this is still to be said, since the session began or was taken up again."""
@@ -336,15 +335,14 @@ class Session:
             context=context,
             given={prompt.id: prompt.id in until_now for prompt in prompts if self._has(prompt)},
             ended=[name for name in (*until_now, *sorted(self._unsaid)) if name not in now],
+            check=self._moved or context != self.context,  # said once, and not with every message after it
         )
         given = {choice.prompt.id for choice in (*chosen.used, *chosen.before)}
         ended = tuple(name for name in dict.fromkeys(chosen.ended) if name not in given)
         # A shared library can have more contexts than this project. Their prompts still come by a phrase or `always`.
         # That is said with the first message, and not with every one after it.
         unnamed = "" if self._begun else ", ".join(sorted(named - config.contexts.keys()))
-        # What is not recognised is said once, and not with every message after it.
-        missed = chosen.missed if self._moved or context != self.context else ""
-        return replace(chosen, ended=ended, unnamed=unnamed, missed=missed)
+        return replace(chosen, ended=ended, unnamed=unnamed)
 
     def check_message(self, message: str, chosen: Chosen) -> Decision:
         """Check a message with its prompts, which are not in force before the agent is given them."""
@@ -394,7 +392,9 @@ class Session:
         """
         earlier = self._owed()
         self.accept(replace(chosen, used=(), before=()), sure=False, message=message)
-        self._wait([choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out)], earlier)
+        # What applies here by itself needs no waiting. It comes in any case, if it still applies then.
+        found = [choice for choice in (*chosen.used, *chosen.before, *chosen.left_out) if not choice.must]
+        self._wait([choice.prompt.id for choice in found], earlier)
 
     def _wait(self, *names: Iterable[str]) -> None:
         self.waiting = list(dict.fromkeys(chain(*names)))

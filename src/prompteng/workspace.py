@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable
+from collections import deque
+from collections.abc import Iterable, Iterator
 from contextlib import suppress
+from itertools import islice
 from pathlib import Path
 
 from .config import DEFAULT_LIBRARY, FILE, nearest
 from .library import holds_prompts
-from .session import add_lines, clear_unused, read_lines, state_file
+from .session import add_lines, read_lines, state_file
 
 _OWN = ["."]  # what is kept in place of the projects, where the session's own folder is the one
 TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
@@ -18,6 +20,7 @@ _QUOTED = re.compile(r"""["']([^"'\n]+)["']""")
 _BARE = re.compile(r"""[^\s"'`;|&(){}<>=,:]+""")
 _LONGEST_PATH = 4096  # a longer text is most likely what a file is to hold
 _LOOKED_AT = 20_000  # characters of a command: this runs at every action
+_FIELDS = 200  # texts of one tool's input, for the same reason
 
 
 def _uses_prompteng(folder: Path) -> bool:
@@ -41,6 +44,19 @@ def touched(project: Path, text: str) -> bool:
     return bool(re.search(rf"(?<![\w-]){re.escape(project.name)}(?![\w-]|\.(?!git\b)\w)", text, re.IGNORECASE))
 
 
+def _texts(name: str, value: object) -> Iterator[tuple[str, str]]:
+    """Every text in what a tool was given, also in lists and objects, with the name it stands under."""
+    waiting = deque([(name, value)])
+    while waiting:
+        name, value = waiting.popleft()
+        if isinstance(value, str):
+            yield name, value
+        elif isinstance(value, dict):
+            waiting.extend(value.items())
+        elif isinstance(value, list):
+            waiting.extend((name, each) for each in value)
+
+
 def _paths(text: str, folder: Path) -> set[str]:
     """Every path that what a tool was given can mean, seen from the folder it ran in."""
     found = set()
@@ -52,14 +68,13 @@ def _paths(text: str, folder: Path) -> set[str]:
 
 
 class Workspace:
-    """The session's projects: its own folder, or else those right below it.
+    """The session's projects: its own folder, or else those right below it, and those that had a verifier.
 
     The agent can fetch any repository later. What is in that one is no instruction to it, and to
     approve the folder that holds them all does not approve that one. Naming its own folder does.
     So a file of JSON lines keeps which were there when the session began. It is only ever added
     to, and also says in which of them the agent works, and which had a verifier. A session that
     began in a project stays with that one, as another branch can take its settings away for a while.
-    Settings that appear above several projects later take the place of none that had a verifier.
     """
 
     def __init__(self, folder: Path, payload: dict, settings: Path | None = None) -> None:
@@ -106,12 +121,11 @@ class Workspace:
 
     def _find(self) -> list[Path]:
         folder = self.folder
-        own = nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY)
-        if own and not any(place != str(folder) for place in self.had):
-            if not self._known:
+        if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY):
+            if self._known is None:
                 self._known = _OWN
                 self._keep(self._known)
-            return [folder]
+            return [folder, *(Path(place) for place in self.had if place != str(folder))]
         if self._known == _OWN:
             return []
         if folder == Path.home().resolve():
@@ -125,7 +139,6 @@ class Workspace:
         if self._known is None:
             self._known = [place.name for place in found]
             self._keep(self._known)
-            clear_unused()
         return [place for place in found if place.name in self._known or place.resolve() in _approved()]
 
     def at_work(self) -> list[str]:
@@ -154,13 +167,11 @@ class Workspace:
 
     def works_in(self, payload: dict) -> list[str]:
         """The names of those that a tool was just used in: that it was given the name of, or the folder it ran in."""
-        given = payload.get("tool_input")
-        fields = given.items() if isinstance(given, dict) else ()
         folder = Path(payload.get("cwd") or self.folder)
         paths: set[str] = set()
-        for name, text in fields:
+        for name, text in islice(_texts("", payload.get("tool_input")), _FIELDS):
             # A text of several lines is also most likely what a file is to hold, unless it is a command.
-            if isinstance(text, str) and (name == "command" or len(text) <= _LONGEST_PATH and "\n" not in text):
+            if name == "command" or len(text) <= _LONGEST_PATH and "\n" not in text:
                 paths |= _paths(text[:_LOOKED_AT], folder)
         names = []
         for place in self.projects:
