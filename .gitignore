@@ -1,5 +1,6 @@
-backups/
 __pycache__/
-uploads/
-testing/staging/
-.scratch/
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
