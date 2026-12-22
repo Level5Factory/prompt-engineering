@@ -271,7 +271,7 @@ class Session:
         if what in self._said:
             return False
         self._said.add(what)
-        self._keep({"said": what})
+        self._try_to_keep({"said": what})
         return True
 
     def forget(self) -> None:

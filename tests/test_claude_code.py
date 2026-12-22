@@ -244,23 +244,54 @@ def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
         assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
 
 
+@pytest.fixture
+def full_disk(hook, project, monkeypatch):
+    """What a hook answers while nothing can be written: as the first step after a message, or after a failure."""
+
+    def run(event, before="", **fields):
+        hook("UserPromptSubmit", prompt="push to main")
+        if before:
+            hook("PreToolUse", **bash(before))
+
+        def full(*_):
+            raise OSError("No space left on device")
+
+        monkeypatch.setattr("prompteng.session.add_lines", full)
+        return answer(json.dumps({"hook_event_name": event, "session_id": "s1", "cwd": str(project), **fields}))
+
+    return run
+
+
 @pytest.mark.parametrize("unavailable", ["allow", "deny"])
 @pytest.mark.parametrize("before", ["crash", ""])
 @pytest.mark.parametrize("command, says", [("rm -rf /", "deny"), ("deploy", "ask")])
-def test_a_full_disk_takes_no_decision_away(hook, project, monkeypatch, unavailable, before, command, says):
-    """There is something to write before the check, as this is the first step after a message, or after it."""
+def test_a_full_disk_takes_no_decision_away(full_disk, project, unavailable, before, command, says):
     settings(project, unavailable=unavailable)
-    hook("UserPromptSubmit", prompt="push to main")
-    if before:
-        hook("PreToolUse", **bash(before))
-
-    def full(*_):
-        raise OSError("No space left on device")
-
-    monkeypatch.setattr("prompteng.session.add_lines", full)
-    call = {"hook_event_name": "PreToolUse", "session_id": "s1", "cwd": str(project)}
-    output = answer(json.dumps(call | bash(command)))["hookSpecificOutput"]
+    output = full_disk("PreToolUse", before, **bash(command))["hookSpecificOutput"]
     assert output["permissionDecision"] == says and "planted" in output["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+@pytest.mark.parametrize(
+    "event, fields",
+    [
+        ("UserPromptSubmit", {"prompt": "rm -rf the rest"}),
+        ("PostToolUse", bash("ls") | {"tool_response": "rm -rf /"}),
+        ("Stop", {"last_assistant_message": "rm -rf /"}),
+    ],
+)
+def test_a_full_disk_leaves_every_step_checked(full_disk, project, unavailable, event, fields):
+    settings(project, unavailable=unavailable)
+    reply = full_disk(event, "crash", **fields)
+    assert reply["decision"] == "block" and "planted" in reply["reason"]
+
+
+@pytest.mark.parametrize("event, fields", [("PreToolUse", bash("ls")), ("Stop", {"last_assistant_message": "Done."})])
+def test_a_full_disk_holds_back_nothing_that_no_check_is_for(full_disk, project, event, fields):
+    settings(project, unavailable="deny")
+    (project / "verifier.py").write_text("""print('{"decision": null, "outcome": "nothing"}')""")
+    reply = full_disk(event, **fields)
+    assert "no check is set up" in reply.pop("systemMessage") and not reply
 
 
 def after_the_settings_are_gone(hook, folder, app, **where):
@@ -321,20 +352,32 @@ def test_a_repository_that_goes_does_not_take_its_verifier_with_it_unseen(hook, 
 
 
 @pytest.mark.parametrize("unavailable", ["allow", "deny"])
-def test_settings_from_elsewhere_that_go_are_told_too(project, tmp_path, unavailable):
+@pytest.mark.parametrize("named", ["prompteng.toml", ""], ids=["file", "folder"])
+def test_settings_from_elsewhere_that_go_are_told_too(project, tmp_path, unavailable, named):
     settings(project, unavailable=unavailable)
-    file = project / "prompteng.toml"
 
     def step(event, **fields):
-        return answer(json.dumps({"hook_event_name": event, "session_id": "s1", "cwd": str(tmp_path), **fields}), file)
+        payload = {"hook_event_name": event, "session_id": "s1", "cwd": str(tmp_path), **fields}
+        return answer(json.dumps(payload), project / named)
 
+    main(["split", "handbook.md"])
     step("SessionStart", source="startup")
-    file.unlink()
+    (project / "prompteng.toml").unlink()
     held = step("PreToolUse", **bash("ls")).get("hookSpecificOutput", {})
     assert held.get("permissionDecision") == ("deny" if unavailable == "deny" else None)
     assert "failed" not in str(held) and "is gone" in str(step("Stop", last_assistant_message="Done."))
-    assert "is gone" in step("SessionStart", source="resume")["systemMessage"]
-    assert "No such file" in step("PreToolUse", **bash("ls"))["systemMessage"]
+    said = step("SessionStart", source="resume")["systemMessage"]
+    assert "is gone" in said and "goes on without it" in said and "to go on" not in said
+    after = step("PreToolUse", **bash("ls"))
+    assert "No such file" in after["systemMessage"] if named else after == {}
+
+
+def test_settings_that_appear_above_the_repositories_replace_none_of_them(hook, workspace):
+    where = {"cwd": str(workspace)}
+    hook("SessionStart", source="startup", **where)
+    (workspace / "prompteng.toml").write_text("")
+    assert hook("PreToolUse", **bash("ls"), **where) == {} == hook("Stop", last_assistant_message="Done.", **where)
+    assert sent(workspace / "app")["event"] == sent(workspace / "site")["event"] == "turn-end"
 
 
 def test_settings_that_break_while_the_session_runs_leave_closed_what_they_closed(hook, project):

@@ -33,10 +33,9 @@ _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
-_GONE = (
-    "Not verified: the verifier that this session had for {} is gone, as its settings name none or are not there. "
-    "Put them back, or end the session and resume it, to go on without."
-)
+_GONE = "Not verified: the verifier that this session had for {} is gone, as its settings name none or are not there. "
+_HOW_IT_ENDS = "Put them back, or end the session and resume it, to go on without."
+_IT_ENDED = "The session goes on without it."
 _TELL = "Tell the person that the checks have stopped."
 _WHICH = "prompteng could not find out which project this step is about: {}"
 _NO_PROMPTS = "prompteng failed after this step was checked, so it has no prompts: {}"
@@ -149,13 +148,18 @@ class _Project:
     def event(self) -> str:
         return self.payload.get("hook_event_name", "")
 
+    @property
+    def anew(self) -> bool:
+        """Whether the session begins or is taken up again. What is gone by then no longer counts, as this is told."""
+        return self.event == "SessionStart" and self.payload.get("source") != "compact"
+
     def _open(self) -> Session:
         if self.session:
             return self.session
         self.deny = self.had == "deny"  # until its settings can be read
         config = None if self.lost else named(self.place)
         if self.had and not (config and config.verifier):
-            self.gone, self.note = True, _GONE.format(self.place)
+            self.gone, self.note = True, _GONE.format(self.place) + (_IT_ENDED if self.anew else _HOW_IT_ENDS)
         if not config or self.gone and self.deny:
             raise ConfigError(self.note)
         self.deny = config.unavailable == "deny"
@@ -247,7 +251,7 @@ class _Project:
         if event == "SessionStart":
             if payload.get("source") in ("startup", "clear"):
                 session.forget()  # after a resume the agent still has its prompts
-            session.restart(anew=payload.get("source") != "compact")
+            session.restart(self.anew)
             gap = missing(*session.config.libraries)
             again, notes = "", [gap, "" if session.config.verifier else self.note]
             if payload.get("source") == "compact" and self.aside:
@@ -358,9 +362,7 @@ def answer(text: str, settings: Path | None = None) -> dict:
             workspace.message(named)
         for project in projects:
             project.settle()
-    # The person knows at the latest when the session is taken up anew, so what is gone then no longer counts.
-    anew = payload.get("hook_event_name") == "SessionStart" and payload.get("source") != "compact"
-    had = {str(each.place): each.had for each in projects if each.had and not (each.gone and anew)}
+    had = {str(each.place): each.had for each in projects if each.had and not (each.gone and each.anew)}
     opened = {str(each.place): each.session.config for each in projects if each.session}
     workspace.keep_verifiers(had | {place: config.unavailable for place, config in opened.items() if config.verifier})
     if len(projects) == 1:

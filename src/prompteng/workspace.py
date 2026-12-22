@@ -99,7 +99,8 @@ class Workspace:
 
     def _find(self) -> list[Path]:
         folder = self.folder
-        if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY):
+        # In a session that began above its projects, settings that appear there later replace none of them.
+        if not self._known and (nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY)):
             return [folder]
         if folder == Path.home().resolve():
             return []  # not a place for one session's repositories, and some systems guard what is in it
