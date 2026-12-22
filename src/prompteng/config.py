@@ -44,7 +44,10 @@ class Config:
 
 
 # A line that gives a setting the value "deny", also with a slip in its name, its sign or what is around the value.
-_CLOSES = re.compile(r"""^[ \t]*(?:[^#\s].*[=:]|["'\w.-]+(?=[^\w#]))[^\w#]*deny""", re.MULTILINE | re.IGNORECASE)
+# A command can have a program or an option of that name, which closes nothing.
+_CLOSES = re.compile(
+    r"""^[ \t]*(?!["']?command\b)(?:[^#\s].*[=:]\s*|["'\w.-]+(?=[^\w#,]))[^\w#,\n]*deny""", re.MULTILINE | re.IGNORECASE
+)
 
 
 def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object, where: str) -> Any:

@@ -25,7 +25,7 @@ class Decision:
     findings: tuple[dict, ...] = ()
     verified: bool = True
     note: str = ""  # why it was not verified
-    errors: tuple[dict, ...] = ()  # the checks that could not finish, although another one held the step back
+    errors: tuple[dict, ...] = ()  # the checks that could not finish, although another one found something
 
     def as_dict(self) -> dict:
         return {
@@ -84,6 +84,12 @@ def _objects(answer: object, name: str) -> tuple[dict, ...] | None:
     return tuple(found) if isinstance(found, list) and all(isinstance(each, dict) for each in found) else None
 
 
+def _broken(answer: object) -> tuple[dict, ...]:
+    """The checks that could not finish. A report in another form still tells that there is one."""
+    said = answer.get("errors") if isinstance(answer, dict) else None
+    return _objects(answer, "errors") or ({"error": str(said)[:200]},) if said else ()
+
+
 def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> Decision:
     name, fault = command[0], ""
     question = json.dumps(event).encode()  # in ASCII, so that no text can fail to be encoded
@@ -103,9 +109,9 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
     # A step that the verifier holds back stays held, whatever else is wrong with its answer.
     held = answer if isinstance(answer, dict) else _held(said.decode(errors="replace"))
     action = held.get("decision") if held else None
-    findings = _objects(held, "findings")
+    findings, broken = _objects(held, "findings"), _broken(held)
     if action in ("ask", "deny"):
-        return Decision(action, findings or (), errors=_objects(held, "errors") or ())
+        return Decision(action, findings or (), errors=broken)
     if isinstance(answer, dict) and action is None and not fault:
         why = str(answer.get("why") or "it gave no reason")[:200].rstrip(".")
         if answer.get("outcome") == "nothing" and code in (0, _NO_CHECK):
@@ -121,6 +127,9 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
         raise Unavailable(f"{name} gave no decision of {', '.join(ACTIONS)} in JSON")
     if findings is None:
         raise Unavailable(f"{name} gave findings that are not a list of objects")
+    if action == "allow" and broken:
+        why = str(broken[0].get("error", "it gave no reason"))[:200].rstrip(".")
+        raise Unavailable(f"{name} could not finish {broken[0].get('check', 'a check')}: {why}", answered=True)
     if action == "allow" and answer.get("ran") == 0:  # its settings kept every check from this step
         return Decision("allow", verified=False, note=f"{NOTHING_ASKED} {name}: none of its checks is for it.")
-    return Decision(action, findings)
+    return Decision(action, findings, errors=broken)

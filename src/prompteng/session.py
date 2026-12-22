@@ -138,6 +138,7 @@ class Session:
         self.waiting: list[str] | None = None  # what messages brought in, while the agent does not have it
         self._waited: list[str] = []  # what did so until the last message, if that one may be lost
         self.failures = 0
+        self._said: set[str] = set()  # what a person is told once
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
         if self._file and self._file.is_file():
@@ -146,6 +147,10 @@ class Session:
                     self.failures = entry["failures"]
                 elif "failed" in entry:
                     self.failures += 1
+                elif "said" in entry:
+                    self._said.add(entry["said"])
+                elif "began" in entry:
+                    self._said.clear()
                 elif "context" in entry:
                     self._enter(self.context | {each: tuple(values) for each, values in entry["context"].items()})
                 elif "compacted" in entry:
@@ -244,8 +249,17 @@ class Session:
     def restart(self) -> None:
         """Give a verifier that stood down another chance, and clear away what is long unused."""
         self.failures = 0
-        self._keep({"failures": 0})
+        self._said.clear()
+        self._keep({"failures": 0}, {"began": True})
         clear_unused()
+
+    def first(self, what: str) -> bool:
+        """Whether this is still to be said, since the session began or was taken up again."""
+        if what in self._said:
+            return False
+        self._said.add(what)
+        self._keep({"said": what})
+        return True
 
     def forget(self) -> None:
         """Begin anew: the agent no longer has any prompt in front of it."""
@@ -440,6 +454,6 @@ class Session:
                 note += f" {STANDS_DOWN}"
             return Decision(config.unavailable, verified=False, note=note)
         self._count(failed=False)
-        if decision.errors and decision.action == "ask" and config.unavailable == "deny":
+        if decision.errors and decision.action != "deny" and config.unavailable == "deny":
             return replace(decision, action="deny", note="A check could not finish, so this step is held back.")
         return decision

@@ -136,9 +136,19 @@ def test_the_agent_passes_on_that_the_checks_have_stopped(hook):
     assert "permissionDecision" not in replies[2]["hookSpecificOutput"]
 
 
-def test_a_step_that_nobody_wants_checked_is_not_mentioned(hook, project):
-    (project / "verifier.py").write_text("print('{\"decision\": null, \"outcome\": \"nothing\"}'); raise SystemExit(4)")
-    assert hook("PreToolUse", **bash("ls")) == {} == hook("Stop", last_assistant_message="Done.")
+@pytest.mark.parametrize("answers", ['{"decision": null, "outcome": "nothing"}', '{"decision": "allow", "ran": 0}'])
+def test_that_no_check_is_set_up_is_told_once_for_each_kind_of_step(hook, project, answers):
+    (project / "verifier.py").write_text(f"print({answers!r})")
+
+    def told():
+        steps = [("PreToolUse", bash("ls"))] * 2 + [("PostToolUse", bash("ls")), ("PostToolUseFailure", bash("ls"))]
+        replies = [hook(event, **fields) for event, fields in [*steps, ("Stop", {"last_assistant_message": "Done."})]]
+        assert not any("hookSpecificOutput" in reply for reply in replies)  # it costs the agent nothing
+        return ["no check is set up" in reply.get("systemMessage", "") for reply in replies]
+
+    assert told() == [True, False, True, False, True] and told() == [False] * 5
+    hook("SessionStart", source="resume")
+    assert told() == [True, False, True, False, True]
 
 
 def test_text_that_cannot_be_encoded_still_reaches_the_verifier(hook):
@@ -198,6 +208,10 @@ def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
     assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
     path.write_text('budgt = 1\nverifier = { command = ["check", "#strict"], unavailable = "deny" }')
     assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+    # A program of that name closes nothing.
+    for command in ('["deny-list"]', '[\n"check",\n"deny"\n]', '["check",\n"all", "deny"]'):
+        path.write_text(f'budgt = 1\n[verifier]\ncommand = {command}\nunavailable = "allow"')
+        assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
 
 
 def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path, monkeypatch):

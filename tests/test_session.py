@@ -189,6 +189,18 @@ def test_a_check_that_broke_beside_an_ask_is_told(project, session, unavailable,
     assert "- mail could not finish: it broke. It might have denied this." in decision.explain()
 
 
+@pytest.mark.parametrize("errors, why", [('[{"check": "mail", "error": "it broke"}]', "mail"), ('["mail broke"]', "mail broke")])
+def test_a_check_that_broke_is_never_passed_over(project, session, errors, why):
+    for unavailable, actions in (("allow", ["allow", "warn", "ask"]), ("deny", ["deny"] * 3)):
+        settings(project, unavailable=unavailable)
+        for said, action in zip(("allow", "warn", "ask"), actions):
+            answer = f'{{"decision": "{said}", "errors": {errors}}}'
+            (project / "verifier.py").write_text(f"print({answer!r})")
+            decision = Session(find(project), "s1").after_response("x")
+            assert decision.action == action and why in decision.explain()
+            assert decision.verified == (said != "allow")
+
+
 def test_failures_far_apart_do_not_add_up(project, session):
     for _ in range(4):
         Session(find(project), "s1").after_response("crash")

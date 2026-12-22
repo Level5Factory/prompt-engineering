@@ -173,7 +173,7 @@ The command is run once per check. It reads one JSON event from standard input a
    all = ["our-actions"]
    ```
 
-**What is checked then.** Only the steps that have a suite, and only by packs that read such a step. On 22 December 2026, `disclosure` and `records` read messages and responses, and no pack of agent-verifier reads an action. For actions, [write a pack](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PACKS.md) with a check for the surface `tool`. A step without a suite goes on and counts as not verified, and nothing is said of it. With a suite that cannot judge the step you are told each time, and the `unavailable` setting applies. To see what is checked, run `prompteng verify` with a text or an action that has to be denied.
+**What is checked then.** Only the steps that have a suite, and only by packs that read such a step. On 22 December 2026, `disclosure` and `records` read messages and responses, and no pack of agent-verifier reads an action. For actions, [write a pack](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PACKS.md) with a check for the surface `tool`. A step without a suite goes on and counts as not verified. In Claude Code you are told so with the first step of each kind in a session, and not again. With a suite that cannot judge the step you are told each time, and the `unavailable` setting applies. To see what is checked, run `prompteng verify` with a text or an action that has to be denied.
 
 ### What it is asked
 
@@ -212,11 +212,11 @@ Two answers have no decision, `"decision": null`:
 - With `"outcome": "nothing"` and the exit code 0 or 4, no check is set up for this step. It goes on, and the result says that it was not verified. The same holds for an `allow` with `"ran": 0`.
 - With `"outcome": "unchecked"`, the verifier could not judge the step, for the reason in `why`. Then the `unavailable` setting applies. The verifier is asked again at the next step, however often this happens.
 
-Any other exit code than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. `errors` beside an `ask` names the checks that could not finish. You are told of them, and with `unavailable = "deny"` the step is held back. An `ask` or a `deny` holds whatever else is wrong with the answer, also when the command hangs after it. After a `deny`, `prepend --json` and MCP still return the text, beside the decision that says not to use it.
+Any other exit code than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. `errors` names the checks that could not finish. Beside an `ask` or a `warn` they are told with the findings, and with `unavailable = "deny"` the step is held back. An `allow` beside them counts as unavailable. An `ask` or a `deny` holds whatever else is wrong with the answer, also when the command hangs after it. After a `deny`, `prepend --json` and MCP still return the text, beside the decision that says not to use it.
 
 ## What is stored
 
-For a named session, the prompts it was given, its context, how often in a row the verifier gave no answer, the names of the repositories that were there when it began, and which of them the agent works in, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
+For a named session, the prompts it was given, its context, how often in a row the verifier gave no answer, which kinds of step you were told have no check, the names of the repositories that were there when it began, and which of them the agent works in, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
 
 ## Working on it
 
