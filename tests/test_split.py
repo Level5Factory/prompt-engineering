@@ -6,7 +6,7 @@ import pytest
 
 from prompteng.choose import _holds
 from prompteng.cli import main
-from prompteng.library import LibraryError, load, load_file
+from prompteng.library import LibraryError, holds_prompts, load, load_file
 from prompteng.split import split_text
 
 
@@ -583,6 +583,12 @@ def test_a_byte_order_mark_hides_no_heading_and_no_prompt(project, capsys):
     tone = project / "prompts" / "handbook" / "tone.md"
     tone.write_text(tone.read_text(), encoding="utf-16")
     assert main(["list"]) == 2 and str(tone) in capsys.readouterr().err
+    assert holds_prompts(tone.parent)
+    for path in tone.parent.glob("*.md"):
+        if path != tone:
+            path.write_text(path.read_text().replace("when = []", f"when = {['word' * 9] * 99}"), encoding="utf-16")
+    tone.unlink()
+    assert holds_prompts(tone.parent)  # also where the fields go on for long
 
 
 def test_two_prompts_whose_files_were_swapped_go_back(project):

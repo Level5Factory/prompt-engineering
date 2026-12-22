@@ -218,7 +218,7 @@ Two answers have no decision, `"decision": null`:
 - With `"outcome": "nothing"` and the exit code 0 or 4, no check is set up for this step. It goes on, and the result says that it was not verified. The same holds for an `allow` with `"ran": 0`.
 - With `"outcome": "unchecked"`, the verifier could not judge the step, for the reason in `why`. Then the `unavailable` setting applies. The verifier is asked again at the next step, however often this happens.
 
-Any other exit code than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. `errors` names the checks that could not finish. Beside an `ask` or a `warn` they are told with the findings, and with `unavailable = "deny"` the step is held back. An `allow` beside them counts as unavailable. An `ask` or a `deny` holds whatever else is wrong with the answer, also when the command hangs after it. After a `deny`, `prepend --json` and MCP still return the text, beside the decision that says not to use it.
+Any other exit code than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. `errors` names the checks that could not finish. Beside an `ask` or a `warn` they are told with the findings, and with `unavailable = "deny"` the step is held back. An `allow` or a `"nothing"` beside them counts as unavailable. An `ask` or a `deny` holds whatever else is wrong with the answer, also when the command hangs after it. After a `deny`, `prepend --json` and MCP still return the text, beside the decision that says not to use it.
 
 ## What is stored
 

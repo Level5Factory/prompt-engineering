@@ -113,9 +113,15 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
     findings, broken = _objects(held, "findings"), _broken(held)
     if action in ("ask", "deny"):
         return Decision(action, findings or (), errors=broken)
+    unfinished = ""
+    if broken:
+        why = str(broken[0].get("error", "it gave no reason"))[:200].rstrip(".")
+        unfinished = f"{name} could not finish {broken[0].get('check', 'a check')}: {why}"
     if isinstance(answer, dict) and action is None and not fault:
         why = str(answer.get("why") or "it gave no reason")[:200].rstrip(".")
-        if answer.get("outcome") == "nothing" and code in (0, _NO_CHECK) and not broken:
+        if answer.get("outcome") == "nothing" and code in (0, _NO_CHECK):
+            if broken:  # there was a check for this step after all
+                raise Unavailable(unfinished, answered=True)
             return Decision("allow", verified=False, note=f"{NOTHING_ASKED} {name}: {why}.")
         if answer.get("outcome") == "unchecked":
             raise Unavailable(f"{name} could not judge this step: {why}", answered=True)
@@ -129,8 +135,7 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
     if findings is None:
         raise Unavailable(f"{name} gave findings that are not a list of objects")
     if action == "allow" and broken:
-        why = str(broken[0].get("error", "it gave no reason"))[:200].rstrip(".")
-        raise Unavailable(f"{name} could not finish {broken[0].get('check', 'a check')}: {why}", answered=True)
+        raise Unavailable(unfinished, answered=True)
     if action == "allow" and answer.get("ran") == 0:  # its settings kept every check from this step
         return Decision("allow", verified=False, note=f"{NOTHING_ASKED} {name}: none of its checks is for it.")
     return Decision(action, findings, errors=broken)
