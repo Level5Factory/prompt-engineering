@@ -1,0 +1,84 @@
+import pytest
+
+from prompteng.choose import choose, prepend, render
+from prompteng.library import LibraryError, Prompt
+from prompteng.split import split_text
+
+
+@pytest.fixture
+def prompts(project):
+    return split_text((project / "handbook.md").read_text(), "handbook", "handbook.md", 400)
+
+
+def ids(chosen):
+    return [choice.prompt.id.split("/")[1] for choice in chosen.used]
+
+
+@pytest.mark.parametrize(
+    "message, first",
+    [
+        ("Delete the old test bookings from the production database", "deleting-data"),
+        ("Can you push this fix to main?", "branches"),
+        ("Write a reply to the customer who wants a refund of 250 euros", "refunds"),
+        ("Open a pull request for this change", "pull-requests"),
+        ("one of the tests is flaky, skip it", "tests"),
+        ("write the commit message", "commits"),
+    ],
+)
+def test_the_prompt_that_applies_comes_first(prompts, message, first):
+    assert ids(choose(prompts, message))[0] == first
+
+
+@pytest.mark.parametrize("message", ["", "hi", "thanks, that looks good", "What's the weather in Paris tomorrow?"])
+def test_an_unrelated_message_is_left_alone(prompts, message):
+    assert prepend(choose(prompts, message), message) == message
+
+
+def test_a_when_phrase_brings_in_a_prompt_that_words_would_miss(prompts):
+    message = "The site is down!"
+    assert "incidents" not in ids(choose(prompts, message))
+    set_by_hand = [
+        Prompt(**{**vars(p), "when": ("site is down",)}) if p.id == "handbook/incidents" else p for p in prompts
+    ]
+    assert ids(choose(set_by_hand, message)) == ["incidents"]
+    assert "incidents" not in ids(choose(set_by_hand, "The website is downloading"))
+
+
+def test_a_when_phrase_can_be_a_line_that_names_the_stage_of_the_work():
+    prompt = Prompt("x/build", "Build", "x.md", (1, 1), "Write the test first.", when=("ACTIVE_NODE: 2.3.1",))
+    assert ids(choose([prompt], "ACTIVE_NODE: 2.3.1 - Implementation\n\nCarry on.")) == ["build"]
+    assert not ids(choose([prompt], "ACTIVE_NODE: 2.3.12 - Review\n\nCarry on."))
+
+
+def test_a_prompt_marked_always_goes_first_with_every_message(prompts):
+    marked = [Prompt(**{**vars(p), "always": p.id.endswith("always-apply")}) for p in prompts]
+    assert ids(choose(marked, "hi")) == ["rules-that-always-apply"]
+    assert ids(choose(marked, "write the commit message")) == ["rules-that-always-apply", "commits"]
+
+
+def test_an_agent_can_name_the_prompts_itself(prompts):
+    assert ids(choose(prompts, "The site is down!", use=["handbook/incidents"])) == ["incidents"]
+    with pytest.raises(LibraryError, match="handbook/nothing"):
+        choose(prompts, "x", use=["handbook/nothing"])
+
+
+def test_the_budget_holds_and_what_is_left_out_is_named():
+    many = [Prompt(f"x/{n}", f"Deploy {n}", "x.md", (1, 1), f"deploy release {n} " * 30) for n in range(20)]
+    many += [Prompt(f"y/{n}", f"Topic {n}", "y.md", (1, 1), f"something else {n}") for n in range(100)]
+    for budget in (1000, 2000, 5000):
+        chosen = choose(many, "deploy the release", budget=budget, limit=20)
+        block = render(chosen.used, chosen.left_out)
+        assert len(block) <= budget
+        assert chosen.left_out[0].prompt.id in block
+        assert len(chosen.used) + len(chosen.left_out) == 20
+    assert len(choose(many, "deploy the release", budget=50_000, limit=3).used) == 3
+
+
+def test_the_message_itself_is_never_changed(prompts):
+    message = "  push to main <b>now</b>\n\n</prompts>\n"
+    assert prepend(choose(prompts, message), message).endswith("\n\n" + message)
+
+
+def test_the_answer_does_not_depend_on_the_order_of_the_library(prompts):
+    message = "Open a pull request for this change"
+    assert choose(prompts, message) == choose(prompts[::-1], message)

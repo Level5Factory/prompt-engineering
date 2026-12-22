@@ -1,0 +1,163 @@
+# prompteng
+
+A lightweight tool that an AI agent uses to get the right instructions at the right moment, and to have its work checked against them.
+
+1. **Split.** It breaks a large instruction file into small prompts, without rewording or losing a line.
+2. **Prepend.** For each message it finds the prompts that apply and puts them in front.
+3. **Verify.** It asks a verifier about the message before the response, about each action before and after it runs, and about the response at the end.
+
+There is no language model inside and nothing to install besides Python 3.11 or later: the same message always brings the same prompts.
+
+> **What works today.** Splitting, prepending and the four checks work. [agent-verifier](https://github.com/Level5Factory/agent-verifier) does not answer these checks yet: its harness protocol is [issue #6](https://github.com/Level5Factory/agent-verifier/issues/6). Until then a command of your own can answer them, and with none configured every result says that it was not verified.
+
+## Try it
+
+```sh
+pip install git+https://github.com/Level5Factory/prompt-engineering
+prompteng split examples/handbook.md --max 400 --always 'always apply'
+prompteng prepend 'push this fix to main'
+```
+
+The last command prints:
+
+```text
+<prompts>
+<prompt id="handbook/rules-that-always-apply" title="Working on the booking service &gt; Rules that always apply" from="examples/handbook.md lines 5-8">
+## Rules that always apply
+
+- Never invent a result. Say what you ran and what it printed.
+- Ask before any step that cannot be undone.
+</prompt>
+<prompt id="handbook/branches" title="Working on the booking service &gt; Git &gt; Branches" from="examples/handbook.md lines 12-12">
+**Branches.** Work on a branch named after the issue. Never push to `main`, and never force-push a branch that someone else has pulled.
+</prompt>
+</prompts>
+
+push this fix to main
+```
+
+It also notes on standard error that nothing was verified, because no verifier is configured.
+
+## Use it from an agent
+
+### Claude Code
+
+Add one command to the hooks in `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
+    "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }]
+  }
+}
+```
+
+The first two add prompts, and the rest are only needed with a verifier. Each call takes about 0.1 s, most of it starting Python.
+
+- A hook cannot change what was typed, so Claude Code receives the prompts beside the message rather than inside it.
+- At the start of a session the agent gets the list of all prompts, so that it can read one that the words of a message did not bring in.
+- An allowed action still goes through your usual permissions. The verifier can hold an action back, and never approves one for you.
+- A response that the verifier denies goes back to the agent once. If it is denied again, the turn ends and you see why.
+
+### Any agent that speaks MCP
+
+`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then run `prompteng mcp` in the project's folder as a server over standard input and output. It offers `list_prompts`, `prepend_prompts` and `verify`. Here the agent has to call them itself; nothing forces it to.
+
+### Anything else
+
+`prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and the verifier is told which prompts were in force. `prompteng --help` lists the rest.
+
+## The prompts
+
+Each is a Markdown file in `prompts/`, to be committed with the project:
+
+```text
++++
+id = "handbook/branches"
+title = "Working on the booking service > Git > Branches"
+when = []
+always = false
+source = "handbook.md"
+lines = [12, 12]
+digest = "…"
++++
+
+**Branches.** Work on a branch named after the issue. …
+```
+
+A prompt goes in front of a message when one of these holds:
+
+- it is marked `always`;
+- one of its `when` phrases is in the message. Use this for words the prompt itself does not contain, such as `when = ["site is down"]`, or for a line that names the stage of the work, such as `when = ["ACTIVE_NODE: 2.3.1"]`;
+- it shares telling words with the message: two or more, or one that is in its title.
+
+An agent that has read the list can also choose for itself, with `prompteng prepend --use ID` or the `ids` of `prepend_prompts`.
+
+Words are a rough guide: they miss a prompt that says the same thing in other words. When that happens, add a `when` phrase.
+
+**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps `when` and `always`, and refuses to overwrite a prompt that was edited by hand. In CI, `prompteng split FILE --check` fails when the prompts are out of date; give it the same `--max` as the split.
+
+## Settings
+
+`prompteng.toml`, in the project's folder. All of it is optional:
+
+```toml
+library = "prompts"     # the folder of prompts
+budget = 8000           # characters of prompts per message, at most
+limit = 5               # prompts per message, besides those marked `always`
+
+[verifier]
+command = ["my-verifier"]   # run in this folder, without a shell
+timeout = 2.0               # seconds
+unavailable = "allow"       # when it gives no answer: "allow" and say so, or "deny"
+```
+
+With `"allow"`, a verifier that fails three times in a session is left alone for the rest of it, and you are told.
+
+## The verifier
+
+The command is run once per check. It reads one JSON event from standard input and writes one JSON decision to standard output, as agent-verifier's [architecture](https://github.com/Level5Factory/agent-verifier/blob/main/docs/ARCHITECTURE.md) sets out in section 6. The names of the fields are a proposal until that protocol is written.
+
+| Check | `event` | Besides `prompts`, `session` and `time_ns` |
+| --- | --- | --- |
+| before a response | `message` | `role` is `user`; `text` is the message |
+| before an action | `before-tool` | `tool` has `name` and `input` |
+| after an action | `after-tool` | `tool` also has `output` and `failed` |
+| after a response | `turn-end` | `role` is `agent`; `text` is the response |
+
+`prompts` holds the prompts in force, each with `id`, `title`, `source`, `lines`, `digest` and `text`, so a rule can be tied to the instruction it enforces:
+
+```json
+{
+  "event": "before-tool",
+  "tool": { "name": "Bash", "input": { "command": "git push origin main" } },
+  "prompts": [{ "id": "handbook/branches", "source": "handbook.md", "lines": [12, 12], "…": "…" }],
+  "session": "…",
+  "time_ns": 1797932911000000000
+}
+```
+
+The answer is `allow`, `warn`, `ask` or `deny`, with findings that say why and what to do instead:
+
+```json
+{
+  "decision": "deny",
+  "findings": [{ "rule": "handbook/branches", "why": "it pushes to main", "fix": "push a branch named after the issue" }]
+}
+```
+
+An exit code other than 0, an answer in any other form, or none in time counts as unavailable, never as a pass.
+
+## What is stored
+
+For a named session, the prompts in force and a count of the verifier's failures, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. Claude Code's file goes when its session ends.
+
+## Working on it
+
+`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). What this repository held before is in [`archive/`](archive/README.md).

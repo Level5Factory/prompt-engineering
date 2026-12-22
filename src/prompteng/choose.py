@@ -1,0 +1,172 @@
+"""Find the prompts that apply to a message, and put them in front of it.
+
+No language model: the same message and library always give the same prompts.
+A prompt comes in because it is marked `always`, because one of its `when`
+phrases is in the message, or because they share telling words: two or more, or
+one that is in the prompt's title.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from html import escape
+
+from .library import LibraryError, Prompt
+
+_STOP = frozenset(
+    """a about after all also am an and any are as at be been before but by can could did do does doing
+    done for from get give go had has have he help her here him his how i if in into is it its just let like
+    make may me might more most much must my need no not now of off ok on once one only or other our out over
+    please same shall she should so some still such take than thank thanks that the their them then there
+    these they thing this those to too up us use used using very want was way we were what when where which
+    while who whom whose why will with would yes yet you your""".split()
+)
+_TITLE_WEIGHT = 3  # a word in a title counts as this many in the body
+_K1, _B = 1.2, 0.75  # the usual BM25 settings
+_NAMED = 10  # how many of those left out are named
+_NEAR_BEST = 0.5  # a prompt must score this share of the best one
+
+
+def _stem(word: str) -> str:
+    """Bring "deletes", "deleted" and "deleting" together. Rough, and the same on both sides."""
+    if len(word) > 4 and word.endswith(("ies", "ied")):
+        return word[:-3] + "y"
+    for ending in ("ing", "ed", "es", "s"):
+        if word.endswith(ending) and len(word) - len(ending) >= 3 and not word.endswith("ss"):
+            word = word[: -len(ending)]
+            if ending in ("ing", "ed") and word[-1] == word[-2] and word[-1] not in "ls":
+                word = word[:-1]
+            break
+    return word[:-1] if len(word) > 3 and word.endswith("e") else word
+
+
+def _words(text: str) -> list[str]:
+    return [_stem(word) for word in re.findall(r"[^\W_]+", text.lower())]
+
+
+def _telling(text: str) -> list[str]:
+    return [_stem(word) for word in re.findall(r"[^\W_]+", text.lower()) if word not in _STOP and len(word) > 1]
+
+
+@dataclass(frozen=True)
+class Choice:
+    prompt: Prompt
+    why: str
+
+
+@dataclass(frozen=True)
+class Chosen:
+    used: tuple[Choice, ...]
+    left_out: tuple[Choice, ...]  # relevant, but over the budget or the limit
+
+
+def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Choice]:
+    """BM25 over titles and bodies, keeping only prompts that share enough telling words."""
+    asked = set(_telling(message))
+    titles = [set(_telling(prompt.title.rsplit(" > ", 1)[-1])) for prompt in prompts]
+    counts = []
+    for prompt, title in zip(prompts, titles):
+        count = Counter(_telling(prompt.body))
+        count.update(dict.fromkeys(title, _TITLE_WEIGHT))
+        counts.append(count)
+    if not asked or not counts:
+        return []
+    total = len(counts)
+    average = sum(count.total() for count in counts) / total or 1
+    holders = Counter(word for count in counts for word in count.keys() & asked)
+    # Rarer words tell more. A word that only one prompt has weighs 1, whatever the library's size.
+    weight = {
+        word: math.log(1 + (total - n + 0.5) / (n + 0.5)) / math.log(1 + (total - 0.5) / 1.5)
+        for word, n in holders.items()
+    }
+    scored = []
+    for prompt, title, count in zip(prompts, titles, counts):
+        shared = sorted(count.keys() & asked, key=lambda word: (-weight[word], word))
+        if (len(shared) < 2 and not title & asked) or sum(weight[word] for word in shared) < least:
+            continue
+        length = _K1 * (1 - _B + _B * count.total() / average)
+        score = sum(weight[word] * count[word] * (_K1 + 1) / (count[word] + length) for word in shared)
+        scored.append((score, prompt, shared))
+    scored.sort(key=lambda item: (-item[0], item[1].id))
+    return [
+        Choice(prompt, "shares " + ", ".join(shared[:5]))
+        for score, prompt, shared in scored
+        if score >= _NEAR_BEST * scored[0][0]
+    ]
+
+
+def _holds(message: list[str], phrase: str) -> bool:
+    wanted = _words(phrase)
+    return any(message[i : i + len(wanted)] == wanted for i in range(len(message) - len(wanted) + 1))
+
+
+def choose(
+    prompts: Sequence[Prompt],
+    message: str,
+    *,
+    budget: int = 8000,
+    limit: int = 5,
+    least: float = 0.6,
+    use: Iterable[str] | None = None,
+) -> Chosen:
+    """The prompts for a message, the most relevant first after those marked `always`.
+
+    `use` names the prompts by id instead, for an agent that has read the list and
+    knows which it wants. `budget` is in characters of the finished block of prompts,
+    and `limit` counts the prompts beyond those marked `always`.
+    """
+    picked = [Choice(prompt, "always") for prompt in prompts if prompt.always]
+    rest = [prompt for prompt in prompts if not prompt.always]
+    if use is not None:
+        by_id = {prompt.id: prompt for prompt in prompts}
+        if unknown := [name for name in use if name not in by_id]:
+            raise LibraryError(f"no prompt named {', '.join(unknown)}")
+        found = [Choice(by_id[name], "asked for") for name in dict.fromkeys(use) if not by_id[name].always]
+    else:
+        words = _words(message)
+        found = []
+        for prompt in rest:
+            phrase = next((phrase for phrase in prompt.when if _holds(words, phrase)), None)
+            if phrase is not None:
+                found.append(Choice(prompt, f'the message says "{phrase}"'))
+        named = {choice.prompt.id for choice in found}
+        found += [choice for choice in _by_words(rest, message, least) if choice.prompt.id not in named]
+    used: list[Choice] = []
+    left_out: list[Choice] = []
+    most = len(picked) + limit if use is None else len(picked) + len(found)
+    for choice in picked + found:
+        fits = len(used) < most and len(render([*used, choice], left_out)) <= budget
+        (used if fits else left_out).append(choice)
+    # The names of those left out take room too.
+    while used and len(render(used, left_out)) > budget:
+        left_out.insert(0, used.pop())
+    return Chosen(tuple(used), tuple(left_out))
+
+
+def render(used: Sequence[Choice], left_out: Sequence[Choice] = ()) -> str:
+    """The block that goes in front of a message; empty when nothing applies."""
+    if not used and not left_out:
+        return ""
+    parts = ["<prompts>"]
+    for choice in used:
+        prompt = choice.prompt
+        origin = f"{prompt.source} lines {prompt.lines[0]}-{prompt.lines[1]}"
+        parts.append(
+            f'<prompt id="{escape(prompt.id)}" title="{escape(prompt.title)}" from="{escape(origin)}">\n'
+            f"{prompt.body}\n</prompt>"
+        )
+    if left_out:
+        names = ", ".join(choice.prompt.id for choice in left_out[:_NAMED])
+        parts.append(f"Also relevant, not included: {names}. Read one with `prompteng show ID`.")
+    parts.append("</prompts>")
+    return "\n".join(parts)
+
+
+def prepend(chosen: Chosen, message: str) -> str:
+    """The message exactly as it was, after the prompts that apply to it."""
+    block = render(chosen.used, chosen.left_out)
+    return f"{block}\n\n{message}" if block else message

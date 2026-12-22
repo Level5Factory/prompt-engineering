@@ -1,0 +1,169 @@
+"""The command line: split, list, show, prepend, verify, and the two ways in for agents."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from . import __doc__ as about
+from . import config as settings
+from .choose import prepend
+from .library import LibraryError, load
+from .session import Session
+from .split import apply, plan, split_text
+
+
+def _split(args: argparse.Namespace, config: settings.Config) -> int:
+    path = Path(args.file).resolve()
+    source = Path(os.path.relpath(path, config.root)).as_posix()
+    name = args.name or re.sub(r"[\W_]+", "-", path.stem.lower()).strip("-")
+    if not re.fullmatch(r"[\w-]+", name):
+        raise LibraryError(f"{name!r} cannot name a folder; pass --name with letters, digits and hyphens")
+    prompts = split_text(path.read_text(encoding="utf-8"), name, source, args.max)
+    if not prompts:
+        raise LibraryError(f"{source} has no instructions to split")
+    changes = plan(prompts, config.library / name, args.always)
+    if args.check:
+        for prompt in changes.write:
+            print(f"out of date: {prompt.id}")
+        for prompt in changes.remove:
+            print(f"no longer in {source}: {prompt.id}")
+        return int(bool(changes.write or changes.remove))
+    if changes.edited and not args.force:
+        names = ", ".join(prompt.id for prompt in changes.edited)
+        raise LibraryError(f"edited by hand since the last split: {names}. Move the edits to {source}, or pass --force")
+    apply(changes)
+    print(
+        f"{source}: {len(prompts)} prompts in {config.library / name} "
+        f"({len(changes.write)} written, {len(changes.remove)} removed)"
+    )
+    for prompt in changes.remove:
+        if prompt.when or prompt.always:
+            print(
+                f"note: {prompt.id} is gone, and with it its settings: when={list(prompt.when)} always={prompt.always}"
+            )
+    for prompt in prompts:
+        if len(prompt.body) > args.max:
+            print(f"note: {prompt.id} is one block of {len(prompt.body)} characters and was kept whole")
+    return 0
+
+
+def _list(args: argparse.Namespace, config: settings.Config) -> int:
+    prompts = load(config.library)
+    if args.json:
+        print(json.dumps([{"id": p.id, "title": p.title, "always": p.always} for p in prompts], ensure_ascii=False))
+    else:
+        for prompt in prompts:
+            print(f"{prompt.id}\t{'always' if prompt.always else ''}\t{prompt.title}")
+    return 0
+
+
+def _show(args: argparse.Namespace, config: settings.Config) -> int:
+    by_id = {prompt.id: prompt for prompt in load(config.library)}
+    if unknown := [name for name in args.id if name not in by_id]:
+        raise LibraryError(f"no prompt named {', '.join(unknown)}")
+    print("\n\n".join(by_id[name].body for name in args.id))
+    return 0
+
+
+def _prepend(args: argparse.Namespace, config: settings.Config) -> int:
+    message = sys.stdin.read() if args.message == "-" else args.message
+    chosen, decision = Session(config, args.session).before_response(message, use=args.use)
+    if args.json:
+        answer = {
+            "text": prepend(chosen, message),
+            "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
+            "left_out": [choice.prompt.id for choice in chosen.left_out],
+        }
+        print(json.dumps(answer | decision.as_dict(), ensure_ascii=False))
+    else:
+        if decision.action != "allow" or decision.note:
+            print(decision.explain(), file=sys.stderr)
+        if decision.action != "deny":
+            print(prepend(chosen, message))
+    return int(decision.action in ("ask", "deny"))
+
+
+def _verify(args: argparse.Namespace, config: settings.Config) -> int:
+    session, text = Session(config, args.session), sys.stdin.read()
+    if args.event == "after-response":
+        decision = session.after_response(text)
+    else:
+        try:
+            action = json.loads(text)
+            tool, arguments = action["tool"], action["input"]
+        except (ValueError, KeyError, TypeError) as error:
+            raise LibraryError('give the action as JSON: {"tool": "...", "input": {...}}') from error
+        if args.event == "before-action":
+            decision = session.before_action(tool, arguments)
+        else:
+            decision = session.after_action(tool, arguments, action.get("output"), bool(action.get("failed")))
+    print(json.dumps(decision.as_dict(), ensure_ascii=False))
+    return int(decision.action in ("ask", "deny"))
+
+
+def _hook() -> int:
+    from .claude_code import answer
+
+    if reply := answer(sys.stdin.read()):
+        print(json.dumps(reply, ensure_ascii=False))
+    return 0
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="prompteng", description=about)
+    parser.add_argument("--config", type=Path, help="prompteng.toml to use, instead of the nearest one upwards")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    split = commands.add_parser("split", help="break an instruction file into prompts, or bring them up to date")
+    split.add_argument("file")
+    split.add_argument("--name", help="folder and start of each id (default: the file's name)")
+    split.add_argument("--max", type=int, default=2000, help="characters a prompt should stay under (default 2000)")
+    split.add_argument("--always", metavar="REGEX", help="mark prompts whose title matches to go with every message")
+    split.add_argument("--check", action="store_true", help="change nothing; exit 1 when the prompts are out of date")
+    split.add_argument("--force", action="store_true", help="replace prompts that were edited by hand")
+
+    listing = commands.add_parser("list", help="every prompt's id and title")
+    listing.add_argument("--json", action="store_true")
+
+    show = commands.add_parser("show", help="the text of some prompts")
+    show.add_argument("id", nargs="+")
+
+    front = commands.add_parser("prepend", help="put the prompts that apply in front of a message, and verify it")
+    front.add_argument("message", nargs="?", default="-", help="the message, or - to read standard input")
+    front.add_argument("--use", nargs="+", metavar="ID", help="choose these prompts instead of finding them by words")
+    front.add_argument("--session", default="", help="remember the prompts in force for later `verify` calls")
+    front.add_argument("--json", action="store_true")
+
+    verify = commands.add_parser("verify", help="check a response or an action, read from standard input")
+    verify.add_argument("event", choices=["before-action", "after-action", "after-response"])
+    verify.add_argument("--session", default="")
+
+    commands.add_parser("hook", help="answer a Claude Code hook event, read from standard input")
+    commands.add_parser("mcp", help="serve the tool over the Model Context Protocol")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.command == "hook":
+        return _hook()
+    try:
+        config = settings.read(args.config) if args.config else settings.find(Path.cwd())
+        if args.command == "mcp":
+            try:
+                from .mcp_server import build
+            except ModuleNotFoundError:
+                print("prompteng mcp needs the SDK: pip install 'prompteng[mcp]'", file=sys.stderr)
+                return 2
+            build(config).run()
+            return 0
+        run = {"split": _split, "list": _list, "show": _show, "prepend": _prepend, "verify": _verify}
+        return run[args.command](args, config)
+    except (LibraryError, settings.ConfigError, OSError, UnicodeError, re.error) as error:
+        print(f"prompteng: {error}", file=sys.stderr)
+        return 2
