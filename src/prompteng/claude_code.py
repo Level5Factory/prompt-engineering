@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .choose import Chosen, render
 from .config import DEFAULT_LIBRARY, FILE, ConfigError, named, nearest
-from .context import known_values
+from .context import clip, known_values
 from .library import holds_prompts, load, missing
 from .session import STOOD_DOWN, Session, clear_unused, state_file
 from .verifier import NOT_CONFIGURED, Decision
@@ -45,10 +45,11 @@ def catalogue(session: Session, most: int = _PROMPTS) -> str:
     if contexts := known_values(prompt.where for prompt in everything):
         head += (
             f"\nOthers are for a certain {' or '.join(contexts)}, and are added when a message gives it. "
-            f"When yours changes without a message, {session.how_context} first. The values are:"
+            f"When your work moves on without a message, {session.how_context} first, "
+            "but never to get out of a rule. The values are:"
         )
         for name, values in contexts.items():
-            head += f"\n{name}: {_clip(', '.join(values), _VALUES)}"
+            head += f"\n{name}: {clip(', '.join(values), _VALUES)}"
     room = most - 60 - len(str(library))
     if len(head) > room:
         return f"The {len(everything)} prompts for {project} are in {library}."
@@ -63,10 +64,6 @@ def catalogue(session: Session, most: int = _PROMPTS) -> str:
     return "\n".join(lines)
 
 
-def _clip(text: str, most: int) -> str:
-    return text if len(text) <= most else text[: most - 1] + "…"
-
-
 def _context(event: str, text: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
@@ -77,7 +74,7 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
         # What stays true for the whole session is said at its start, or once a turn, not at every step.
         silent = decision.note == NOT_CONFIGURED or decision.note == STOOD_DOWN and event != "Stop"
         return {"systemMessage": decision.note} if decision.note and not silent else {}
-    text = _clip(
+    text = clip(
         f"The verifier answered {decision.action}.\n{decision.explain()}" if decision.verified else decision.note,
         _FINDINGS // share,
     )
@@ -303,7 +300,7 @@ def _join(replies: dict[str, dict]) -> dict:
         """What the projects say, each with its name, and once where all say the same."""
         if len(texts) == len(replies) and len(set(texts.values())) == 1:
             return next(iter(texts.values()))
-        return _clip("\n".join(f"{name}: {text}" for name, text in texts.items()), _PROMPTS)
+        return clip("\n".join(f"{name}: {text}" for name, text in texts.items()), _PROMPTS)
 
     joined: dict = {}
     if notes := {name: reply["systemMessage"] for name, reply in replies.items() if "systemMessage" in reply}:
@@ -314,7 +311,7 @@ def _join(replies: dict[str, dict]) -> dict:
     if outputs and not (blocks and "UserPromptSubmit" in {output["hookEventName"] for output in outputs.values()}):
         joined["hookSpecificOutput"] = output = {"hookEventName": next(iter(outputs.values()))["hookEventName"]}
         if contexts := [each["additionalContext"] for each in outputs.values() if "additionalContext" in each]:
-            output["additionalContext"] = _clip("\n\n".join(contexts), _MOST)
+            output["additionalContext"] = clip("\n\n".join(contexts), _MOST)
         held = {name: each for name, each in outputs.items() if "permissionDecision" in each}
         if held:
             decisions = [each["permissionDecision"] for each in held.values()]

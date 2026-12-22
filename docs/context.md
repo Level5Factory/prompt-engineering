@@ -37,9 +37,9 @@ Put one comment right above a heading of your guide:
 | `kind=guardrail` | A word of your own that tells the agent and the verifier what sort of text this is |
 | `rule="pack/rule-id"` | The verifier's rule that checks it, if there is one |
 
-A section below takes over the settings of the one above it and can change them. A value with spaces needs quotes. The comment is removed from the prompt.
+A section below takes over the settings of the one above it and can change them. Only `always` cannot be taken back below, so give it to the sections that need it. A value with spaces needs quotes. The comment is removed from the prompt.
 
-Then run `prompteng split` as usual. If a file has such comments, they decide everything. What you set by hand in its prompts is not kept, and `split` says so when it finds any.
+Then run `prompteng split` as usual. If a file has such comments, they decide everything. What you set by hand in its prompts is not kept, and `split` says what it was.
 
 ## 3. Give the context
 
@@ -56,6 +56,8 @@ Then run `prompteng split` as usual. If a file has such comments, they decide ev
 
 - **On the command line**: `prompteng prepend -c stage=build -c role=builder 'Add the refund button.'`, or `prompteng show -c stage=review --session NAME` when the stage changes without a message.
 - **Over MCP**: `prepend_prompts` with `context={"stage": "build"}`.
+
+A value is a short name. On a line of a message it is cut after 100 characters, so write the task itself below those lines. `-c` and MCP refuse a longer one.
 
 Say only what changes. The rest stays, so a new stage keeps the role. An empty value, as in `-c situation=`, ends one. Several values, as in `-c role=builder,reviewer`, hold together.
 
@@ -102,10 +104,10 @@ The same goes for guardrails. A prompt asks, and a permission or a verifier prev
 ## One session for each agent
 
 - Give each agent its own `--session`. Two that share one would change each other's stage and role.
-- Let the program that starts an agent set its role, not the agent.
+- Let the program that starts an agent set its role, not the agent. An agent that can run commands can still change it, and then the guardrails of that role no longer apply. Your verifier is told the context with every event, so it can refuse a role that this session should not have.
 - Let a reviewer start in a new session. In the session of the builder it would still have the builder's reasoning in front of it.
 - A subagent of Claude Code begins without prompts. Put this into its definition: ``Run `prompteng show -c role=reviewer --session NEW-NAME` first, and follow what it prints.`` The verifier is still told the prompts of the session that started it.
 
-## A larger example
+## From a file that a program reads
 
-[A whole development lifecycle](../examples/lifecycle/README.md), with 28 steps and five roles, is one use of this. Nothing about it is built into the tool.
+Your stages and roles may already be in a structured file, such as YAML. Then do not write them a second time. Let a script of yours write the guide from it, with the comments above the headings, and split that. In your CI, run the script again and compare, beside `prompteng split --check`, so that neither falls behind.

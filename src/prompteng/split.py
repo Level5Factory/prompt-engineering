@@ -337,7 +337,7 @@ class Changes:
     write: list[Prompt]  # new, or different from what is on disk
     remove: list[Prompt]  # on disk, and no longer in the source
     edited: list[Prompt]  # edited by hand, and about to be replaced or removed
-    dropped: list[Prompt]  # had settings made by hand, which are not kept
+    dropped: list[Prompt]  # has settings made by hand, which are not kept
 
 
 def _set_by_hand(prompt: Prompt) -> dict[str, Any]:
@@ -378,7 +378,8 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
                     settings[prompt.id] = unclaimed.pop(before.id)
 
     pattern = re.compile(always, re.IGNORECASE) if always else None
-    result = Changes([], [], [], [], list(unclaimed.values()))
+    overruled = [prompt for prompt, _ in old.values() if prompt.overruled]
+    result = Changes([], [], [], [], [*unclaimed.values(), *overruled])
     for prompt in prompts:
         before, edited = old.pop(prompt.id, (None, False))
         if kept := settings.get(prompt.id):

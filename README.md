@@ -42,7 +42,7 @@ It also notes on standard error that nothing was verified, because no verifier i
 
 Commit a folder of prompts, and shorten the file that your agents read in full. [The guide](docs/adopting.md) takes you through it, and shows how several repositories share prompts.
 
-To give each agent what its stage, role, task and situation need, from its goal and guardrails to what to check and when to ask, [say so above the headings of your file](docs/context.md). There is a [starter guide](examples/playbook/playbook.md) to copy, and a [whole development lifecycle](examples/lifecycle/README.md) as a larger example.
+To give each agent what its stage, role, task and situation need, from its goal and guardrails to what to check and when to ask, [say so above the headings of your file](docs/context.md). There is a [starter guide](examples/playbook/playbook.md) to copy.
 
 ## Use it from an agent
 

@@ -135,7 +135,72 @@ def test_a_source_that_has_settings_decides_them_all(playbook, capsys):
     assert split(playbook, source)["two"].when == ("ship it",)
     capsys.readouterr()
     assert split(playbook, source.replace("## One", "<!-- prompt: role=builder -->\n## One"))["two"].when == ()
-    assert 'not kept: when="ship it", which was set by hand in guide/two' in capsys.readouterr().out
+    assert 'set by hand in guide/two is not kept: when="ship it". Now: nothing' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "by_hand, said",
+    [
+        (("when = []", 'when = ["ship it"]'), 'role=builder when="ship it". Now: role=builder'),
+        (("always = false", "always = true"), "role=builder always. Now: role=builder"),
+        (('for = { role = ["builder"] }\n', ""), "nothing. Now: role=builder"),
+    ],
+)
+def test_what_is_set_by_hand_against_the_source_is_told_when_it_goes(playbook, capsys, by_hand, said):
+    source = f"# Guide\n\n<!-- prompt: role=builder -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
+    split(playbook, source)
+    file = playbook / "prompts" / "guide" / "one.md"
+    before = file.read_text()
+    assert before.count(by_hand[0]) == 1
+    file.write_text(before.replace(*by_hand))
+    assert main(["split", "guide.md", "--check"]) == 1
+    capsys.readouterr()
+    split(playbook, source)
+    assert f"set by hand in guide/one is not kept: {said}\n" in capsys.readouterr().out
+    assert file.read_text() == before
+
+
+def test_a_change_of_the_source_is_not_taken_for_one_by_hand(playbook, capsys):
+    source = f"# Guide\n\n<!-- prompt: role=builder -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
+    split(playbook, source)
+    capsys.readouterr()
+    assert split(playbook, source.replace("role=builder", "role=reviewer when=ship"))["one"].when == ("ship",)
+    # Nor is anything lost when the source now says what somebody had set by hand.
+    file = playbook / "prompts" / "guide" / "one.md"
+    file.write_text(file.read_text().replace('when = ["ship"]', 'when = ["go"]'))
+    assert split(playbook, source.replace("role=builder", "role=reviewer when=go"))["one"].when == ("go",)
+    assert "by hand" not in capsys.readouterr().out
+
+
+# What a context may be
+
+
+@pytest.mark.parametrize("task", ["word " * 2000, "word, " * 2000, "&" * 9000], ids=["words", "list", "signs"])
+def test_a_whole_task_on_the_line_of_a_context_does_not_push_out_the_guardrails(playbook, session, task):
+    chosen = session.choose(f"STAGE: build\nROLE: builder\nTASK: {task}\n\nGo on.")
+    assert used(chosen) == ["in-every-step", "building", "builder", "before-you-hand-over-your-change"]
+    assert len(render(chosen)) < find(playbook).budget
+    session.accept(chosen)
+    later = render(Session(find(playbook), "s1").choose("Go on."))
+    assert "still applies" in later and len(later) < 900
+
+
+def test_a_line_is_cut_where_a_name_ends_and_a_longer_option_is_refused(playbook, capsys):
+    labels = {"task": "TASK"}
+    assert from_message("TASK: " + "x" * 100, labels) == {"task": ("x" * 100,)}
+    assert from_message("TASK: " + "x" * 101, labels) == {"task": ("x" * 99 + "…",)}
+    assert main(["show", "-c", "task=" + "x" * 100]) == 0
+    assert main(["show", "-c", "task=" + "x" * 101]) == 2
+    assert "task: give a short name" in capsys.readouterr().err
+
+
+def test_the_values_that_there_are_take_no_more_room_than_they_need():
+    prompts = [
+        Prompt(f"a/{n}", "One", "a.md", (1, 1), "Text.", where=(("stage", (f"stage-{n}",)),)) for n in range(2000)
+    ]
+    rule = Prompt("a/rule", "Rule", "a.md", (1, 1), "Never.", always=True)
+    chosen = choose([rule, *prompts], "hello", context={"stage": ("stage-x",)})
+    assert used(chosen) == ["rule"] and "but for stage=stage-0,stage-1," in chosen.missed and len(chosen.missed) < 500
 
 
 @pytest.mark.parametrize("line", ['kind = "K"', 'Stage = "S"', "stage = 3"])

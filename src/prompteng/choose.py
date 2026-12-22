@@ -18,7 +18,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from html import escape
 
-from .context import Context, describe, fits, known_values, unmatched
+from .context import Context, clip, describe, fits, known_values, unmatched
 from .library import SEPARATOR, LibraryError, Prompt
 
 _STOP = frozenset(
@@ -34,6 +34,7 @@ _TITLE_WEIGHT = 3  # a word in a title counts as this many in the body
 _K1, _B = 1.2, 0.75  # the usual BM25 settings
 _ALWAYS, ASKED = "always", "asked for"
 _NEAR_BEST = 0.5  # a prompt must score this share of the best one
+_KNOWN = 400  # characters for the values that there are, when one is not recognised
 
 
 def _stem(word: str) -> str:
@@ -186,7 +187,8 @@ def choose(
     named = Chosen.named
     known = known_values(prompt.where for prompt in prompts)
     missed = unmatched(context, known)
-    slip = f"{describe(missed)}, but for {describe({name: known[name] for name in missed})}" if missed else ""
+    there_are = clip(describe({name: known[name] for name in missed}), _KNOWN)
+    slip = f"{describe(missed)}, but for {there_are}" if missed else ""
 
     def result(*more: Choice) -> Chosen:
         return Chosen(

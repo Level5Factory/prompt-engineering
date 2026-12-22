@@ -29,7 +29,7 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
    prompteng prepend 'open a pull request for this fix'
    ```
 
-   If a prompt is missing, add words to its `when` list, such as `when = ["ship it"]`. A later split keeps them.
+   If a prompt is missing, add words to its `when` list, such as `when = ["ship it"]`. A later split keeps them, unless the file has [settings above its headings](context.md). Then add the words there.
 
    If a part of the file is only for one stage of the work, one role or one kind of situation, [say so above its heading](context.md).
 

@@ -16,11 +16,16 @@ Values = tuple[str, ...]
 Context = dict[str, Values]
 Where = tuple[tuple[str, Values], ...]  # as in a context: every name has to fit, with one of its values
 
+LONGEST = 100  # characters that a line or an option may give for one name; more is a text, and not a value
 NAME = re.compile(r"(?!(?:kind|rule|when|always)$)[a-z][a-z0-9_-]*")
 
 
 class ContextError(Exception):
     """A context, or a prompt's settings, that cannot be read."""
+
+
+def clip(text: str, most: int) -> str:
+    return text if len(text) <= most else text[: most - 1] + "…"
 
 
 def _values(text: str) -> Values:
@@ -36,6 +41,9 @@ def _named(name: str, names: Iterable[str]) -> str:
 
 def from_pairs(pairs: Mapping[str, str], names: Iterable[str]) -> Context:
     """What changes in the context, such as another stage. `situation=` with nothing after it ends one."""
+    for name, text in pairs.items():
+        if len(text) > LONGEST:
+            raise ContextError(f"{name}: give a short name of at most {LONGEST} characters, and not a text")
     return {_named(name, names): _values(text) for name, text in pairs.items()}
 
 
@@ -54,7 +62,9 @@ def from_message(message: str, labels: Mapping[str, str]) -> Context:
             break
         if name:
             # What follows the value is for people: "2.3.1 - Implementation", "Builder (lead)".
-            found[name] = _values(re.split(r"\s[-–—]\s", re.sub(r"\([^()]*\)", "", text), maxsplit=1)[0])
+            # A whole task written on that line would come back in front of every message, so it is cut.
+            value = re.split(r"\s[-–—]\s", re.sub(r"\([^()]*\)", "", text), maxsplit=1)[0]
+            found[name] = _values(clip(value.strip(), LONGEST))
     return found
 
 

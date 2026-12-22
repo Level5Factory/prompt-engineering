@@ -11,7 +11,7 @@ import json
 import re
 import tomllib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .context import Where
@@ -37,10 +37,16 @@ class Prompt:
     kind: str = ""  # such as guardrail or check, in the project's own words
     rule: str = ""  # the verifier's rule that enforces it, if one does
     from_source: bool = False  # the source says all of this, so nothing that is set here is kept
+    overruled: bool = False  # somebody has set something here all the same
 
     @property
     def digest(self) -> str:
         return hashlib.sha256(self.body.encode()).hexdigest()[:16]
+
+    @property
+    def settings_digest(self) -> str:
+        settings = json.dumps([self.when, self.always, self.where, self.kind, self.rule])
+        return hashlib.sha256(settings.encode()).hexdigest()[:16]
 
     @property
     def purpose(self) -> dict[str, object]:
@@ -67,7 +73,7 @@ def topic(titles: Sequence[str]) -> str:
 
 
 _FIELDS = {"id": str, "title": str, "source": str, "lines": list, "when": list, "always": bool, "digest": str}
-_OPTIONAL = {"for": dict, "kind": str, "rule": str, "from_source": bool}
+_OPTIONAL = {"for": dict, "kind": str, "rule": str, "from_source": str}
 
 
 def dump(prompt: Prompt) -> str:
@@ -86,7 +92,7 @@ def dump(prompt: Prompt) -> str:
             *([f"for = {{ {conditions} }}"] if conditions else []),
             *([f"kind = {text(prompt.kind)}"] if prompt.kind else []),
             *([f"rule = {text(prompt.rule)}"] if prompt.rule else []),
-            *(["from_source = true"] if prompt.from_source else []),
+            *([f"from_source = {text(prompt.settings_digest)}"] if prompt.from_source else []),
             f"source = {text(prompt.source)}",
             f"lines = {text(list(prompt.lines))}",
             f"digest = {text(prompt.digest)}",
@@ -165,8 +171,9 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
         where=tuple((name, tuple(values)) for name, values in where.items()),
         kind=fields.get("kind", ""),
         rule=fields.get("rule", ""),
-        from_source=fields.get("from_source", False),
+        from_source="from_source" in fields,
     )
+    prompt = replace(prompt, overruled=fields.get("from_source", prompt.settings_digest) != prompt.settings_digest)
     return prompt, prompt.digest != fields["digest"]
 
 

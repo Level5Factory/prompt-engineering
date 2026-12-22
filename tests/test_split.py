@@ -244,7 +244,7 @@ def test_settings_follow_their_text_when_ids_move_on(project, capsys):
     assert [prompt.body for prompt in load(project / "prompts") if prompt.always] == ["## Rules\n\nSafety."]
     source.write_text("# A\n\n## Rules\n\nStyle.\n")
     main(["split", "rules.md", "--max", "10"])
-    assert "not kept: always, which was set by hand in rules/rules-3\n" in capsys.readouterr().out
+    assert "set by hand in rules/rules-3 is not kept: always. Now: nothing\n" in capsys.readouterr().out
 
 
 def test_twins_keep_their_own_settings_and_nothing_moves_without_a_change(project):
