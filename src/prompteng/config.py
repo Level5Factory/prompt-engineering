@@ -43,10 +43,8 @@ class Config:
         return self.libraries[0]
 
 
-# A line that gives a setting the value "deny", also with a slip in its name, its sign or its quotes.
-_CLOSES = re.compile(
-    r"""^[ \t]*(?:[^#\s].*[=:]\s*["']*|["'\w.-]+(?:[ \t]+["']*|["']))deny""", re.MULTILINE | re.IGNORECASE
-)
+# A line that gives a setting the value "deny", also with a slip in its name, its sign or what is around the value.
+_CLOSES = re.compile(r"""^[ \t]*(?:[^#\s].*[=:]|["'\w.-]+(?=[^\w#]))[^\w#]*deny""", re.MULTILINE | re.IGNORECASE)
 
 
 def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object, where: str) -> Any:

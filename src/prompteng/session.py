@@ -349,13 +349,13 @@ class Session:
         state = {"unsure": sorted(self._unsure), "unsaid": sorted(self._unsaid)}
         self._keep({"messages": self._messages, **state, "moved": self._moved, "waited": self._waited})
 
-    def hold(self, chosen: Chosen) -> None:
+    def hold(self, chosen: Chosen, message: bool = True) -> None:
         """Keep what a message brought in until the agent works in this project, and tell it nothing yet.
 
         The context changes at once. What that puts in or out of force is said together with the prompts.
         """
         earlier = self._owed()
-        self.accept(replace(chosen, used=(), before=()), sure=False)
+        self.accept(replace(chosen, used=(), before=()), sure=False, message=message)
         self._wait([choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out)], earlier)
 
     def _wait(self, *names: Iterable[str]) -> None:

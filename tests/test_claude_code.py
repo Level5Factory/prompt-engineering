@@ -183,6 +183,9 @@ def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, una
         'unavailable "deny"',
         "unavailable deny",
         'unavailable"deny"',
+        'unavailable = ["deny"]',
+        'unavailable => "deny"',
+        "unavailable = \u201cdeny\u201d",
     ],
 )
 def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
@@ -593,9 +596,13 @@ def test_a_message_that_is_held_back_does_not_change_where_the_agent_works(told,
     assert told("PostToolUse", **bash("ls app"), tool_response="") == ["app"]
 
 
-@pytest.mark.parametrize("text", ["Push APP.", "see github.com/acme/app/pull/3", "cd /home/me/app && ls", "`app`"])
+@pytest.mark.parametrize(
+    "text",
+    ["Push APP.", "app...", "see github.com/acme/app/pull/3", "clone acme/app.git", "cd /home/me/app && ls", "`app`"],
+)
 def test_a_text_that_names_a_repository(text):
     assert touched(Path("/home/me/app"), text)
+    assert not touched(Path("/home/me/app"), "mend app.py")
     assert not touched(Path("/home/me/app"), text.replace("app", "app-store").replace("APP", "wrapp"))
 
 
@@ -651,6 +658,14 @@ def test_after_a_compaction_only_the_repository_at_work_gives_its_prompts_again(
     assert given("SessionStart", source="compact") == ["app"]
     assert given("PostToolUse", **bash("ls app"), tool_response="") == []
     assert given("PostToolUse", **bash("ls site"), tool_response="") == ["site"]
+
+
+def test_a_compaction_does_not_count_as_a_message(hook, workspace):
+    hook("UserPromptSubmit", prompt="push site to main", cwd=str(workspace))
+    for _ in range(2):
+        hook("SessionStart", source="compact", cwd=str(workspace))
+    waits = Session(find(workspace / "app"), "s1")
+    assert waits.waiting == ["guide/guide-of-app"] and waits._messages == 0
 
 
 def test_what_waited_and_came_with_a_lost_message_comes_again_after_a_compaction(hook, workspace):

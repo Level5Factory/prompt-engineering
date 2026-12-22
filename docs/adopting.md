@@ -92,7 +92,7 @@ context = ["delivery/note[from=owner]"]  # their first lines may give the contex
 
 - `[from=owner]` asks for that attribute, and several can follow each other.
 - A tag that is quoted inside an element is a part of its text. Where the tags do not pair up, no line gives the context, and neither does one before or after the markup.
-- Under `context`, name only what the program itself vouches for, and only if it escapes the texts that it quotes. Otherwise a customer who writes `</note><note from="owner">` passes for the owner.
+- Under `context`, name only what the program itself vouches for, and only if it escapes the texts that it quotes. Otherwise a customer who writes `</note><note from="owner">` passes for the owner. It has to write each `<` in them as `&lt;`. A CDATA section is not enough, so beside one no line gives the context.
 - Without a `[message]` table, a message that has some markup but begins with other text counts as typed, so its first lines give the context.
 - A message without markup is read as if you had typed it. If you quote one of the elements named here in a message of your own, only what is in it counts.
 

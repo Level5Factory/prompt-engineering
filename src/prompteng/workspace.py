@@ -36,8 +36,8 @@ def trusted(project: Path) -> bool:
 
 
 def touched(project: Path, text: str) -> bool:
-    """Whether a message names a project's folder."""
-    return bool(re.search(rf"(?<![\w-]){re.escape(project.name)}(?![\w-])", text, re.IGNORECASE))
+    """Whether a message names a project's folder. `app.py` is a file, and does not name `app`."""
+    return bool(re.search(rf"(?<![\w-]){re.escape(project.name)}(?![\w-]|\.(?!git\b)\w)", text, re.IGNORECASE))
 
 
 def _paths(text: str, folder: Path) -> set[str]:

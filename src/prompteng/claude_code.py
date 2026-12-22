@@ -202,11 +202,11 @@ class _Project:
     def settle(self) -> None:
         """Put the prompts in force, once it is known that the agent gets them."""
         try:
+            message = self.event == "UserPromptSubmit"
             if self.session and self.chosen and self.aside:
-                self.session.hold(self.chosen)
+                self.session.hold(self.chosen, message=message)
             elif self.session and self.chosen:
                 # Another plugin can still hold the message back, and no hook tells of that.
-                message = self.event == "UserPromptSubmit"
                 self.session.accept(self.chosen, sure=not message, message=message)
         except Exception as error:
             self._fail(error)
