@@ -1,0 +1,121 @@
+"""The projects of a session that runs in the folder above them, and in which of them the agent works."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from collections.abc import Iterable
+from pathlib import Path
+
+from .config import DEFAULT_LIBRARY, FILE, nearest
+from .library import holds_prompts
+from .session import clear_unused, state_file
+
+TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
+
+
+def _uses_prompteng(folder: Path) -> bool:
+    try:
+        return (folder / FILE).is_file() or holds_prompts(folder / DEFAULT_LIBRARY)
+    except OSError:
+        return True  # it cannot be read, so it is asked like the others, and says why
+
+
+def _approved() -> list[Path]:
+    """The folders whose projects may run their commands, by the person's own word."""
+    return [Path(name).expanduser().resolve() for name in os.environ.get(TRUST, "").split(os.pathsep) if name]
+
+
+def trusted(project: Path) -> bool:
+    return any(project.resolve().is_relative_to(folder) for folder in _approved())
+
+
+def touched(project: Path, text: str) -> bool:
+    """Whether a text, such as a message or a command, names a project's folder."""
+    return bool(re.search(rf"(?<![\w-]){re.escape(project.name)}(?![\w-])", text, re.IGNORECASE))
+
+
+class Workspace:
+    """The session's projects: its own folder, or else those right below it.
+
+    The agent can fetch any repository later. What is in that one is no instruction to it, and to
+    approve the folder that holds them all does not approve that one. Naming its own folder does.
+    So a file of JSON lines keeps which were there when the session began. It is only ever added
+    to, and also says in which of them the agent works.
+    """
+
+    def __init__(self, folder: Path, payload: dict) -> None:
+        self.folder = folder
+        name = payload.get("session_id", "")
+        self._file = state_file(name, f"below {folder}") if name else None
+        self._known: list[str] | None = None
+        self._now: list[str] = []  # where the agent has worked since the last message, or that message named
+        self._before: list[str] = []  # the same for the last message before it that has any
+        try:
+            if self._file and payload.get("hook_event_name") == "SessionStart":
+                if payload.get("source") in ("startup", "clear"):
+                    self._file.unlink(missing_ok=True)
+            if self._file and self._file.is_file():
+                self._file.touch()  # it is in use, however old the session is
+                first, *others = self._file.read_text(encoding="utf-8").splitlines()
+                self._known = json.loads(first)
+                for line in others:
+                    entry = json.loads(line)
+                    if "message" in entry:
+                        self._now, self._before = entry["message"], self._now or self._before
+                    elif "at" in entry:
+                        self._now.append(entry["at"])
+        except OSError:
+            self._file = None  # nothing can be kept, and each project says so in its own way
+        self.projects = self._find()
+
+    def _keep(self, entry: list | dict) -> None:
+        if self._file:
+            try:
+                self._file.parent.mkdir(parents=True, exist_ok=True)
+                with self._file.open("a", encoding="utf-8") as file:  # another hook may do so at this moment
+                    file.write(json.dumps(entry) + "\n")
+            except OSError:
+                self._file = None
+
+    def _find(self) -> list[Path]:
+        folder = self.folder
+        if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY):
+            return [folder]
+        if folder == Path.home().resolve():
+            return []  # not a place for one session's repositories, and some systems guard what is in it
+        if not os.access(folder, os.R_OK | os.X_OK):
+            return []  # removed since the session began, or closed to us
+        below = (child for child in sorted(folder.iterdir()) if os.access(child, os.R_OK | os.X_OK) and child.is_dir())
+        found = [child for child in below if _uses_prompteng(child)]
+        if not self._file:
+            return found
+        if self._known is None:
+            self._known = [place.name for place in found]
+            self._keep(self._known)
+            clear_unused()
+        return [place for place in found if place.name in self._known or place.resolve() in _approved()]
+
+    def at_work(self) -> list[str]:
+        """The names of the projects that the agent works in, as far as that is known."""
+        return self._now or self._before
+
+    def message(self, named: Iterable[str]) -> None:
+        self._keep({"message": list(named)})
+
+    def works_in(self, payload: dict) -> list[str]:
+        """The names of those that a tool was just used in: that it was given the name of, or else the folder it ran in."""
+        given = payload.get("tool_input")
+        fields = given.items() if isinstance(given, dict) else ()
+        # A text of several lines is most likely what a file is to hold, unless it is a command.
+        said = " ".join(
+            text for name, text in fields if isinstance(text, str) and ("\n" not in text or name == "command")
+        )
+        names = [place.name for place in self.projects if touched(place, said)]
+        folder = Path(payload.get("cwd") or self.folder).resolve()
+        names = names or [place.name for place in self.projects if folder.is_relative_to(place.resolve())]
+        for name in names:
+            if name not in self._now:
+                self._keep({"at": name})
+        return names

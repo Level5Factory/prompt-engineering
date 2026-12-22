@@ -28,6 +28,7 @@ _SETTINGS = re.compile(r"^\s*<!--\s*prompt:\s*(.*?)\s*-->\s*$")  # says what the
 _MEANT = re.compile(r"^\s*<!--\s*prompt\s*:", re.IGNORECASE)  # a slip in one of those must not go unseen
 _COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
+SIZE = 2000  # characters that a prompt should stay under
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
 _TOPIC = 10  # list items are topics of their own from this part of the limit on
 
@@ -292,7 +293,7 @@ def _slug(title: str) -> str:
     return re.sub(r"[\W_]+", "-", title.lower()).strip("-")[:60].strip("-") or "section"
 
 
-def split_text(text: str, name: str, source: str, limit: int = 2000, contexts: Iterable[str] = ()) -> list[Prompt]:
+def split_text(text: str, name: str, source: str, limit: int = SIZE, contexts: Iterable[str] = ()) -> list[Prompt]:
     """The prompts of one file. `name` starts each id; `source` is recorded in each prompt.
 
     `contexts` are the names that a comment such as `<!-- prompt: stage=2.3 -->` may use.
@@ -328,6 +329,7 @@ def split_text(text: str, name: str, source: str, limit: int = 2000, contexts: I
                 body="\n".join(lines[start:end]),
                 **vars(given),
                 from_source=bool(settings),
+                max=0 if limit == SIZE else limit,
             )
         )
     return prompts

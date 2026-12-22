@@ -32,7 +32,7 @@ _STOP = frozenset(
 )
 _TITLE_WEIGHT = 3  # a word in a title counts as this many in the body
 _K1, _B = 1.2, 0.75  # the usual BM25 settings
-_ALWAYS, ASKED = "always", "asked for"
+_ALWAYS, ASKED, _EARLIER = "always", "asked for", "an earlier message brought it in"
 _NEAR_BEST = 0.5  # a prompt must score this share of the best one
 _KNOWN = 400  # characters for the values that there are, when one is not recognised
 
@@ -142,6 +142,7 @@ def choose(
     limit: int = 5,
     least: float = 0.6,
     use: Iterable[str] | None = None,
+    earlier: Iterable[str] = (),
     how: str = "run `prompteng show ID`",
     project: str = "",
     context: Context | None = None,
@@ -154,6 +155,7 @@ def choose(
     knows which it wants. Those come on top of `budget`, which is in characters of the finished block,
     and `limit` counts the prompts that were found by words. `how` tells the agent
     how to read a prompt that was left out, and `project` whose prompts they are.
+    `earlier` names those that the words of an earlier message brought in, and that still wait to be given.
     `given` holds the ids of the prompts that the agent still has in front of it, each with
     whether it was in force until now, and `ended` those of the ones that no longer apply.
     """
@@ -166,14 +168,15 @@ def choose(
         if fit[prompt.id] is not False and (prompt.always or prompt.where and fit[prompt.id])
     ]
     taken = {choice.prompt.id for choice in picked}
+    by_id = {prompt.id: prompt for prompt in prompts}
     if use is not None:
-        by_id = {prompt.id: prompt for prompt in prompts}
         if unknown := [name for name in asked if name not in by_id]:
             raise LibraryError(f"no prompt named {', '.join(unknown)}")
         found = [Choice(by_id[name], ASKED) for name in asked if name not in taken]
     else:
         words = _words(message)
-        found = []
+        found = [Choice(by_id[name], _EARLIER) for name in earlier if name in by_id and name not in taken]
+        taken |= {choice.prompt.id for choice in found}
         # Where a context has ended, a phrase can still say that there is a new one.
         said = {name: values for name, values in context.items() if values}
         for prompt in prompts:

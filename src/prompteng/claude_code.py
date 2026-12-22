@@ -5,6 +5,8 @@ the message as context, which is as near to prepending as it allows.
 
 A session can also run in a folder that holds several repositories, as cloud sessions
 do. Each one that uses prompteng then answers for itself, and the strictest answer holds.
+But only those that a message is about give their prompts with it. The others wait with
+theirs until the agent works there.
 Nobody chose to run what those repositories name, so their verifiers wait for approval.
 """
 
@@ -17,11 +19,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .choose import Chosen, render
-from .config import DEFAULT_LIBRARY, FILE, ConfigError, named, nearest
+from .config import ConfigError, named
 from .context import clip, known_values
-from .library import holds_prompts, load, missing
-from .session import STOOD_DOWN, Session, clear_unused, state_file
+from .library import load, missing
+from .session import STOOD_DOWN, Session
 from .verifier import NOT_CONFIGURED, Decision
+from .workspace import TRUST, Workspace, touched, trusted
 
 # Claude Code replaces a longer string by a preview, so prompts and findings stay under 10,000.
 _PROMPTS = 8500
@@ -29,7 +32,6 @@ _FINDINGS = 1200
 _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
-TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
 
 
@@ -69,6 +71,16 @@ def _context(event: str, text: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
+def _with_prompts(event: str, reply: dict, chosen: Chosen, given: bool = True) -> dict:
+    """An answer with the prompts in front of what else it tells the agent, and with what the person has to know."""
+    if given and (block := render(chosen)):
+        found = reply.get("hookSpecificOutput", {}).get("additionalContext")
+        reply = reply | _context(event, f"{block}\n\n{found}" if found else block)
+    if chosen.warning:
+        reply = reply | {"systemMessage": f"{chosen.warning} {reply.get('systemMessage', '')}".strip()}
+    return reply
+
+
 def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> dict:
     """A decision in the form each event takes. `allow` says nothing, so the usual permissions apply."""
     if decision.action == "allow":
@@ -102,60 +114,6 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
     return _context(event, text)
 
 
-def _uses_prompteng(folder: Path) -> bool:
-    try:
-        return (folder / FILE).is_file() or holds_prompts(folder / DEFAULT_LIBRARY)
-    except OSError:
-        return True  # it cannot be read, so it is asked like the others, and says why
-
-
-def _approved() -> list[Path]:
-    """The folders whose projects may run their commands, by the person's own word."""
-    return [Path(name).expanduser().resolve() for name in os.environ.get(TRUST, "").split(os.pathsep) if name]
-
-
-def _trusted(project: Path) -> bool:
-    return any(project.resolve().is_relative_to(folder) for folder in _approved())
-
-
-def _known(folder: Path, payload: dict, found: list[Path]) -> list[Path]:
-    """Those of the projects below `folder` that were there when the session began.
-
-    The agent can fetch any repository later. What is in that one is no instruction to it, and to
-    approve the folder that holds them all does not approve that one. Naming its own folder does.
-    """
-    if not (name := payload.get("session_id", "")):
-        return found
-    file = state_file(name, f"below {folder}")
-    try:
-        if payload.get("hook_event_name") == "SessionStart" and payload.get("source") in ("startup", "clear"):
-            file.unlink(missing_ok=True)
-        if not file.is_file():
-            file.parent.mkdir(parents=True, exist_ok=True)
-            draft = file.with_suffix(f".{os.getpid()}")  # another hook may read it at this moment
-            draft.write_text(json.dumps([place.name for place in found]), encoding="utf-8")
-            draft.replace(file)
-            clear_unused()
-            return found
-        file.touch()  # it is in use, however old the session is
-        known = json.loads(file.read_text(encoding="utf-8"))
-    except OSError:
-        return found  # nothing can be kept, and each project says so in its own way
-    return [place for place in found if place.name in known or place.resolve() in _approved()]
-
-
-def _projects(folder: Path, payload: dict) -> list[Path]:
-    """The projects of a session that runs in `folder`: that one, or else those right below it."""
-    if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY):
-        return [folder]
-    if folder == Path.home().resolve():
-        return []  # not a place for one session's repositories, and some systems guard what is in it
-    if not os.access(folder, os.R_OK | os.X_OK):
-        return []  # removed since the session began, or closed to us
-    below = (child for child in sorted(folder.iterdir()) if os.access(child, os.R_OK | os.X_OK) and child.is_dir())
-    return _known(folder, payload, [child for child in below if _uses_prompteng(child)])
-
-
 @dataclass
 class _Project:
     """One project of the session, and its part in the answer to one event."""
@@ -164,6 +122,8 @@ class _Project:
     place: Path  # its folder, or its settings file
     below: bool = False  # found below the session's folder
     share: int = 1  # how many projects there are
+    aside: bool = False  # the message is about others, so this one's prompts wait until the agent works here
+    here: bool = False  # the agent has just worked in it
     session: Session | None = None
     deny: bool = False  # its settings close what cannot be verified
     note: str = NOT_CONFIGURED  # why nothing is verified, when no verifier is asked
@@ -179,7 +139,7 @@ class _Project:
             return self.session
         config = named(self.place)
         self.deny = config.unavailable == "deny"
-        if self.below and config.verifier and not _trusted(self.place):
+        if self.below and config.verifier and not trusted(self.place):
             name, folder = self.place.name, self.place.parent
             self.note = f"Not verified: the verifier of {name} is a command that nobody approved for {folder}. "
             self.note += f"To run it, set {TRUST} to that folder, or to the one of {name}."
@@ -201,11 +161,25 @@ class _Project:
     def wants(self) -> int:
         """How many characters it would add to the context if there were no other project."""
         with suppress(Exception):  # it is told when the project answers
-            if self.event == "UserPromptSubmit":
+            if self.event == "UserPromptSubmit" and not self.aside:
                 return len(render(self._open().choose(self.payload.get("prompt", ""), budget=_PROMPTS)))
+            if self.late:
+                return len(render(self._open().catch_up(_PROMPTS)))
             if self.event == "SessionStart":
-                return _PROMPTS if self.payload.get("source") == "compact" else len(catalogue(self._open()))
+                whole = self.payload.get("source") == "compact" and not self.aside
+                return _PROMPTS if whole else len(catalogue(self._open()))
         return 0
+
+    @property
+    def late(self) -> bool:
+        """Whether the agent works here now without what the last message brought in."""
+        return self.here and self._open().waiting is not None
+
+    def names_itself(self) -> bool:
+        """Whether the message says this project's name."""
+        with suppress(Exception):
+            return touched(self.place, self._open().heard(self.payload.get("prompt", "")).words)
+        return False  # it cannot be read, and says so when it answers
 
     def answer(self, room: int) -> None:
         """Set the reply. A fault never leaves the others without theirs."""
@@ -217,9 +191,11 @@ class _Project:
     def settle(self) -> None:
         """Put the prompts in force, once it is known that the agent gets them."""
         try:
-            if self.session and self.chosen:
+            if self.session and self.chosen and self.aside:
+                self.session.hold(self.chosen)
+            elif self.session and self.chosen:
                 # Another plugin can still hold the message back, and no hook tells of that.
-                self.session.accept(self.chosen, sure=self.event == "SessionStart")
+                self.session.accept(self.chosen, sure=self.event != "UserPromptSubmit")
         except Exception as error:
             self._fail(error)
 
@@ -232,7 +208,10 @@ class _Project:
             session.restart()
             gap = missing(*session.config.libraries)
             again, notes = "", [gap, "" if session.config.verifier else self.note]
-            if payload.get("source") == "compact":
+            if payload.get("source") == "compact" and self.aside:
+                session.compacted()
+                self.chosen = session.catch_up()
+            elif payload.get("source") == "compact":
                 # It may work on for hours before the next message, so what always applies comes back now.
                 session.compacted()
                 self.chosen = session.choose("", budget=room - min(_CATALOGUE, room // 4))
@@ -243,17 +222,15 @@ class _Project:
             return reply | ({"systemMessage": " ".join(filter(None, notes))} if any(notes) else {})
         if event == "UserPromptSubmit":
             message = payload.get("prompt", "")
-            chosen = session.choose(message, budget=room)
+            chosen = session.choose(message, budget=_PROMPTS if self.aside else room)
+            if self.aside:
+                self.chosen = chosen
+                chosen = replace(chosen, used=(), before=(), left_out=(), ended=(), again=(), missed="", unnamed="")
+                return _answer(event, session.check_message(message, chosen), payload, self.share)
             reply = _answer(event, session.check_message(message, chosen), payload, self.share)
-            block = render(chosen)
             if reply.get("decision") != "block":
                 self.chosen = chosen
-            if block and self.chosen:
-                found = reply.get("hookSpecificOutput", {}).get("additionalContext")
-                reply |= _context(event, f"{block}\n\n{found}" if found else block)
-            if chosen.warning:
-                reply["systemMessage"] = f"{chosen.warning} {reply.get('systemMessage', '')}".strip()
-            return reply
+            return _with_prompts(event, reply, chosen, given=bool(self.chosen))
         # What a subagent does in the background shows nothing about the message to the agent.
         if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop") and not payload.get("agent_id"):
             session.arrived()
@@ -267,7 +244,33 @@ class _Project:
             decision = session.after_response(payload.get("last_assistant_message") or "")
         else:
             return {}
-        return _answer(event, decision, payload, self.share)
+        reply = _answer(event, decision, payload, self.share)
+        if self.late:
+            self.chosen = session.catch_up(room)
+            reply = _with_prompts(event, reply, self.chosen)
+        return reply
+
+
+def _turn_to(projects: list[_Project], workspace: Workspace, payload: dict) -> None:
+    """Find out which projects an event is about: those that a message names, or else those the agent works in.
+
+    While neither is known a message is for all of them, so that no prompt is missed.
+    """
+    event = payload.get("hook_event_name")
+    if event in ("PostToolUse", "PostToolUseFailure") and not payload.get("agent_id"):
+        used = workspace.works_in(payload)
+        for project in projects:
+            project.here = project.place.name in used
+        return
+    about = workspace.at_work()
+    if event == "UserPromptSubmit":
+        named = [project.place.name for project in projects if project.names_itself()]
+        workspace.message(named)
+        about = named or about
+    elif payload.get("source") != "compact":
+        return
+    for project in projects:
+        project.aside = bool(about) and project.place.name not in about
 
 
 def answer(text: str, settings: Path | None = None) -> dict:
@@ -279,18 +282,24 @@ def answer(text: str, settings: Path | None = None) -> dict:
     try:
         payload = json.loads(text)
         folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".").resolve()
-        places = [settings] if settings else _projects(folder, payload)
+        workspace = None if settings else Workspace(folder, payload)
+        places = workspace.projects if workspace else [settings] if settings else []
     except Exception as error:
         return {"systemMessage": _FAILED.format(error)}
     below = not settings and places != [folder]
     projects = [_Project(payload, place, below, len(places)) for place in places]
+    if workspace and len(projects) > 1:
+        _turn_to(projects, workspace, payload)
     # Those that want the least go first, so that the room they leave goes to the others.
     left = _PROMPTS
     turns = sorted(projects, key=_Project.wants) if len(projects) > 1 else projects
     for turn, project in enumerate(turns):
         project.answer(left // (len(turns) - turn))
         left -= len(project.reply.get("hookSpecificOutput", {}).get("additionalContext", ""))
-    if not any(project.reply.get("decision") == "block" for project in projects):
+    # A message that is held back brings nothing. After an action, what was found and the prompts both arrive.
+    if projects and projects[0].event != "UserPromptSubmit" or not any(
+        project.reply.get("decision") == "block" for project in projects
+    ):
         for project in projects:
             project.settle()
     if len(projects) == 1:

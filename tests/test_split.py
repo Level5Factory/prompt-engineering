@@ -191,6 +191,25 @@ def test_check_reports_a_source_that_moved_on(project, capsys):
     assert capsys.readouterr().out == "out of date: handbook/pull-requests\n"
 
 
+def test_without_a_file_every_source_is_split_again_as_it_was(project, capsys):
+    assert main(["split", "--check"]) == 0
+    assert "nothing to split again" in capsys.readouterr().out
+    (project / "docs").mkdir()
+    (project / "docs" / "team.md").write_text("# Team\n\n## Pay\n\nOn the first.\n\n## Leave\n\nAsk early.")
+    main(["split", "handbook.md", "--max", "400"])
+    main(["split", "docs/team.md", "--name", "people"])
+    assert main(["split", "--check"]) == 0 and main(["split", "handbook.md", "--check"]) == 0
+    assert main(["split", "handbook.md", "--max", "2000", "--check"]) == 1
+    capsys.readouterr()
+    (project / "docs" / "team.md").write_text("# Team\n\n## Pay\n\nOn the last.\n\n## Leave\n\nAsk early.")
+    assert main(["split", "--check"]) == 1
+    assert capsys.readouterr().out.splitlines() == ["out of date: people/team"]
+    assert main(["split"]) == 0 and main(["split", "--check"]) == 0
+    (project / "handbook.md").unlink()
+    assert main(["split", "--check"]) == 2 and "handbook.md: no such file" in capsys.readouterr().err
+    assert main(["split", "--name", "x"]) == 2 and "name it" in capsys.readouterr().err
+
+
 def test_splitting_again_keeps_settings_and_removes_what_is_gone(project):
     main(["split", "handbook.md", "--max", "400", "--always", "always apply"])
     incidents = project / "prompts" / "handbook" / "incidents.md"

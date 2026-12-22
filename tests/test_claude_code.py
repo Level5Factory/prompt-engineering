@@ -6,11 +6,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from conftest import sent, settings
 
 from prompteng.cli import main
+from prompteng.workspace import touched
 
 
 @pytest.fixture
@@ -392,6 +394,118 @@ def test_a_message_that_one_repository_blocks_puts_no_prompts_in_force(hook, wor
     hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace))
     hook("PreToolUse", **bash("ls"), cwd=str(workspace))
     assert len(sent(workspace / "app")["prompts"]) == 1
+
+
+@pytest.fixture
+def told(hook, workspace):
+    """What a tool call or a message brings: which repositories' prompts."""
+
+    def run(event, **fields):
+        reply = hook(event, **{"cwd": str(workspace), **fields})
+        text = reply.get("hookSpecificOutput", {}).get("additionalContext", "")
+        return [name for name in ("app", "site") if f"Push {name} to a branch" in text]
+
+    return run
+
+
+def test_only_the_repository_that_a_message_names_gives_its_prompts(told, workspace):
+    assert told("UserPromptSubmit", prompt="push site to main") == ["site"]
+    # The other one waits until the agent works there, and then gives them once.
+    assert told("PostToolUse", **bash("ls site"), tool_response="") == []
+    assert told("PreToolUse", **bash("cat app/x")) == []
+    assert told("PostToolUse", **bash("cat app/x"), agent_id="helper", tool_response="") == []
+    assert told("PostToolUseFailure", **bash(f"cat {workspace}/app/x"), error="no such file") == ["app"]
+    assert told("PostToolUse", **bash("cat app/x"), tool_response="") == []
+
+
+def test_a_message_that_names_none_is_for_those_the_agent_works_in(told, hook, workspace, monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(workspace))  # as Claude Code does, wherever the agent goes
+    everywhere = {"prompt": "push to main"}
+    assert told("UserPromptSubmit", **everywhere) == ["app", "site"]  # nothing is known yet, so none is missed
+    assert told("PostToolUse", **bash("ls"), cwd=str(workspace / "app"), tool_response="") == []
+    hook("SessionStart", source="compact", cwd=str(workspace))
+    assert told("UserPromptSubmit", **everywhere) == ["app"]
+    # A turn without any work does not make it unknown again.
+    assert told("UserPromptSubmit", prompt="thanks") == []
+    hook("SessionStart", source="compact", cwd=str(workspace))
+    assert told("UserPromptSubmit", **everywhere) == ["app"]
+    write = {"tool_name": "Write", "tool_input": {"file_path": f"{workspace}/app/notes.md", "content": "as in\nsite"}}
+    assert told("PostToolUse", **write, tool_response="") == []
+    assert told("UserPromptSubmit", prompt="and the site?") == ["site"]
+
+
+@pytest.mark.parametrize("text", ["Push APP.", "see github.com/acme/app/pull/3", "cd /home/me/app && ls", "`app`"])
+def test_a_text_that_names_a_repository(text):
+    assert touched(Path("/home/me/app"), text)
+    assert not touched(Path("/home/me/app"), text.replace("app", "app-store").replace("APP", "wrapp"))
+
+
+def test_a_repository_that_waits_changes_its_stage_at_once_and_says_so_later(hook, workspace):
+    guide = "# Guide\n\n<!-- prompt: stage=build -->\n## Building\n\nBuild it.\n\n"
+    guide += "<!-- prompt: stage=review -->\n## Reviewing\n\nRead it."
+    for name in ("app", "site"):
+        (workspace / name / "prompteng.toml").write_text('[context]\nstage = "STAGE"\n')
+        (workspace / name / "steps.md").write_text(guide)
+        main(["--config", str(workspace / name), "split", str(workspace / name / "steps.md")])
+
+    def context(event, **fields):
+        return hook(event, cwd=str(workspace), **fields).get("hookSpecificOutput", {}).get("additionalContext", "")
+
+    assert context("UserPromptSubmit", prompt="STAGE: build\n\nGo.").count("Build it.") == 2
+    context("PostToolUse", **bash("ls app site"), tool_response="")
+    text = context("UserPromptSubmit", prompt="STAGE: review\n\nNow the app.")
+    assert text.count("Read it.") == 1 and "site" not in text
+    context("PreToolUse", **bash("ls site"))
+    text = context("PostToolUse", **bash("ls site"), tool_response="")
+    assert '<prompts project="site"' in text and text.count("Read it.") == 1 and "steps/building" in text
+    # It has them now, so nothing is said again, neither with the next step nor with the next message.
+    assert context("PostToolUse", **bash("ls site"), tool_response="") == ""
+    assert "Read it." not in context("UserPromptSubmit", prompt="Go on with the site.")
+
+
+def test_after_a_compaction_only_the_repository_at_work_gives_its_prompts_again(hook, workspace, tmp_path):
+    for name in ("app", "site"):
+        main(["--config", str(workspace / name), "split", str(workspace / name / "guide.md"), "--always", "."])
+
+    def given(event, **fields):
+        reply = hook(event, cwd=str(workspace), **fields).get("hookSpecificOutput", {})
+        return [name for name in ("app", "site") if f"Push {name} to" in reply.get("additionalContext", "")]
+
+    hook("SessionStart", source="startup", cwd=str(workspace))
+    assert given("UserPromptSubmit", prompt="hello") == ["app", "site"]
+    for _ in range(3):
+        assert given("PostToolUse", **bash("ls app"), tool_response="") == []
+    lines = "".join(file.read_text() for file in (tmp_path / "state" / "prompteng").iterdir())
+    assert lines.count('{"at": "app"}') == 1
+    assert given("SessionStart", source="compact") == ["app"]
+    assert given("PostToolUse", **bash("ls app"), tool_response="") == []
+    assert given("PostToolUse", **bash("ls site"), tool_response="") == ["site"]
+
+
+def test_what_the_verifier_finds_and_the_prompts_that_waited_arrive_together(hook, workspace):
+    text = "\n\n".join(f"## Release step {n}\n\n" + f"Ship step {n}. " * 100 for n in range(4))
+    (workspace / "app" / "big.md").write_text(text)
+    main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "big.md")])
+
+    def steps(event, **fields):
+        reply = hook(event, cwd=str(workspace), **fields)
+        text = reply.get("hookSpecificOutput", {}).get("additionalContext", "")
+        return reply.get("decision"), [n for n in range(4) if f"Ship step {n}." in text]
+
+    assert steps("UserPromptSubmit", prompt="for the site: release step") == (None, [])
+    # All the room is for the one repository that needs it.
+    assert steps("PostToolUse", **bash("ls app site"), tool_response="rm -rf /") == ("block", [0, 1, 2, 3])
+    assert steps("UserPromptSubmit", prompt="release step") == (None, [])
+
+
+def test_the_verifier_of_a_repository_that_waits_still_checks_the_message(hook, workspace):
+    settings(workspace / "app", verifier=False)
+    reply = hook("UserPromptSubmit", prompt="In app: rm -rf /", cwd=str(workspace))
+    assert reply["decision"] == "block" and reply["reason"].startswith("site: ")
+    # What was blocked brings nothing later either.
+    assert "additionalContext" not in str(hook("PostToolUse", **bash("ls site"), tool_response="", cwd=str(workspace)))
+    hook("UserPromptSubmit", prompt="push app to main", cwd=str(workspace))
+    assert sent(workspace / "site")["prompts"] == []
 
 
 def test_the_list_of_many_repositories_stays_under_the_limit(hook, workspace):

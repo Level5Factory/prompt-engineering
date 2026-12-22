@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .context import NAME
+from .message import Way, way
 
 FILE = "prompteng.toml"
 DEFAULT_LIBRARY = "prompts"
@@ -31,6 +32,8 @@ class Config:
     unavailable: str = "allow"  # what a verifier that gives no answer means: "allow" or "deny"
     contexts: dict[str, str] = field(default_factory=dict)  # each with the line in a message that gives it
     within: dict[str, tuple[str, ...]] = field(default_factory=dict)  # those that end when one of these changes
+    words: tuple[Way, ...] = ()  # in a message that is markup: the elements whose words choose prompts
+    speakers: tuple[Way, ...] = ()  # and those whose first lines may give the context
     given: str = ""  # what `--config` needs to find this project again from another folder
     project: str = ""  # the project's name, in a session that holds several
 
@@ -45,6 +48,15 @@ def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object
     if not isinstance(value, kind) or isinstance(value, bool):
         raise ConfigError(f"{where}: {name} has the wrong type")
     return value
+
+
+def _ways(table: dict, name: str, where: str) -> tuple[Way, ...]:
+    value = _take(table, name, (str, list), [], where)
+    texts = [value] if isinstance(value, str) else value
+    ways = [way(text) if isinstance(text, str) else None for text in texts]
+    if None in ways:
+        raise ConfigError(f'{where}: {name} names elements from the outermost on, as in "delivery/note[from=owner]"')
+    return tuple(each for each in ways if each)
 
 
 def read(path: Path) -> Config:
@@ -77,7 +89,9 @@ def _parse(path: Path, text: str) -> Config:
     timeout = _take(verifier, "timeout", (int, float), Config.timeout, f"{where} [verifier]")
     unavailable = _take(verifier, "unavailable", str, Config.unavailable, f"{where} [verifier]")
     named = _take(table, "context", dict, {}, where)
-    if unknown := [*table, *(f"verifier.{name}" for name in verifier)]:
+    markup = _take(table, "message", dict, {}, where)
+    words, speakers = (_ways(markup, name, f"{where} [message]") for name in ("words", "context"))
+    if unknown := [*table, *(f"verifier.{name}" for name in verifier), *(f"message.{name}" for name in markup)]:
         raise ConfigError(f"{where}: unknown setting {', '.join(unknown)}")
     folders = [library] if isinstance(library, str) else library
     if not folders or not all(isinstance(folder, str) for folder in folders):
@@ -120,6 +134,8 @@ def _parse(path: Path, text: str) -> Config:
         unavailable,
         contexts=contexts,
         within=within,
+        words=words,
+        speakers=speakers,
     )
 
 

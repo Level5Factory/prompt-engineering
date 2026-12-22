@@ -38,6 +38,7 @@ class Prompt:
     rule: str = ""  # the verifier's rule that enforces it, if one does
     from_source: bool = False  # the source says all of this, so nothing that is set here is kept
     overruled: bool = False  # somebody has set something here all the same
+    max: int = 0  # the size it was split for, if that was not the usual one
 
     @property
     def digest(self) -> str:
@@ -73,7 +74,7 @@ def topic(titles: Sequence[str]) -> str:
 
 
 _FIELDS = {"id": str, "title": str, "source": str, "lines": list, "when": list, "always": bool, "digest": str}
-_OPTIONAL = {"for": dict, "kind": str, "rule": str, "from_source": str}
+_OPTIONAL = {"for": dict, "kind": str, "rule": str, "from_source": str, "max": int}
 
 
 def dump(prompt: Prompt) -> str:
@@ -95,6 +96,7 @@ def dump(prompt: Prompt) -> str:
             *([f"from_source = {text(prompt.settings_digest)}"] if prompt.from_source else []),
             f"source = {text(prompt.source)}",
             f"lines = {text(list(prompt.lines))}",
+            *([f"max = {prompt.max}"] if prompt.max else []),
             f"digest = {text(prompt.digest)}",
             "+++",
             "",
@@ -173,6 +175,7 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
         kind=fields.get("kind", ""),
         rule=fields.get("rule", ""),
         from_source="from_source" in fields,
+        max=fields.get("max", 0),
     )
     prompt = replace(prompt, overruled=fields.get("from_source", prompt.settings_digest) != prompt.settings_digest)
     return prompt, prompt.digest != fields["digest"]

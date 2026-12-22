@@ -21,6 +21,7 @@ from .choose import Chosen, choose
 from .config import Config
 from .context import Context, fits, follow, from_message
 from .library import Prompt, load
+from .message import Said, read
 from .verifier import Decision
 
 _STAND_DOWN = 3  # failures in a row before the verifier is left alone for the session
@@ -106,6 +107,7 @@ class Session:
         self._moved = False
         self._messages = 0  # since what applies was last given anew
         self._begun = False  # whether there was a message at all
+        self.waiting: list[str] | None = None  # what the last message brought in, while the agent does not have it
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
@@ -124,7 +126,9 @@ class Session:
                 elif "messages" in entry:
                     self._messages, self._begun = entry["messages"], True
                     self._unsure, self._unsaid = set(entry["unsure"]), set(entry["unsaid"])
-                    self._moved = entry["moved"]
+                    self._moved, self.waiting = entry["moved"], None
+                elif "waiting" in entry:
+                    self.waiting = entry["waiting"]
                 elif "arrived" in entry:
                     self._settle()
                 elif "lost" in entry:
@@ -201,8 +205,8 @@ class Session:
         self._keep({"compacted": True})
 
     def arrived(self) -> None:
-        """The agent works on, so what was given for its last message has reached it."""
-        if self._unsure or self._unsaid or self._moved:
+        """The agent works on, so what was given for its last message has reached it. What still waits has not."""
+        if self.waiting is None and (self._unsure or self._unsaid or self._moved):
             self._settle()
             self._keep({"arrived": True})
 
@@ -214,12 +218,16 @@ class Session:
 
     def forget(self) -> None:
         """Begin anew: the agent no longer has any prompt in front of it."""
-        self.context, self.failures, self._begun = {}, 0, False
+        self.context, self.failures, self._begun, self.waiting = {}, 0, False, None
         self._given.clear()
         self._forget_texts()
         self._settle()
         if self._file:
             self._file.unlink(missing_ok=True)
+
+    def heard(self, message: str) -> Said:
+        """The words of a message that count, as the project's settings say."""
+        return read(message, self.config.words, self.config.speakers)
 
     def choose(
         self,
@@ -228,14 +236,19 @@ class Session:
         use: Iterable[str] | None = None,
         budget: int | None = None,
         context: Context | None = None,
+        earlier: Iterable[str] = (),
     ) -> Chosen:
         """The prompts for a message, within the project's settings and, if given, a smaller budget.
 
         `context` is what changes in it, beside what the message says at its top. The rest stays,
         so that a new stage keeps the role, but for what the settings put within something that changes.
+        `earlier` names prompts that the words of an earlier message brought in.
         """
-        config = self.config
-        changes = from_message(message, config.contexts) | (context or {})
+        config, said = self.config, self.heard(message)
+        changes: Context = {}
+        for top in said.tops:
+            changes |= from_message(top, config.contexts)
+        changes |= context or {}
         context = follow(self.context, changes, config.within)
         prompts = load(*config.libraries)
         named = {name for prompt in prompts for name, _ in prompt.where}
@@ -244,10 +257,11 @@ class Session:
         now = {entry["id"] for entry in self._applying(context)}
         chosen = choose(
             prompts,
-            message,
+            said.words,
             budget=config.budget if budget is None else min(budget, config.budget),
             limit=config.limit,
             use=use,
+            earlier=earlier,
             how=self.how,
             project=config.project,
             context=context,
@@ -290,7 +304,7 @@ class Session:
             self._enter(chosen.context)
             self._keep({"context": new})
         self.give(choice.prompt for choice in (*chosen.used, *chosen.before))
-        self._messages, self._begun = self._messages + 1, True
+        self._messages, self._begun, self.waiting = self._messages + 1, True, None
         if sure:
             self._settle()
         else:
@@ -299,6 +313,19 @@ class Session:
             self._moved |= bool(new)
         unsure, unsaid = sorted(self._unsure), sorted(self._unsaid)
         self._keep({"messages": self._messages, "unsure": unsure, "unsaid": unsaid, "moved": self._moved})
+
+    def hold(self, chosen: Chosen) -> None:
+        """Keep what a message brought in until the agent works in this project, and tell it nothing yet.
+
+        The context changes at once. What that puts in or out of force is said together with the prompts.
+        """
+        self.accept(replace(chosen, used=(), before=()), sure=False)
+        self.waiting = [choice.prompt.id for choice in (*chosen.used, *chosen.before)]
+        self._keep({"waiting": self.waiting})
+
+    def catch_up(self, budget: int | None = None) -> Chosen:
+        """What the agent needs now that it works here: what the last message brought in, and what applies anyway."""
+        return self.choose("", budget=budget, earlier=self.waiting or ())
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None
