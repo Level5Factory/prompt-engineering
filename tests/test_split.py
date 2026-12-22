@@ -357,7 +357,7 @@ WORDS = "word " * 60
 def test_no_item_loses_the_words_that_forbid_it(text):
     prompts = split_text(f"# Rules\n\n{text}\n\n## Other\n\nDo them.", "x", "x.md", 400)
     held = [prompt for prompt in prompts if "word word" in prompt.body]
-    assert len(held) > 2 and all("Never do these:" in prompt.title or "do these:" in prompt.body for prompt in held)
+    assert len(held) > 2 and all("Never" in prompt.title or "Never" in prompt.body for prompt in held)
     assert not any("Work. Never" in prompt.title or "Never" in prompt.title and "Other" in prompt.title for prompt in prompts)
 
 
@@ -375,12 +375,15 @@ def test_no_item_loses_the_words_that_forbid_it(text):
         f"Never do these:\n\n#### Drop\n\nIt {WORDS}\n\n### Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"In any order:\n\n**Drop.** It {WORDS}\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"These may come in any order:\n\n## Tests\n\nRun the tests. {WORDS}\n\n## Pushing\n\nPush. {WORDS}",
+        f"If you don't know it, we ask that you do not use this option!\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"It can fail. Never rely on this.\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"**In no case is this a promise, not even in part.**\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
     ],
 )
 def test_no_words_go_with_what_comes_after_their_list(text):
     prompts = split_text(f"# Rules\n\n{text}", "x", "x.md", 400)
     held = [prompt for prompt in prompts if "Run the tests." in prompt.body or "Push." in prompt.body]
-    assert len(held) > 1 and not any(re.search("never|don't|order", prompt.title, re.IGNORECASE) for prompt in held)
+    assert len(held) > 1 and not any(re.search(r"\b(never|don't|not|order)\b", prompt.title, re.IGNORECASE) for prompt in held)
 
 
 FORBIDS = re.compile("never|don't|not", re.IGNORECASE)
@@ -388,6 +391,13 @@ FOUND = re.compile(r"Drop|Run the tests\.")
 NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", "<!-- one -->\n<!-- two\n-->\n"]
 
 
+def close(text: str) -> str:
+    """The same blocks without the blank lines that Markdown can do without."""
+    text = re.sub(r"(?m)^(#.*|```)\n\n", r"\1\n", text)
+    return re.sub(r"\n\n(?= *(?:```|#|- ))", "\n", text)
+
+
+@pytest.mark.parametrize("space", [str, close], ids=["blank lines", "close"])
 @pytest.mark.parametrize("note", ["", *NOTES], ids=["none", "line", "lines", "both"])
 @pytest.mark.parametrize("top", ["# Rules\n\n", ""], ids=["heading", "label first"])
 @pytest.mark.parametrize(
@@ -426,11 +436,15 @@ NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", 
         "Do not do any of the following.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
         "Never do these:\n\nIn production:\n\nNOTE**Tables.** Drop WORDS\n\n**Data.** Drop all WORDS\n\n# Work\n\nRun the tests. WORDS",
         "Never\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "Never run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
+        "**Never** do these:\n\nIn production:\n\nNOTE```\nDrop WORDS\n```\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n  - Drop WORDS\n  - Drop all WORDS\n\nRun the tests. WORDS",
     ],
 )
 @pytest.mark.parametrize("limit", [150, 260, 400])
-def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, limit):
-    text = top + text.replace("NOTE", note).replace("WORDS", WORDS)
+def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, space, limit):
+    text = space(top + text.replace("NOTE", note)).replace("WORDS", WORDS)
     prompts = split_text(text, "x", "x.md", limit)
     found = [(prompt.title + prompt.body[: at.start()], at[0]) for prompt in prompts for at in FOUND.finditer(prompt.body)]
     assert len(found) == text.count("Drop") + 1

@@ -33,7 +33,9 @@ _FORBIDS = re.compile(  # also as in "__Never__", where a mark for bold stands b
 )
 _FORCE = frozenset("always avoid cannot do don ever may must mustn never no not only please shall should t".split())
 _POINTS = re.compile(r"(?<![^\W_])(?:this|these|those|following|below)(?![^\W_])", re.IGNORECASE)
-_POINTING = re.compile(_POINTS.pattern + r"(?:\s+\w+)?\W*$", re.IGNORECASE)  # as in "do these", "edit these files."
+_POINTING = re.compile(  # an order that ends so, as "Do not do any of these." or "Never edit these files"
+    rf"\W*(?:(?:{'|'.join(sorted(_FORCE))}|you)\W+)+(?:.*\W)?{_POINTS.pattern}(?:\W*|\s+\w+[*_]*)$", re.IGNORECASE
+)
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 SIZE = 2000  # characters that a prompt should stay under
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
@@ -188,11 +190,12 @@ def _tree(
             continue  # what is around a comment belongs together as if it were not there
         before, line = line, lines[index]
         if not line.strip() or fenced[index] and index > start and fenced[index - 1] == fenced[index]:
+            line = ""  # what is right under code is a paragraph of its own
             continue
         item = not fenced[index] and bool(_ITEM.match(line))
         if not fenced[index] and (match := _HEADING.match(line)):
             open_section(match[2].rstrip(": "), len(match[1]), index)
-            ends = False
+            ends, line = False, ""
             continue
         if not fenced[index] and (match := _LABEL.match(line)):
             if not before.strip() or _LABEL.match(before):  # else they are bold words in the middle of a paragraph
@@ -202,13 +205,13 @@ def _tree(
                 ends = _names_nothing(match[2]) and not _names_nothing(text)  # "**Never**" alone is like a heading
                 past = whole = bool(re.search(r"[.!?]\W*$", text)) and not _POINTS.search(text)  # "**Never** drop it."
             continue
+        if item or fenced[index]:
+            past, whole, led = True, False, False  # the one right after the label is most likely what it is about
         if not item and before.strip():
             continue
-        if ends and not _indent(line):
-            leads = not item and not fenced[index] and _introduces(_paragraph(lines, fenced, start, index)[1])
-            if item or fenced[index]:
-                past, whole = True, False  # the one right after the label is most likely what it is about
-            elif past and not led and (whole or not leads):
+        if ends and not item and not fenced[index] and not _indent(line):
+            leads = _introduces(_paragraph(lines, fenced, start, index)[1])
+            if past and not led and (whole or not leads):
                 open_section("", _LABEL_LEVEL, index, resumed=True)
                 ends = False
             led = leads
@@ -230,16 +233,24 @@ def _names_nothing(text: str) -> bool:
     label = _LABEL.match(text)
     if not label or text[label.end() :].strip(" :"):
         return bool(words) and _FORCE.issuperset(words)
-    announces = _ends_in_colon(text) or _FORBIDS.search(label[2])
-    return _FORCE.issuperset(words) or bool(announces and _POINTS.search(label[2]))
+    points = _ends_in_colon(text) and _POINTS.search(label[2]) or _forbids_these(label[2])
+    return _FORCE.issuperset(words) or bool(points)
+
+
+def _forbids_these(text: str) -> bool:
+    """Whether a sentence only forbids what comes next. "If you don't know it, do not use this option!" does not."""
+    return len(text) <= _LEAD and bool(_FORBIDS.search(text) and _POINTING.match(text))
 
 
 def _introduces(text: str) -> bool:
     """Whether a paragraph announces what follows, as in "Do these:", "**Never** do *these:*" or just "**Never**"."""
     if _ends_in_colon(text) or _names_nothing(text):
         return True
-    last = re.split(r"(?<=[.!?])\s+", text)[-1]  # "Do not do any of the following." begins with it and points on
-    return bool(_POINTING.search(last) and _FORBIDS.search(" ".join(last.split()[:4])))
+    return _forbids_these(_sentences(text)[-1])
+
+
+def _sentences(text: str) -> list[str]:
+    return re.split(r"(?<=[.!?])\s+", text)
 
 
 def _paragraph(lines: list[str], fenced: list[str], start: int, index: int) -> tuple[int, str]:
@@ -258,7 +269,7 @@ def _paragraph(lines: list[str], fenced: list[str], start: int, index: int) -> t
 
 def _sentence(text: str) -> str:
     """An introduction as a part of a title: its last sentences, without marks."""
-    sentences = re.split(r"(?<=[.!?])\s+", _LINK.sub(r"\1", text).replace("**", "").strip(" *_"))
+    sentences = _sentences(_LINK.sub(r"\1", text).replace("**", "").strip(" *_"))
     while len(sentences) > 1 and len(" ".join(sentences)) > _LEAD:
         sentences.pop(0)
     return " ".join(sentences)
@@ -270,14 +281,14 @@ def _blocks(lines: list[str], fenced: list[str], start: int, end: int) -> list[t
     margin: int | None = None  # the indent of the list we are in
     for index in range(start + 1, end):
         line, before = lines[index], lines[index - 1]
-        if fenced[index] and fenced[index - 1] or not line.strip():
+        if fenced[index] and fenced[index - 1] == fenced[index] or not line.strip():
             continue
         indent = len(line) - len(line.lstrip())
         item = None if fenced[index] else _ITEM.match(line)
         if item and (margin is None or indent <= margin):
             margin = indent
             starts.append(index)
-        elif not before.strip() and (margin is None or indent <= margin):
+        elif (not before.strip() or fenced[index - 1] not in ("", "-->")) and (margin is None or indent <= margin):
             margin = None
             starts.append(index)
     blocks = list(zip(starts, starts[1:] + [end]))
@@ -289,11 +300,12 @@ def _blocks(lines: list[str], fenced: list[str], start: int, end: int) -> list[t
             joined[-1] = (joined[-1][0], last)
         else:
             joined.append((first, last))
-        text = "\n".join(lines[index] for index in range(first, last) if not _remark(lines, fenced, index)).strip()
-        if not text:
+        held = [index for index in range(first, last) if lines[index].strip() and not _remark(lines, fenced, index)]
+        if not held:
             continue  # a comment does not come between the two
-        named = _HEADING.match(text) or _LABEL.fullmatch(text)
-        leads = _introduces(text) or "\n" not in text and bool(named)
+        text = _paragraph(lines, fenced, first, held[-1])[1]
+        named = len(held) == 1 and bool(_HEADING.match(text) or _LABEL.fullmatch(text))
+        leads = not fenced[held[-1]] and (named or _introduces(text))
     return joined
 
 
@@ -367,6 +379,8 @@ def _announced(lines: list[str], fenced: list[str], around: _Section, section: _
     first, text = _paragraph(lines, fenced, around.start, index)
     if not _introduces(text) or _ITEM.match(lines[first]):
         return ()
+    if len(_sentences(text)) > 1 and re.search(r"\b(?:this|these|those)\W*[.!]\W*$", text):
+        return ()  # as in "It can fail. Never rely on this."
     outer = _leads(lines, fenced, around, first)
     if section.level < _LABEL_LEVEL and not _FORBIDS.search(" ".join((*outer, text))):
         return ()
