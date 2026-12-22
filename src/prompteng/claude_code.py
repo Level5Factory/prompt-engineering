@@ -254,7 +254,8 @@ class _Project:
             if chosen.warning:
                 reply["systemMessage"] = f"{chosen.warning} {reply.get('systemMessage', '')}".strip()
             return reply
-        if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"):
+        # What a subagent does in the background shows nothing about the message to the agent.
+        if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop") and not payload.get("agent_id"):
             session.arrived()
         if event == "PreToolUse":
             decision = session.before_action(tool, arguments)
