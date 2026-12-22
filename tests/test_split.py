@@ -382,6 +382,34 @@ def test_no_words_go_with_what_comes_after_their_list(text):
     assert len(held) > 1 and not any(re.search("never|don't|order", prompt.title, re.IGNORECASE) for prompt in held)
 
 
+FOUND = re.compile(r"Drop|Run the tests\.")
+NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", "<!-- one -->\n<!-- two\n-->\n"]
+
+
+@pytest.mark.parametrize("note", ["", *NOTES], ids=["none", "line", "lines", "both"])
+@pytest.mark.parametrize("top", ["# Rules\n\n", ""], ids=["heading", "label first"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "**Never** run this:\n\nNOTE```\nDrop WORDS\n```\n\nRun the tests. WORDS",
+        "**Never** run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
+        "**Never** do these:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nNOTERun the tests. WORDS",
+        "**Never do these:**\n\n- Drop WORDS\n\nNOTE```\nan example\n```\n\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "NOTE**Never** do these:\n\n- Drop WORDS\n\nRun the tests. WORDS",
+        "__Never__ do these:\n\nNOTE### One\n\nDrop WORDS\n\nNOTE### Two\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
+        "- Never run these:\n\n  ```\n  Drop WORDS\n  ```\n\n  ```\n  Drop all WORDS\n  ```\n- Run the tests. WORDS",
+    ],
+)
+@pytest.mark.parametrize("limit", [150, 260, 400])
+def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, limit):
+    text = top + text.replace("NOTE", note).replace("WORDS", WORDS)
+    prompts = split_text(text, "x", "x.md", limit)
+    found = [(prompt.title + prompt.body[: at.start()], at[0]) for prompt in prompts for at in FOUND.finditer(prompt.body)]
+    assert len(found) == text.count("Drop") + 1
+    assert all("never" in above.lower() for above, words in found if words == "Drop")
+    assert not any("Run the tests." in prompt.body and "ever" in prompt.title for prompt in prompts)
+
+
 def test_a_label_that_names_something_goes_on_until_the_next_one():
     text = f"# Rules\n\n**Release.** Run this:\n\n```\nmake {WORDS}\n```\n\nThen push the tag. {WORDS}\n\n**Done.** {WORDS}\n\n{WORDS}"
     assert titles(text, 300) == ["Rules > Release"] * 2 + ["Rules > Done"] * 2

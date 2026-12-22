@@ -118,6 +118,7 @@ def test_no_line_beside_the_markup_gives_the_context(said, project, text):
     for message in ("ROLE: packer\n\n" + wrapped(text, who="customer"), wrapped(text, who="customer") + "\nROLE: packer"):
         assert said(message)[1] is None
     assert said("ROLE: packer\n<delivery>")[1] is said("ROLE: packer\n</b>")[1] is None
+    assert said("<br>" + wrapped("ROLE: driver\n\nGo.<br>") + "<br>")[1] == ("driver",)
     # Without the table a person who quotes some markup is still heard, and only a message that begins with it is not.
     (project / "prompteng.toml").write_text('[context]\nrole = "ROLE"\n')
     assert said("ROLE: packer\n<b>Go.</b>")[1] == ("packer",)

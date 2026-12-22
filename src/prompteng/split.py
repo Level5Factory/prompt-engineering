@@ -28,8 +28,11 @@ _SETTINGS = re.compile(r"^\s*<!--\s*prompt:\s*(.*?)\s*-->\s*$")  # says what the
 _MEANT = re.compile(r"^\s*<!--\s*prompt\s*:", re.IGNORECASE)  # a slip in one of those must not go unseen
 _COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 _OPENING = re.compile(r"^\s*<!--(?!.*-->)")  # of a comment that goes on
-_FORBIDS = re.compile(r"\b(?:never|not|no|cannot|avoid|without|forbidden)\b|n['\u2019]t\b", re.IGNORECASE)
+_FORBIDS = re.compile(  # also as in "__Never__", where a mark for bold stands beside the word
+    r"(?<![^\W_])(?:never|not|no|cannot|avoid|without|forbidden)(?![^\W_])|n['\u2019]t(?![^\W_])", re.IGNORECASE
+)
 _FORCE = frozenset("always avoid cannot do don ever may must mustn never no not only please shall should t".split())
+_POINTS = re.compile(r"(?<![^\W_])(?:this|these|those|following|below)(?![^\W_])", re.IGNORECASE)
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 SIZE = 2000  # characters that a prompt should stay under
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
@@ -61,28 +64,33 @@ def to_lines(text: str) -> list[str]:
     return re.split(r"\r\n?|\n", re.sub(r"(?:\r\n?|\n)\Z", "", text)) if text else []
 
 
-def _fenced(lines: list[str]) -> list[bool]:
-    """Which lines belong to a code fence or to a comment of several lines, the markers included."""
+def _fenced(lines: list[str]) -> list[str]:
+    """For each line the end of the code fence or of the comment of several lines that it belongs to, if any."""
     inside, marker, result = False, "", []
     last = max((index for index, line in enumerate(lines) if "-->" in line), default=0)
     for index, line in enumerate(lines):
         match = _FENCE.match(line)
         if not inside and match:
             inside, marker = True, match[1]
-            result.append(True)
+            result.append(marker)
         elif not inside and index < last and _OPENING.match(line) and not _MEANT.match(line):
             inside, marker = True, "-->"
-            result.append(True)
+            result.append(marker)
         elif inside:
-            result.append(True)
+            result.append(marker)
             closing = line.strip()
             if marker == "-->":
                 inside = marker not in line
             elif len(closing) >= len(marker) and set(closing) == {marker[0]}:
                 inside = False
         else:
-            result.append(False)
+            result.append("")
     return result
+
+
+def _remark(lines: list[str], fenced: list[str], index: int) -> bool:
+    """Whether a line is a comment or a part of one, which is no text of the file."""
+    return fenced[index] == "-->" or not fenced[index] and bool(_COMMENT.match(lines[index]))
 
 
 def front_matter(lines: list[str]) -> int:
@@ -101,7 +109,7 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
-def _topics(lines: list[str], fenced: list[bool], start: int, least: int) -> dict[int, str]:
+def _topics(lines: list[str], fenced: list[str], start: int, least: int) -> dict[int, str]:
     """The label of each list item that is a topic of its own, by its line.
 
     That is so in a list where every item opens with a bold label and has, on average, `least`
@@ -155,7 +163,7 @@ def section_settings(lines: list[str], names: Iterable[str]) -> dict[int, tuple[
 
 
 def _tree(
-    lines: list[str], fenced: list[bool], start: int, name: str, least: int, settings: dict[int, Settings]
+    lines: list[str], fenced: list[str], start: int, name: str, least: int, settings: dict[int, Settings]
 ) -> _Section:
     root = _Section(name, 0, start, len(lines))
     stack = [root]
@@ -170,10 +178,13 @@ def _tree(
 
     # "**Never** do these:" is no name for what comes after its list.
     left: int | None = None  # how many blocks still belong to a label like that
-    listed = False  # whether the last block was a list
+    kind = ""  # what the last block was, if it was a list or code
+    line = ""
     for index in range(start, len(lines)):
-        line, before = lines[index], lines[index - 1] if index > start else ""
-        if not line.strip() or fenced[index] and index > start and fenced[index - 1]:
+        if _remark(lines, fenced, index):
+            continue  # what is around a comment belongs together as if it were not there
+        before, line = line, lines[index]
+        if not line.strip() or fenced[index] and index > start and fenced[index - 1] == fenced[index]:
             continue
         item = not fenced[index] and bool(_ITEM.match(line))
         if not fenced[index] and (match := _HEADING.match(line)):
@@ -183,16 +194,20 @@ def _tree(
         if not fenced[index] and (match := _LABEL.match(line)):
             if not before.strip() or _LABEL.match(before):  # else they are bold words in the middle of a paragraph
                 open_section(match[2], _LABEL_LEVEL, index)
+                text = _paragraph(lines, fenced, start, index)[1]
                 names_nothing = _FORCE.issuperset(re.findall(r"[^\W_]+", match[2].lower()))
-                left = None if not names_nothing else int(_introduces(_paragraph(lines, fenced, start, index)[1]))
-                listed = False
+                if _introduces(text) and not _LABEL.sub("", text).strip(" :"):  # "**Never do these:**", and no more
+                    names_nothing = names_nothing or bool(_POINTS.search(match[2]))
+                left = int(_introduces(text)) if names_nothing else None
+                kind = ""
             continue
         if not item and before.strip():
             continue
-        if left is not None and not _indent(line) and not (item and listed):
+        this = "list" if item else "code" if fenced[index] else ""
+        if left is not None and not _indent(line) and not (this and this == kind):
             if not left:
                 open_section("", _LABEL_LEVEL, index, resumed=True)
-            left, listed = left - 1 if left else None, item
+            left, kind = left - 1 if left else None, this
         level = _ITEM_LEVEL + _indent(line)
         if index in topics:
             open_section(topics[index], level, index)
@@ -206,11 +221,11 @@ def _introduces(text: str) -> bool:
     return text.rstrip(" *_").endswith(":")
 
 
-def _paragraph(lines: list[str], fenced: list[bool], start: int, index: int) -> tuple[int, str]:
+def _paragraph(lines: list[str], fenced: list[str], start: int, index: int) -> tuple[int, str]:
     """Where the paragraph or the list item that holds a line begins, and its text up to the first item inside it."""
     first = last = index
     while first > start and not _ITEM.match(lines[first]) and lines[first - 1].strip():
-        if fenced[first - 1] or _HEADING.match(lines[first - 1]):
+        if fenced[first - 1] or _HEADING.match(lines[first - 1]) or _COMMENT.match(lines[first - 1]):
             break
         first -= 1
     while last + 1 < len(lines) and lines[last + 1].strip() and not fenced[last + 1]:
@@ -228,7 +243,7 @@ def _sentence(text: str) -> str:
     return " ".join(sentences)
 
 
-def _blocks(lines: list[str], fenced: list[bool], start: int, end: int) -> list[tuple[int, int]]:
+def _blocks(lines: list[str], fenced: list[str], start: int, end: int) -> list[tuple[int, int]]:
     """Paragraphs, list items, tables and code fences, each kept whole."""
     starts = [start]
     margin: int | None = None  # the indent of the list we are in
@@ -253,13 +268,15 @@ def _blocks(lines: list[str], fenced: list[bool], start: int, end: int) -> list[
             joined[-1] = (joined[-1][0], last)
         else:
             joined.append((first, last))
-        text = "\n".join(lines[first:last]).rstrip()
+        text = "\n".join(lines[index] for index in range(first, last) if not _remark(lines, fenced, index)).strip()
+        if not text:
+            continue  # a comment does not come between the two
         named = _HEADING.match(text) or _LABEL.fullmatch(text)
-        leads = _introduces(text) or (not fenced[first] and "\n" not in text and bool(named))
+        leads = _introduces(text) or "\n" not in text and bool(named)
     return joined
 
 
-def _fitting(lines: list[str], fenced: list[bool], start: int, end: int, limit: int) -> list[tuple[int, int]]:
+def _fitting(lines: list[str], fenced: list[str], start: int, end: int, limit: int) -> list[tuple[int, int]]:
     """The blocks of a stretch. A list item that is too large is divided at the items inside it."""
     result = []
     for first, last in _blocks(lines, fenced, start, end):
@@ -279,47 +296,47 @@ def _size(lines: list[str], start: int, end: int) -> int:
     return len("\n".join(lines[start:end]).strip("\n"))
 
 
-def _leads(lines: list[str], fenced: list[bool], start: int, block: int) -> tuple[str, ...]:
-    """The words after `start` that introduce the lists this block is in, from the outermost on.
+def _leads(
+    lines: list[str], fenced: list[str], begun: _Section, block: int, since: int | None = None
+) -> tuple[str, ...]:
+    """The words in a section, or `since` a line of it, that introduce what this block is in, from the outermost on.
 
     "Never do these:" has to go with each item that is divided from it, or the item says the opposite.
     """
+    start = begun.start if since is None else since
+    while block + 1 < len(lines) and (not lines[block].strip() or _remark(lines, fenced, block)):
+        block += 1  # a comment goes with what follows it
     margin, index = _indent(lines[block]), block - 1
+    item, code = _ITEM.match(lines[block]), bool(fenced[block])
     while index >= start and (
-        fenced[index]
-        or not lines[index].strip()
-        or _COMMENT.match(lines[index])
+        (aside := fenced[index] or not lines[index].strip() or _COMMENT.match(lines[index]))
         or _indent(lines[index]) > margin
         or _indent(lines[index]) == margin
         and _ITEM.match(lines[index])
     ):
+        code = code and bool(aside)  # what introduces a list does not introduce the code after it
         index -= 1
     if index < start or _HEADING.match(lines[index]):
         return ()
     first, text = _paragraph(lines, fenced, start, index)
-    outer = _leads(lines, fenced, start, first) if _ITEM.match(lines[first]) else ()
+    outer = _leads(lines, fenced, begun, first, start) if _ITEM.match(lines[first]) else ()
     text = _ITEM.sub("", text).strip()
-    if first == start:
+    if first == begun.start and begun.level:
         text = _LABEL.sub("", text).strip()  # the title has it already; elsewhere it can be the "**Never**" of the list
-    if not _introduces(text) or not re.search(r"\w", text) or not _ITEM.match(lines[block]):
+    if not _introduces(text) or not re.search(r"\w", text) or not (item or code):
         return outer
     return (*outer, _sentence(text))
 
 
-def _announced(lines: list[str], fenced: list[bool], start: int, section: _Section) -> str:
+def _announced(lines: list[str], fenced: list[str], start: int, section: _Section) -> str:
     """The words right above a heading or a label that introduce it, and the others beside it, as in "Never do these:".
 
     Before a heading only words that forbid something count, as each title below would have them.
     """
     index = section.start - 1
-    while index >= start and (fenced[index] or not lines[index].strip() or _COMMENT.match(lines[index])):
-        if fenced[index]:
-            while index > start and fenced[index - 1]:
-                index -= 1
-            if not _OPENING.match(lines[index]):
-                return ""  # it introduces that code
+    while index >= start and (not lines[index].strip() or _remark(lines, fenced, index)):
         index -= 1
-    if index < start or _HEADING.match(lines[index]):
+    if index < start or fenced[index] or _HEADING.match(lines[index]):  # those above code introduce that code
         return ""
     first, text = _paragraph(lines, fenced, start, index)
     if not _introduces(text) or _ITEM.match(lines[first]) or section.level < _LABEL_LEVEL and not _FORBIDS.search(text):
@@ -329,38 +346,40 @@ def _announced(lines: list[str], fenced: list[bool], start: int, section: _Secti
 
 def _pieces(
     lines: list[str],
-    fenced: list[bool],
+    fenced: list[str],
     section: _Section,
     path: tuple[str, ...],
     limit: int,
     outer: Settings,
-    begun: int | None = None,
+    begun: _Section | None = None,
 ) -> list[tuple[tuple[str, ...], int, int, Settings]]:
-    """The parts of a section, each with its titles. `begun` is where the text began that this one goes on with."""
-    begun = section.start if begun is None else begun
+    """The parts of a section, each with its titles. `begun` is the section whose text this one goes on with."""
+    begun = begun or section
     settings = section.settings.over(outer) if section.settings else outer
     # A heading alone is no piece: its words are in the titles below it. A label's line has text.
     own = section.start + (0 < section.level < _LABEL_LEVEL)
     has_text = not section.children or any(line.strip() for line in lines[own : section.own_end])
     under_one_title = section.level == 0 and len(section.children) == 1 and not has_text
+
+    def complete(above: tuple[str, ...], first: int, block: int) -> bool:
+        """Whether a block has just the words that introduce it, in a piece from `first` on that has those `above`."""
+        return _leads(lines, fenced, begun, block) == (*above, *_leads(lines, fenced, begun, block, first))
+
     if _size(lines, section.start, section.end) <= limit and not under_one_title and not section.divided:
-        under: list[tuple[str, ...]] = [()]
-        if section.resumed:
-            blocks = _blocks(lines, fenced, section.start, section.end)
-            under = [_leads(lines, fenced, begun, start) for start, _ in blocks]
-        if all(leads[: len(under[0])] == under[0] for leads in under):
-            return [((*path, *under[0]), section.start, section.end, settings)]
+        under = _leads(lines, fenced, begun, section.start) if section.resumed else ()
+        blocks = _blocks(lines, fenced, section.start, section.end) if section.resumed else []
+        if all(complete(under, section.start, block) for block, _ in blocks):
+            return [((*path, *under), section.start, section.end, settings)]
     result = []
     if has_text:
         packed: list[tuple[tuple[str, ...], int, int]] = []
         for start, end in _fitting(lines, fenced, section.start, section.own_end, limit):
-            leads = _leads(lines, fenced, begun, start)
             above, first, _ = packed[-1] if packed else ((), start, end)
             # What a list's words do not introduce is not put under them.
-            if packed and _size(lines, first, end) <= limit and leads[: len(above)] == above:
+            if packed and _size(lines, first, end) <= limit and complete(above, first, start):
                 packed[-1] = (above, first, end)
             else:
-                packed.append((leads, start, end))
+                packed.append((_leads(lines, fenced, begun, start), start, end))
         result += [((*path, *leads), start, end, settings) for leads, start, end in packed]
     announced, level = "", 0  # what introduces a heading or a label holds for those of its kind beside it
     for child in section.children:

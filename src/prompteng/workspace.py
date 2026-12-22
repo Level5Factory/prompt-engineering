@@ -141,9 +141,13 @@ class Workspace:
             self._keep(self._known)
         return own + [place for place in found if place.name in self._known or place.resolve() in _approved()]
 
+    def _below(self) -> list[Path]:
+        """The projects without the folder that holds them, as whatever the agent does there is inside that one."""
+        return [place for place in self.projects if place != self.folder]
+
     def at_work(self) -> list[str]:
-        """The names of the projects that the agent works in, as far as that is known."""
-        there = {place.name for place in self.projects}  # the agent can have removed one since
+        """The names of the projects below the folder that the agent works in, as far as that is known."""
+        there = {place.name for place in self._below()}  # the agent can have removed one since
         return [name for name in self._now if name in there] or [name for name in self._before if name in there]
 
     def message(self, named: Iterable[str]) -> None:
@@ -173,7 +177,7 @@ class Workspace:
             if name == "command" or len(text) <= _LONGEST_PATH and "\n" not in text:
                 paths |= _paths(text[:_LOOKED_AT], folder)
         names = []
-        for place in self.projects:
+        for place in self._below():
             ways = self._ways(place)
             inside = tuple(way + os.sep for way in ways)
             if folder.resolve().is_relative_to(place.resolve()) or any(

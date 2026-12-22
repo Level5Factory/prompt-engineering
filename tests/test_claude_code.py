@@ -516,6 +516,47 @@ def test_settings_that_appear_above_the_repositories_hide_none_of_them(hook, wor
     assert "Push site" not in (said := capsys.readouterr().out) and "guide/guide-of-site" in said
 
 
+@pytest.mark.parametrize("closer", ["folder", "repository"])
+def test_a_repository_named_like_the_folder_around_it_takes_no_answer_away(
+    hook, project, workspace, elsewhere, monkeypatch, closer
+):
+    inner = project / project.name
+    (workspace / "app").rename(inner)
+    monkeypatch.setenv("PROMPTENG_TRUST", str(inner))
+    elsewhere(True)
+    hook("SessionStart", source="startup")
+    elsewhere(False)
+    (inner if closer == "folder" else project).joinpath("verifier.py").write_text("""print('{"decision": "allow"}')""")
+    output = hook("PreToolUse", **bash("rm -rf /"))["hookSpecificOutput"]
+    name = "project" if closer == "folder" else "project/project"
+    assert output["permissionDecision"] == "deny" and output["permissionDecisionReason"].startswith(f"{name}: ")
+    text = hook("UserPromptSubmit", prompt="push to main")["hookSpecificOutput"]["additionalContext"]
+    assert "Push app to a branch" in text and "handbook/branches" in text
+    assert '<prompts project="project">' in text and '<prompts project="project/project">' in text
+
+
+def test_prompts_of_the_folder_above_the_repositories_come_with_every_message(hook, workspace):
+    def given(prompt):
+        text = str(hook("UserPromptSubmit", prompt=prompt, **where))
+        return [name for name in ("all", "app", "site") if f"Push {name} to a branch" in text]
+
+    where = {"cwd": str(workspace)}
+    hook("SessionStart", source="startup", **where)
+    settings(workspace, verifier=False)
+    (workspace / "all.md").write_text("# All\n\n## Pushing\n\nPush all to a branch, not to main.")
+    main(["--config", str(workspace), "split", str(workspace / "all.md")])
+    # What is done or said of that folder does not tell which repository it is about.
+    hook("PostToolUse", **bash("ls"), tool_response="", **where)
+    assert given("push to main") == ["all", "app", "site"]
+    hook("SessionStart", source="compact", **where)
+    assert given("does a push to main work?") == ["all", "app", "site"]
+    hook("SessionStart", source="compact", **where)
+    hook("PostToolUse", **bash("ls app/x"), tool_response="", **where)
+    assert given("push to main") == ["all", "app"]
+    hook("SessionStart", source="compact", **where)
+    assert given("push site to main") == ["all", "site"]
+
+
 def test_settings_that_appear_above_a_repository_leave_closed_what_it_closed(hook, workspace, monkeypatch):
     where = {"cwd": str(workspace)}
     monkeypatch.setenv("PROMPTENG_TRUST", str(workspace / "app"))

@@ -146,6 +146,12 @@ class _Project:
     reply: dict = field(default_factory=dict)
 
     @property
+    def name(self) -> str:
+        """What it is called where several answer. A folder can hold a repository of its own name."""
+        name, folder = self.place.name, self.place.parent.name
+        return f"{folder}/{name}" if self.below and name == folder else name
+
+    @property
     def event(self) -> str:
         return self.payload.get("hook_event_name", "")
 
@@ -165,16 +171,16 @@ class _Project:
             raise ConfigError(self.note)
         self.deny = config.unavailable == "deny"
         if self.below and config.verifier and not trusted(self.place):
-            name, folder = self.place.name, self.place.parent
-            self.note = f"Not verified: the verifier of {name} is a command that nobody approved for {folder}. "
+            folder = self.place.parent
+            self.note = f"Not verified: the verifier of {self.name} is a command that nobody approved for {folder}. "
             real = self.place.resolve()  # a link does not approve what it leads to
             both = real.is_relative_to(folder.resolve())
-            self.note += f"To run it, set {TRUST} to {'that folder, or to the one of ' + name if both else real}."
+            self.note += f"To run it, set {TRUST} to {'that folder, or to the one of ' + self.name if both else real}."
             if self.deny:
                 raise ConfigError(self.note)
             config = replace(config, verifier=())
         if self.share > 1:
-            config = replace(config, project=self.place.name)
+            config = replace(config, project=self.name)
         self.session = Session(config, self.payload.get("session_id", ""))
         if self.uncompacted:
             with suppress(OSError):  # it stays on the list then
@@ -310,7 +316,8 @@ class _Project:
 def _turn_to(projects: list[_Project], workspace: Workspace, payload: dict) -> list[str]:
     """Find out which projects an event is about: those that a message names, or else those the agent works in.
 
-    While neither is known a message is for all of them, so that no prompt is missed. Returns those it names.
+    While neither is known a message is for all of them, so that no prompt is missed. The folder that holds them
+    is no choice between them: its own prompts are for every message. Returns those that the message names.
     """
     event = payload.get("hook_event_name")
     named: list[str] = []
@@ -359,7 +366,7 @@ def answer(text: str, settings: Path | None = None) -> dict:
     lost = ""  # why it is not known which projects this is about, which keeps none of them from its answer
     if len(projects) > 1:
         try:
-            named = _turn_to([project for project in projects if not project.lost], workspace, payload)
+            named = _turn_to([each for each in projects if each.below and not each.lost], workspace, payload)
         except Exception as error:
             lost = _WHICH.format(error)
     # Those that want the least go first, so that the room they leave goes to the others.
@@ -387,7 +394,7 @@ def answer(text: str, settings: Path | None = None) -> dict:
     workspace.keep_verifiers(had | {place: config.unavailable for place, config in opened.items() if config.verifier})
     if len(projects) == 1:
         return projects[0].reply
-    reply = _join({project.place.name: project.reply for project in projects})
+    reply = _join({project.name: project.reply for project in projects})
     return reply | {"systemMessage": f"{lost} {reply.get('systemMessage', '')}".strip()} if lost else reply
 
 
