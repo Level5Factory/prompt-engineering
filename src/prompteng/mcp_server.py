@@ -1,0 +1,66 @@
+"""The same tool for any agent that speaks the Model Context Protocol: `prompteng mcp`.
+
+Needs the official SDK, which `pip install 'prompteng[mcp]'` brings.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from mcp.server.mcpserver import MCPServer
+
+from .choose import prepend
+from .config import Config
+from .library import load
+from .session import Session
+
+
+def build(config: Config) -> MCPServer:
+    server = MCPServer("prompteng")
+    session = Session(config, how="call prepend_prompts again with its id in ids")
+
+    @server.tool()
+    def list_prompts() -> list[dict[str, str]]:
+        """List every prompt's id and title. Pass the ids that apply to prepend_prompts."""
+        return [{"id": prompt.id, "title": prompt.title} for prompt in load(config.library)]
+
+    @server.tool()
+    def prepend_prompts(message: str, ids: list[str] | None = None, start: bool = False) -> dict[str, Any]:
+        """Return the message with the prompts that apply to it in front, checked by the verifier.
+
+        Call this before answering a message, and follow the returned text. Without ids the
+        prompts are found by the words of the message; pass ids to choose them yourself. Set start
+        on the first message of a conversation, so that earlier prompts no longer count. When
+        decision is "deny", do not answer the message; when it is "ask", confirm first.
+        """
+        if start:
+            session.forget()
+        chosen, decision = session.before_response(message, use=ids)
+        return {
+            "text": prepend(chosen, message),
+            "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
+            "warning": chosen.warning,
+            **decision.as_dict(),
+        }
+
+    @server.tool()
+    def verify(
+        event: Literal["before-action", "after-action", "after-response"],
+        text: str = "",
+        tool: str = "",
+        input: Any = None,
+        output: Any = None,
+        failed: bool = False,
+    ) -> dict[str, Any]:
+        """Check an action before and after it runs, or a response before it is sent.
+
+        Give tool and input for an action, with output and failed after it, or text for a
+        response. On "deny" do not go ahead; on "ask" confirm with the person first.
+        """
+        if event == "before-action":
+            return session.before_action(tool, input).as_dict()
+        if event == "after-action":
+            return session.after_action(tool, input, output, failed).as_dict()
+        return session.after_response(text).as_dict()
+
+    return server

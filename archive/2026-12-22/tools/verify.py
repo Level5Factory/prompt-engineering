@@ -78,8 +78,8 @@ for f in LIVE:
     if wanted(f): check(os.path.exists(f), f"exists: {f}")
 LIVE_PRESENT = [f for f in LIVE if os.path.exists(f)]  # content loops scan present files; absences are FAILs above
 OWNER_KITS = ['test_protocol_and_criteria.md', 'suite_regression_battery.md']  # owner-facing test artifacts (TL44 names); permanent, not part of the shipped derivation set
-RETIRED_KITS = ['blind_test_packet.md', 'battery_run_kit.md', 'grading_prompt_step1.md', 'grading_prompt_step2.md', 'grade_prompt_stage1.md', 'grade_prompt_stage2.md']  # kit/card names retired by the TL44 rename and the TL48-B3 kickoff retirement (task texts now live in the packet + ops-guide §10): append-only approval bullets and record rows keep them as inert labels; exemption is name-exact and mode-independent (no git needed — copy/run modes resolve identically)
-RETIRED_CARD_RE = re.compile(r'^(?:test_)?generation_prompt_(?:step1_template|step2_[\w\-]+)\.md$')  # the retired per-family run cards, matched by FORM (this source stays family-agnostic — no family names, §0)
+RETIRED_KITS = ['blind_test_packet.md', 'battery_run_kit.md', 'grading_prompt_step1.md', 'grading_prompt_step2.md']  # kit/card names retired by the TL44 rename and the TL48-B3 kickoff retirement (task texts now live in the packet + ops-guide §10): append-only approval bullets and record rows keep them as inert labels; exemption is name-exact and mode-independent (no git needed — copy/run modes resolve identically)
+RETIRED_CARD_RE = re.compile(r'^(?:generation_prompt_step1_template|generation_prompt_step2_[\w\-]+)\.md$')  # the retired per-family run cards, matched by FORM (this source stays family-agnostic — no family names, §0)
 RETIRED_NAMES = ['prompt_template_small.md', 'template_compact_adjudication.md']  # TV-2.0 retirements (TL48-B2): append-only record rows and historical pins legitimately carry the retired names; exemption is name-exact and mode-independent (RETIRED_KITS pattern); workspace mode also resolves them in the version-control history
 WSL_DEC = 'workspace_decisions.md'  # workspace-side decision record (TL42 split): environment/workflow decisions, never inside a ship folder
 if LAYOUT == 'folders':
@@ -133,8 +133,6 @@ for f in LIVE_PRESENT:
         if p.startswith('backups/'): continue  # gitignored regenerable artifact — absent in fresh clones by design
         if p == 'tools/wsctl.sh' and not os.path.exists(p): continue  # workspace-native recorded-state wrapper (TL42 split): never embedded, never shipped in run folders — the label is inert exactly where the file is absent (TD8); where present, the exists-check resolves it and 13b carries accountability
         if GIT and in_hist(p): continue  # a renamed/retired path resolves in the version-control history (TL44 naming round; append-only rows legitimately carry old paths)
-        name = os.path.basename(p)
-        if name in RETIRED_KITS or name in RETIRED_NAMES or RETIRED_CARD_RE.match(name): continue  # same name-exact exemption as check 3: a repository whose history starts after the retirement cannot resolve these paths
         if not GIT: continue  # historical resolution needs git; copy mode degrades to a skip (TD4 policy, same as prompt refs) — workspace mode is the strict authority
         i = t.find(p); ctx = t[max(0, i-90):i+len(p)+40]
         check(any(k in ctx for k in CTX_HIST), f"{f}: live ref {p}", ctx[:100])

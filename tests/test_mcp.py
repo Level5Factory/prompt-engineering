@@ -1,0 +1,45 @@
+"""The official client against `python -m prompteng mcp`, over standard input and output."""
+
+import json
+import os
+import sys
+
+import pytest
+from conftest import sent
+
+from prompteng.cli import main
+
+
+def test_an_agent_can_list_prepend_and_verify(project):
+    pytest.importorskip("mcp")
+    import anyio
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    main(["split", "handbook.md", "--max", "400"])
+
+    async def talk():
+        server = StdioServerParameters(
+            command=sys.executable, args=["-m", "prompteng", "mcp"], cwd=project, env=dict(os.environ)
+        )
+        async with stdio_client(server) as streams, ClientSession(*streams) as client:
+            await client.initialize()
+
+            async def call(name, /, **arguments):
+                result = await client.call_tool(name, arguments)
+                return json.loads(result.content[0].text)
+
+            names = [tool.name for tool in (await client.list_tools()).tools]
+            found = await call("prepend_prompts", message="push this fix to main")
+            named = await call("prepend_prompts", message="The site is down!", ids=["handbook/incidents"])
+            held = await call("verify", event="before-action", tool="Bash", input={"command": "rm -rf /"})
+            await call("prepend_prompts", message="hello", start=True)
+            await call("verify", event="after-response", text="Hello.")
+            return names, found, named, held
+
+    names, found, named, held = anyio.run(talk)
+    assert names == ["list_prompts", "prepend_prompts", "verify"]
+    assert found["prompts"][0]["id"] == "handbook/branches" and found["text"].endswith("push this fix to main")
+    assert [prompt["id"] for prompt in named["prompts"]] == ["handbook/incidents"]
+    assert (held["decision"], held["verified"]) == ("deny", True)
+    assert sent(project)["prompts"] == []
