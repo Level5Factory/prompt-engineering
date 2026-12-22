@@ -362,12 +362,15 @@ def _pieces(
             else:
                 packed.append((leads, start, end))
         result += [((*path, *leads), start, end, settings) for leads, start, end in packed]
-    announced = ""
+    announced, level = "", 0  # what introduces a heading or a label holds for those of its kind beside it
     for child in section.children:
         if child.level >= _ITEM_LEVEL:
             leads = _leads(lines, fenced, begun, child.start)
         else:
-            announced = "" if child.resumed else _announced(lines, fenced, section.start, child) or announced
+            if child.resumed or child.level < level:
+                announced = ""
+            if words := "" if child.resumed else _announced(lines, fenced, section.start, child):
+                announced, level = words, child.level
             leads = (announced,) if announced else ()
         below = path if child.resumed else (*path, *leads, child.title)
         result += _pieces(lines, fenced, child, below, limit, settings, begun if child.resumed else None)
@@ -444,6 +447,7 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
     if always and any(prompt.from_source for prompt in prompts):
         raise LibraryError("--always has no place here: this source has settings, so write always above the headings")
     paths = {prompt.id: folder / (prompt.id.split("/", 1)[1] + ".md") for prompt in prompts}
+    sources = {prompt.source for prompt in prompts}
     old: dict[str, tuple[Prompt, bool]] = {}
     for path in sorted(folder.parent.rglob("*.md")):  # somebody may have put one elsewhere
         if not is_prompt(path):
@@ -456,8 +460,10 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
             if path.parent == folder:
                 raise
             continue  # it may be of another source, and that one says so
-        if path.parent != folder and prompt.id.split("/", 1)[0] != folder.name:
-            continue
+        if prompt.id.split("/", 1)[0] != folder.name and (path.parent != folder or prompt.source not in sources):
+            if path in paths.values():
+                raise LibraryError(f"{path} is in the way: it is {prompt.id}. Split {prompt.source} first")
+            continue  # the split of its own source moves it back
         if prompt.id in old:
             raise LibraryError(f"{path}: the id {prompt.id} is already used by {old[prompt.id][0].path}; delete one of them")
         old[prompt.id] = (prompt, edited)

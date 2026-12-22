@@ -80,6 +80,7 @@ class Chosen:
     ended: tuple[str, ...] = ()  # ids of what it was given for a context that it has left
     missed: str = ""  # values of the context that no prompt is for, and those that there are
     unnamed: str = ""  # contexts that prompts are for and the settings do not name
+    phrased: tuple[str, ...] = ()  # ids of those for a context whose phrase the message says
 
     @property
     def warning(self) -> str:
@@ -172,6 +173,7 @@ def choose(
     ]
     taken = {choice.prompt.id for choice in picked}
     by_id = {prompt.id: prompt for prompt in prompts}
+    phrased: list[str] = []
     if use is not None:
         if unknown := [name for name in asked if name not in by_id]:
             raise LibraryError(f"no prompt named {', '.join(unknown)}")
@@ -183,7 +185,11 @@ def choose(
         said = {name: values for name, values in context.items() if values}
         for prompt in prompts:
             phrase = next((phrase for phrase in prompt.when if _holds(words, phrase)), None)
-            if phrase is not None and prompt.id not in taken and fits(prompt.where, said) is not False:
+            if phrase is None or fits(prompt.where, said) is False:
+                continue
+            if prompt.where:
+                phrased.append(prompt.id)
+            if prompt.id not in taken:
                 found.append(Choice(prompt, f'the message says "{phrase}"'))
         by_phrase = {choice.prompt.id for choice in found}
         # Out of its context a prompt can mislead, so there it takes a phrase and not only shared words.
@@ -214,6 +220,7 @@ def choose(
             tuple(again),
             tuple(ended),
             slip,
+            phrased=tuple(phrased),
         )
 
     room = limit

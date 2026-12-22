@@ -68,13 +68,14 @@ def _paths(text: str, folder: Path) -> set[str]:
 
 
 class Workspace:
-    """The session's projects: its own folder, or else those right below it, and those that had a verifier.
+    """The session's projects: its own folder, or else those right below it.
 
     The agent can fetch any repository later. What is in that one is no instruction to it, and to
     approve the folder that holds them all does not approve that one. Naming its own folder does.
     So a file of JSON lines keeps which were there when the session began. It is only ever added
     to, and also says in which of them the agent works, and which had a verifier. A session that
     began in a project stays with that one, as another branch can take its settings away for a while.
+    One that began above several stays with those, and settings that appear above them come in addition.
     """
 
     def __init__(self, folder: Path, payload: dict, settings: Path | None = None) -> None:
@@ -121,17 +122,16 @@ class Workspace:
 
     def _find(self) -> list[Path]:
         folder = self.folder
-        if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY):
-            if self._known is None:
-                self._known = _OWN
-                self._keep(self._known)
-            return [folder, *(Path(place) for place in self.had if place != str(folder))]
+        own = [folder] if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY) else []
+        if own and self._known is None:
+            self._known = _OWN
+            self._keep(self._known)
         if self._known == _OWN:
-            return []
+            return own
         if folder == Path.home().resolve():
-            return []  # not a place for one session's repositories, and some systems guard what is in it
+            return own  # not a place for one session's repositories, and some systems guard what is in it
         if not os.access(folder, os.R_OK | os.X_OK):
-            return []  # removed since the session began, or closed to us
+            return own  # removed since the session began, or closed to us
         below = (child for child in sorted(folder.iterdir()) if os.access(child, os.R_OK | os.X_OK) and child.is_dir())
         found = [child for child in below if _uses_prompteng(child)]
         if not self._file:
@@ -139,7 +139,7 @@ class Workspace:
         if self._known is None:
             self._known = [place.name for place in found]
             self._keep(self._known)
-        return [place for place in found if place.name in self._known or place.resolve() in _approved()]
+        return own + [place for place in found if place.name in self._known or place.resolve() in _approved()]
 
     def at_work(self) -> list[str]:
         """The names of the projects that the agent works in, as far as that is known."""
@@ -155,8 +155,7 @@ class Workspace:
 
     def keep_uncompacted(self, opened: Iterable[str], compacted: bool) -> None:
         """Remember which projects have not been told that the agent has only a summary of what they gave it."""
-        own = [self._settings or self.folder] if self._settings or self._known == _OWN else []
-        every = own or [self.folder / name for name in self._known or ()]
+        every = [self._settings or self.folder, *(self.folder / name for name in self._known or ())]
         left = {*self.uncompacted, *(str(place) for place in every if compacted)}.difference(opened)
         if left != set(self.uncompacted):
             self._keep({"uncompacted": sorted(left)})

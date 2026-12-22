@@ -500,24 +500,31 @@ def test_a_project_that_gets_its_settings_later_is_checked_beside_the_one_below_
     assert output["permissionDecision"] == "deny" and output["permissionDecisionReason"].startswith("app: ")
 
 
-def test_settings_that_appear_above_repositories_without_a_verifier_count_at_once(hook, workspace):
+def test_settings_that_appear_above_the_repositories_hide_none_of_them(hook, workspace, capsys):
     where = {"cwd": str(workspace)}
-    for name in ("app", "site"):
-        (workspace / name / "prompteng.toml").unlink()
+    (workspace / "site" / "prompteng.toml").unlink()  # it has only prompts
     hook("SessionStart", source="startup", **where)
     (workspace / "prompteng.toml").write_text("")
     (workspace / "prompts").mkdir()
-    assert hook("UserPromptSubmit", prompt="push to main", **where) == {}
-    (workspace / "prompteng.toml").unlink()
-    assert "Push app to a branch" in str(hook("UserPromptSubmit", prompt="push to main", **where))
-
-
-def test_settings_that_appear_above_the_repositories_replace_none_of_them(hook, workspace):
-    where = {"cwd": str(workspace)}
-    hook("SessionStart", source="startup", **where)
-    (workspace / "prompteng.toml").write_text("")
+    text = hook("UserPromptSubmit", prompt="push to main", **where)["hookSpecificOutput"]["additionalContext"]
+    assert "Push app to a branch" in text and "Push site to a branch" in text
     assert hook("PreToolUse", **bash("ls"), **where) == {} == hook("Stop", last_assistant_message="Done.", **where)
-    assert sent(workspace / "app")["event"] == sent(workspace / "site")["event"] == "turn-end"
+    assert sent(workspace / "app")["event"] == "turn-end"
+    # The agent can read the prompts of that one by its folder, as it is told to.
+    capsys.readouterr()
+    assert main(["--config", str(workspace / "site"), "list"]) == 0
+    assert "Push site" not in (said := capsys.readouterr().out) and "guide/guide-of-site" in said
+
+
+def test_settings_that_appear_above_a_repository_leave_closed_what_it_closed(hook, workspace, monkeypatch):
+    where = {"cwd": str(workspace)}
+    monkeypatch.setenv("PROMPTENG_TRUST", str(workspace / "app"))
+    settings(workspace / "site", unavailable="deny")  # and nobody approved its verifier
+    hook("SessionStart", source="startup", **where)
+    for _ in range(2):
+        output = hook("PreToolUse", **bash("ls"), **where)["hookSpecificOutput"]
+        assert output["permissionDecision"] == "deny" and output["permissionDecisionReason"].startswith("site: ")
+        (workspace / "prompteng.toml").write_text("")
 
 
 def test_settings_that_break_while_the_session_runs_leave_closed_what_they_closed(hook, project):
@@ -982,12 +989,19 @@ def test_what_waited_for_a_stage_that_has_ended_does_not_come(hook, workspace):
     assert "Read it." in text and "Build it." not in text
 
 
-def test_what_a_phrase_brought_in_waits_also_when_its_stage_has_ended(hook, workspace):
+@pytest.mark.parametrize(
+    "messages",
+    [
+        ("STAGE: build\n\nGo on with the app.", "STAGE:\n\nRoll back the app."),
+        ("STAGE: build\n\nRoll back the app.", "STAGE:\n\nGo on with the app."),
+    ],
+)
+def test_what_a_phrase_brought_in_waits_also_when_its_stage_has_ended(hook, workspace, messages):
     guide = "# Guide\n\n<!-- prompt: stage=build when=\"roll back\" -->\n## Rolling back\n\nTake the last tag."
     (workspace / "site" / "prompteng.toml").write_text('[context]\nstage = "STAGE"\n')
     (workspace / "site" / "steps.md").write_text(guide)
     main(["--config", str(workspace / "site"), "split", str(workspace / "site" / "steps.md")])
-    for message in ("STAGE: build\n\nGo on with the app.", "STAGE:\n\nRoll back the app."):
+    for message in messages:
         hook("UserPromptSubmit", prompt=message, cwd=str(workspace))
     text = str(hook("PostToolUse", **bash("ls site"), tool_response="", cwd=str(workspace)))
     assert "Take the last tag." in text
@@ -996,10 +1010,12 @@ def test_what_a_phrase_brought_in_waits_also_when_its_stage_has_ended(hook, work
 def test_a_session_that_is_resumed_after_a_long_time_keeps_what_every_repository_gave(hook, told, workspace, tmp_path):
     assert told("UserPromptSubmit", prompt="push to main") == ["app", "site"]
     told("PreToolUse", **bash("ls"))
-    for file in (tmp_path / "state" / "prompteng").iterdir():
+    unused = tmp_path / "state" / "prompteng" / "of-another-session.jsonl"
+    unused.write_text("")
+    for file in unused.parent.iterdir():
         os.utime(file, (0, 0))
     hook("SessionStart", source="resume", cwd=str(workspace))
-    assert told("UserPromptSubmit", prompt="push to main") == []
+    assert told("UserPromptSubmit", prompt="push to main") == [] and not unused.exists()
 
 
 def test_what_approves_a_repository_behind_a_link_is_said(hook, workspace, tmp_path, monkeypatch):

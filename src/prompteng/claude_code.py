@@ -158,7 +158,7 @@ class _Project:
         if self.session:
             return self.session
         self.deny = self.had == "deny"  # until its settings can be read
-        config = None if self.lost else named(self.place)
+        config = None if self.lost else named(self.place, above=not self.below)
         if self.had and not (config and config.verifier):
             self.gone, self.note = True, _GONE.format(self.place) + (_IT_ENDED if self.anew else _HOW_IT_ENDS)
         if not config or self.gone and self.deny and self.event != "SessionStart":  # that one holds nothing back

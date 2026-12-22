@@ -134,7 +134,10 @@ def holds_prompts(folder: Path) -> bool:
 
 def load_file(path: Path) -> tuple[Prompt, bool]:
     """Read one prompt, and whether its body was edited since it was split."""
-    text = path.read_text(encoding="utf-8-sig")
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise LibraryError(f"{path}: {error}") from error
     if not text.startswith("+++\n") or "\n+++\n" not in text[3:]:
         raise LibraryError(f"{path}: no front matter between +++ lines")
     head, body = text[4:].split("\n+++\n", 1)

@@ -244,6 +244,16 @@ def test_what_is_long_unused_is_cleared_away(project, session, tmp_path):
     assert not old.exists() and new.exists()
 
 
+def test_what_is_in_force_already_is_not_written_again(project, session):
+    prompts = load(project / "prompts")
+    for _ in range(2):
+        again = Session(find(project), "s1")
+        again.give(prompts)
+        size = again._file.stat().st_size
+    Session(find(project), "s1").give(prompts)
+    assert again._file.stat().st_size == size
+
+
 def test_the_verifier_is_told_where_a_prompt_that_moved_stands_now(project, session):
     session.before_response("push this fix to main")
     before = {prompt["id"]: prompt["lines"] for prompt in sent(project)["prompts"]}

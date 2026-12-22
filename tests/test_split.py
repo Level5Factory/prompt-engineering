@@ -370,6 +370,9 @@ def test_no_item_loses_the_words_that_forbid_it(text):
         f"**Don't:**\n\n```\ndrop\n\n# {WORDS}\n```\n\nRun the tests. {WORDS}\n\n- Push. {WORDS}\n- Tag. {WORDS}",
         f"**Never** drop it. {WORDS}\n\n- **Tests.** Run the tests. {WORDS}\n- **Pushing.** Push. {WORDS}",
         f"Never run this:\n\n```\ndrop {WORDS}\n```\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"Never do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"Never do these:\n\n#### Drop\n\nIt {WORDS}\n\n### Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"In any order:\n\n**Drop.** It {WORDS}\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"These may come in any order:\n\n## Tests\n\nRun the tests. {WORDS}\n\n## Pushing\n\nPush. {WORDS}",
     ],
 )
@@ -403,6 +406,29 @@ def test_a_prompt_whose_file_somebody_moved_goes_back_with_its_settings(project,
     assert tone.when == ("wording",) and tone.path == str(path) and not moved.exists()
     shutil.copy(path, moved)
     assert main(["split", "handbook.md"]) == 2
+
+
+@pytest.mark.parametrize("place, waits", [("mine.md", 0), ("tone.md", 2)])
+def test_a_prompt_among_those_of_another_source_goes_back_with_its_own(project, capsys, place, waits):
+    main(["split", "handbook.md", "--max", "400"])
+    (project / "notes.md").write_text("# Notes\n\nWrite them down.")
+    main(["split", "notes.md"])
+    path, moved = project / "prompts" / "notes" / "notes.md", project / "prompts" / "handbook" / place
+    path.write_text(path.read_text().replace("when = []", 'when = ["wording"]'))
+    path.rename(moved)
+    assert main(["split", "handbook.md"]) == waits and moved.exists()
+    assert "Split notes.md first" in capsys.readouterr().err or not waits
+    assert main(["split", "notes.md"]) == 0 == main(["split", "handbook.md"]) == main(["split", "--check"])
+    assert 'when = ["wording"]' in path.read_text() and "notes/notes" not in moved.parent.joinpath("tone.md").read_text()
+
+
+def test_two_prompts_whose_files_were_swapped_go_back(project):
+    main(["split", "handbook.md", "--max", "400"])
+    one, two = (project / "prompts" / "handbook" / f"{name}.md" for name in ("tone", "branches"))
+    before = one.read_text(), two.read_text()
+    one.write_text(before[1])
+    two.write_text(before[0])
+    assert main(["split", "handbook.md"]) == 0 and (one.read_text(), two.read_text()) == before
 
 
 @pytest.mark.parametrize("text", ["", "\n\n", "---\nname: x\n---\n"])

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .context import NAME
+from .library import holds_prompts
 from .message import Way, way
 
 FILE = "prompteng.toml"
@@ -81,9 +82,19 @@ def read(path: Path) -> Config:
         raise
 
 
-def named(path: Path) -> Config:
-    """The settings that `--config` names, by their file or by the project's folder."""
-    return replace(find(path) if path.is_dir() else read(path), given=str(path.resolve()))
+def named(path: Path, above: bool = False) -> Config:
+    """The settings that `--config` names, by their file or by the project's folder.
+
+    A folder with prompts of its own is a project of its own, also without settings. With `above` those of a
+    folder above it count for it all the same, as for a session that begins there.
+    """
+    path = path.resolve()
+    if not path.is_dir():
+        return replace(read(path), given=str(path))
+    config, own = find(path), path / DEFAULT_LIBRARY
+    if not above and config.root != path and own not in config.libraries and holds_prompts(own):
+        config = Config(path, (own,))
+    return replace(config, given=str(config.root))
 
 
 def _parse(path: Path, text: str) -> Config:

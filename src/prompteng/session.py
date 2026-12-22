@@ -394,7 +394,7 @@ class Session:
         self.accept(replace(chosen, used=(), before=()), sure=False, message=message)
         # What applies here by itself needs no waiting. It comes in any case, if it still applies then.
         found = [choice for choice in (*chosen.used, *chosen.before, *chosen.left_out) if not choice.must]
-        self._wait([choice.prompt.id for choice in found], earlier)
+        self._wait([choice.prompt.id for choice in found], chosen.phrased, earlier)
 
     def _wait(self, *names: Iterable[str]) -> None:
         self.waiting = list(dict.fromkeys(chain(*names)))

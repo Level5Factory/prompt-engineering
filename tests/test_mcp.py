@@ -67,8 +67,9 @@ def test_an_agent_can_list_prepend_and_verify(project):
             assert sent(project)["session"] == "helper"
             await call("prepend_prompts", message="hello", start=True)
             await call("verify", event="after-response", text="Hello.")
-            next((project / "prompts").rglob("*.md")).write_bytes(b"+++\nid = '\xff'\n")
-            assert "utf-8" in (await client.call_tool("list_prompts", {})).content[0].text
+            damaged = next((project / "prompts").rglob("*.md"))
+            damaged.write_bytes(b"+++\nid = '\xff'\n")
+            assert f"{damaged}: 'utf-8'" in (await client.call_tool("list_prompts", {})).content[0].text
             return names, found, named, held, night, other, heard
 
     names, found, named, held, night, other, heard = anyio.run(talk)
