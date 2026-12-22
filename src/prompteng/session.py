@@ -77,7 +77,7 @@ def _same(entry: dict, prompt: Prompt) -> bool:
 
 
 class Session:
-    """Without a name nothing is kept between processes, which suits a long-lived one.
+    """Without a name nothing is kept between processes, and with `keep=False`, which suits a long-lived one.
 
     A prompt stays in force for the whole session, because the agent still has it in front
     of it: "yes, go ahead" must not lift the rule that made the agent ask. Only one that is for
@@ -88,7 +88,7 @@ class Session:
     side by side cannot undo each other.
     """
 
-    def __init__(self, config: Config, name: str = "", how: str = "") -> None:
+    def __init__(self, config: Config, name: str = "", how: str = "", keep: bool = True) -> None:
         self.config = config
         self.name = name
         program, session = _command(config, name)
@@ -100,7 +100,7 @@ class Session:
         self._asked: set[str] = set()  # those that it was given in spite of this context
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
-        self._file = state_file(name, str(config.root)) if name else None
+        self._file = state_file(name, str(config.root)) if name and keep else None
         if self._file and self._file.is_file():
             for line in self._file.read_text(encoding="utf-8").splitlines():
                 try:
@@ -213,7 +213,8 @@ class Session:
         given = {choice.prompt.id for choice in (*chosen.used, *chosen.before)}
         ended = tuple(name for name in dict.fromkeys(chosen.ended) if name not in given)
         # A shared library can have more contexts than this project. Their prompts still come by a phrase or `always`.
-        unnamed = ", ".join(sorted(named - config.contexts.keys()))
+        # That is said until the session has its first prompts, and not with every message after them.
+        unnamed = "" if self._last else ", ".join(sorted(named - config.contexts.keys()))
         # What is not recognised is said once, and not with every message after it.
         return replace(chosen, ended=ended, unnamed=unnamed, missed=chosen.missed if context != self.context else "")
 

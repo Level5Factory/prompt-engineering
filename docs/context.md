@@ -15,7 +15,7 @@ role = "ROLE"
 situation = { label = "SITUATION", within = ["stage", "role", "task"] }
 ```
 
-`within` names what a value belongs to: when the stage, the role or the task becomes another one, the situation ends with it, unless it is given again. So nobody goes on with the instructions for a failure that is over. An empty label means that no line of a message gives it. Names are in lower case, and a name that is not listed here is refused wherever it is used, so a slip does not go unseen.
+`within` names what a value belongs to: when the stage, the role or the task becomes another one, the situation ends with it, unless it is given again. So nobody goes on with the instructions for a failure that is over. An empty label means that no line of a message gives it. Names are in lower case, and one that is not listed here is refused in the comments below, on the command line and over MCP, so a slip does not go unseen.
 
 ## 2. Say what each section is for
 
@@ -39,7 +39,7 @@ Put one comment right above a heading of your guide:
 
 A section below takes over the settings of the one above it and can change them. Only `always` cannot be taken back below, so give it to the sections that need it. A value with spaces needs quotes. The comment is removed from the prompt.
 
-Then run `prompteng split` as usual. If a file has such comments, they decide everything. What you set by hand in its prompts is not kept, and `split` says what it was.
+Then run `prompteng split` as usual. If a file has such comments, they decide everything. What you set by hand in its prompts is not kept, and `split` says what it was. `split --always` is refused for such a file.
 
 ## 3. Give the context
 

@@ -14,7 +14,7 @@ from prompteng.choose import choose, render
 from prompteng.cli import main
 from prompteng.config import ConfigError, find
 from prompteng.context import fits, follow, from_message
-from prompteng.library import Prompt, load
+from prompteng.library import LibraryError, Prompt, load
 from prompteng.session import Session
 
 PLAYBOOK = Path(__file__).parent.parent / "examples" / "playbook"
@@ -138,6 +138,21 @@ def test_a_source_that_has_settings_decides_them_all(playbook, capsys):
     assert 'set by hand in guide/two is not kept: when="ship it". Now: nothing' in capsys.readouterr().out
 
 
+def test_always_is_said_above_the_headings_where_the_source_has_settings(playbook, capsys):
+    source = f"# Guide\n\n<!-- prompt: role=builder -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
+    two = split(playbook, source)["two"]
+    assert main(["split", "guide.md", "--always", "two"]) == 2
+    assert "write always above the headings" in capsys.readouterr().err
+    assert two in load(playbook / "prompts")
+
+
+def test_a_context_that_no_settings_could_name_is_refused_in_a_prompt(playbook):
+    file = playbook / "prompts" / "playbook" / "commits.md"
+    file.write_text(file.read_text().replace("always = false", 'always = false\nfor = { "my stage" = ["x"] }'))
+    with pytest.raises(LibraryError, match="for must name contexts"):
+        load(playbook / "prompts")
+
+
 @pytest.mark.parametrize(
     "by_hand, said",
     [
@@ -227,6 +242,8 @@ def test_prompts_for_a_context_that_the_settings_do_not_name_are_told_and_stop_n
     chosen = session.choose("One test fails", context=BUILDER)
     assert "are for situation, task, which [context] in prompteng.toml does not name" in chosen.warning
     assert {"in-every-step", "builder", "a-test-fails"} <= set(used(chosen))
+    session.accept(chosen)
+    assert session.choose("hello").warning == ""  # said once
     listed = hook("SessionStart", source="startup")["hookSpecificOutput"]["additionalContext"]
     assert "for a certain stage or role," in listed and "\ntask: " not in listed
 

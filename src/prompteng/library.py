@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .context import Where
+from .context import NAME, Where
 
 SEPARATOR = " > "  # between the headings in a title
 
@@ -156,7 +156,8 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
     if not all(isinstance(phrase, str) and phrase.strip() for phrase in when):
         raise LibraryError(f"{path}: when must be a list of words or phrases")
     if not all(
-        isinstance(values, list) and values and all(isinstance(v, str) for v in values) for values in where.values()
+        NAME.fullmatch(name) and isinstance(values, list) and values and all(isinstance(v, str) for v in values)
+        for name, values in where.items()
     ):
         raise LibraryError(f'{path}: for must name contexts with lists of values, as in {{ stage = ["2.3"] }}')
     prompt = Prompt(

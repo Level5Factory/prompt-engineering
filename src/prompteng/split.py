@@ -352,6 +352,8 @@ def _set_by_hand(prompt: Prompt) -> dict[str, Any]:
 
 def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Changes:
     """Compare a fresh split with the folder. Settings made by hand there are kept, unless the source has its own."""
+    if always and any(prompt.from_source for prompt in prompts):
+        raise LibraryError("--always has no place here: this source has settings, so write always above the headings")
     paths = {prompt.id: folder / (prompt.id.split("/", 1)[1] + ".md") for prompt in prompts}
     old: dict[str, tuple[Prompt, bool]] = {}
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:

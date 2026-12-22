@@ -16,7 +16,11 @@ def test_an_agent_can_list_prepend_and_verify(project):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
-    (project / "handbook.md").open("a").write("\n<!-- prompt: role=night-shift -->\n## At night\n\nWake nobody.\n")
+    (project / "handbook.md").open("a").write(
+        "\n<!-- prompt: role=night-shift -->\n## At night\n\nWake nobody.\n\n## List\n"
+    )
+    long = "\n<!-- prompt: role=night-shift -->\n### Rooms\n\n" + "word " * 2000
+    (project / "handbook.md").open("a").write(long)
     with (project / "prompteng.toml").open("a") as file:
         file.write('[context]\nrole = "ROLE"\n')
     main(["split", "handbook.md", "--max", "400"])
@@ -40,6 +44,7 @@ def test_an_agent_can_list_prepend_and_verify(project):
             other = await call("prepend_prompts", message="hello", context={"role": "night-shift"}, agent="helper")
             await call("verify", event="before-action", tool="Bash", input={"command": "ls"}, agent="helper")
             heard = [prompt["id"] for prompt in sent(project)["prompts"]]
+            assert sent(project)["session"] == "helper"
             await call("prepend_prompts", message="hello", start=True)
             await call("verify", event="after-response", text="Hello.")
             return names, found, named, held, night, other, heard
@@ -50,5 +55,8 @@ def test_an_agent_can_list_prepend_and_verify(project):
     assert [prompt["id"] for prompt in named["prompts"]] == ["handbook/incidents"]
     assert [prompt["id"] for prompt in night["prompts"]] == ["handbook/at-night"]
     assert [prompt["id"] for prompt in other["prompts"]] == heard == ["handbook/at-night"]
+    asked = "did not fit: handbook/rooms. Before you go on, call prepend_prompts again with its id in ids"
+    assert f"{asked}." in night["text"] and f"{asked} and agent='helper'." in other["text"]
     assert (held["decision"], held["verified"]) == ("deny", True)
     assert sent(project)["prompts"] == []
+    assert not (project.parent / "state").exists()  # what one process knows of its agents ends with it

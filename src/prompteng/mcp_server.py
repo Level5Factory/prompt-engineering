@@ -23,7 +23,9 @@ def build(config: Config) -> MCPServer:
     def of(agent: str) -> Session:
         """Several agents can share this process, such as an agent and its subagents."""
         if agent not in sessions:
-            sessions[agent] = Session(config, how="call prepend_prompts again with its id in ids")
+            who = f" and agent={agent!r}" if agent else ""
+            how = f"call prepend_prompts again with its id in ids{who}"
+            sessions[agent] = Session(config, agent, how, keep=False)
         return sessions[agent]
 
     @server.tool()
