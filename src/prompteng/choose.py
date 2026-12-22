@@ -242,6 +242,8 @@ def choose(
             named = Chosen.named  # there is room again
         else:
             break
+    place = {choice.prompt.id: index for index, choice in enumerate(picked + found)}
+    used.sort(key=lambda choice: place[choice.prompt.id])  # what always applies first, also if others were asked for
     return result()
 
 
@@ -250,23 +252,40 @@ def _some(names: Sequence[str], most: int) -> str:
     return ", ".join([*names[:most], *more])
 
 
-def render(chosen: Chosen) -> str:
-    """The block that goes in front of a message; empty when nothing applies."""
+@dataclass(frozen=True)
+class Parts:
+    """The text for a message in the order in which it changes. Joined, the three are the whole text.
+
+    A model that has read a text before can go on from the first place where a new one differs. So
+    what is the same for every message comes first, then what is the same in one context.
+    """
+
+    always: str = ""
+    context: str = ""
+    message: str = ""
+
+
+def divide(chosen: Chosen, message: str = "") -> Parts:
+    """The prompts that apply to a message, and the message exactly as it was behind them."""
     if not any((chosen.used, chosen.left_out, chosen.before, chosen.ended, chosen.missed)):
-        return ""
+        return Parts(message=message)
 
     def tag(name: str, **attributes: str) -> str:
         return "<" + " ".join([name, *(f'{key}="{escape(value)}"' for key, value in attributes.items() if value)]) + ">"
 
-    parts = [tag("prompts", project=chosen.project, context=describe(chosen.context))]
-    for choice in chosen.used:
-        prompt = choice.prompt
+    def write(prompt: Prompt) -> str:
         # The headings above the text, without the one that it starts with.
         first = prompt.body.partition("\n")[0]
         own = first.strip("# ").rstrip(": ") if first.startswith("#") else ""
         above = [part for part in prompt.title.split(SEPARATOR) if part.rstrip(": ") != own]
         opening = tag("prompt", id=prompt.id, kind=prompt.kind, under=SEPARATOR.join(above))
-        parts.append(f"{opening}\n{prompt.body}\n</prompt>")
+        return f"{opening}\n{prompt.body}\n</prompt>"
+
+    always = [tag("prompts", project=chosen.project)]
+    here = [f"Context: {escape(described)}"] if (described := describe(chosen.context)) else []
+    parts: list[str] = []
+    for choice in chosen.used:
+        (parts if not choice.must else here if choice.prompt.where else always).append(write(choice.prompt))
     if chosen.missed:
         parts.append(f"No prompt is for {chosen.missed}. Check it, and ask if you cannot tell.")
     if len(chosen.before) > len(chosen.again):
@@ -282,10 +301,19 @@ def render(chosen: Chosen) -> str:
     if names := ", ".join([choice.prompt.id for choice in chosen.left_out if not choice.must][: chosen.named]):
         parts.append(f"Also relevant, not included: {names}." + ("" if needed else f" To read one, {chosen.how}."))
     parts.append("</prompts>")
-    return "\n".join(parts)
+    first, second = ("".join(f"{line}\n" for line in lines) for lines in (always, here))
+    return Parts(first, second, "\n".join(parts) + (f"\n\n{message}" if message else ""))
+
+
+def _whole(parts: Parts) -> str:
+    return parts.always + parts.context + parts.message
+
+
+def render(chosen: Chosen) -> str:
+    """The block that goes in front of a message; empty when nothing applies."""
+    return _whole(divide(chosen))
 
 
 def prepend(chosen: Chosen, message: str) -> str:
     """The message exactly as it was, after the prompts that apply to it."""
-    block = render(chosen)
-    return f"{block}\n\n{message}" if block else message
+    return _whole(divide(chosen, message))

@@ -428,7 +428,7 @@ def test_the_headings_above_a_prompt_do_not_repeat_its_own(playbook):
 def test_what_did_not_fit_can_be_read_by_its_id():
     full = len(render(choose(RULES[:2], "")))
     assert used(choose(RULES, "", budget=full + 200)) == ["one", "two"]
-    assert used(choose(RULES, "", budget=full + 200, use=["x/three"])) == ["three", "one", "two"]
+    assert used(choose(RULES, "", budget=full + 200, use=["x/three"])) == ["one", "two", "three"]
     # Also those that are longer than the whole budget, and without the others going for them.
     found = Prompt("x/four", "Four", "x.md", (1, 1), "Four. " * 60)
     for budget in 1, 100:
@@ -529,7 +529,7 @@ def test_a_new_stage_keeps_the_role_and_an_empty_value_ends_one(session, playboo
     session.before_response("SITUATION: tests-fail\n\nGo on.")
     chosen, _ = session.before_response("hello", context={"situation": ()})
     assert "No longer applies: playbook/a-test-fails." in render(chosen)
-    assert '<prompts context="stage=review role=builder">' in render(chosen)
+    assert "\nContext: stage=review role=builder\n" in render(chosen)
     assert open_session(playbook).context == {"stage": ("review",), "role": ("builder",), "situation": ()}
 
 

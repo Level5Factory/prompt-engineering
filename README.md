@@ -76,6 +76,8 @@ Without the plugin, put the events of [`hooks/hooks.json`](hooks/hooks.json) in 
 
 `prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and each prompt is given once and the verifier is told which were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
 
+If your program calls a model itself, [the guide to caching](docs/caching.md) says where the cache can end.
+
 ## The prompts
 
 Each is a Markdown file in `prompts/`, to be committed with the project:
