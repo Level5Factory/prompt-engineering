@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:987b54b95b7a52b70e1a6e3ef7e508385c586eb1550d4d254041b2665ca9b6d9",
+  "claims": [
+    {
+      "id": "claim_b9238f3be33c4431a38e324adc9e3d84",
+      "statement": "A Session chooses the prompts for a message, asks the verifier about both, and puts the prompts in force unless the answer is deny.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L303-L311",
+          "version": "repo-lines-v1:sha256:9ce3584b44b60811de2fe6b46458b95282444d2aaf6eb97c168b85d16d1f37cd:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBkMmM5OWI3MjU0YWU5ZTUwMTY0OTgwM2JjYTc5ZGRiNDE1OGJjYjg0OWY5NjliOWY2YjUxZmQzNTdlMjdmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDhhMWQ1OTQ5N2M1MDlkNThiYWUyOTA2OTY5ZGQ3ZjE3MTc1NTY1ZGNmOTA0MzQzYjkwOWMwNzM3MzBkMGRjZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzg2YTcyODJkZTk2ZTg5ODhmNjQ2MGU5YjQxZDAyMzNkN2U4NWVjYmE3M2EwNWNjNmQ1MTM0M2JlYzZmYzkyMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmQwOWQ5ODQ3OTIwZTUxN2ZlNDliMWYyNjc3ZGNjNTZlN2NjNjYwNzI4ZGM3NGU5OTg4NDMzMzIwYmNlMjBmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_184656fe794a4af994b7937ec0e05523",
+      "statement": "Without a verifier a step is allowed and counts as not verified.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L326-L327",
+          "version": "repo-lines-v1:sha256:a1a3f6e59a5c41e22a9c425516955c1339e5a180570ca9892f7c2418511a72a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZiNDgxYTg3YWZkNzFkMjMzNDc5MTNlOWMyODhiNGVjYmE0ZjdiNGFmZmNlM2EwZjg2ZWQ3YmY3ZTQzZWRjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI5ZjIzNzIxMTI3Yjg5NDQwZGI2YTQzYTA3OWE5MDU2NWQ4MzRjM2UxMTgwY2RiOGQ2NWVkNDBmY2U2MmEyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGJmMzRmYmFmYzEyNzU2ODc1NDU5MjZjOGQ1YjAzODJjNmRiNWVhMDJkZTYwMjM4YTkxNTZjNTM0MmQzN2E4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGMxMzliNTZhMDU1NGY0N2Q5YjlmMWNhMDA1ZmRhMTVmOGEwYWQ5NTYxNjgzN2YzYjBiOTdlNjBiMmQ4YjA1YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c9c266bb26ad43be953962693013fbda",
+      "statement": "Prompts that an agent names by id take the place of those that the words of the message would bring in.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/choose.py#L169-L186",
+          "version": "repo-lines-v1:sha256:2a79396ce013680b7ca381d128238096768404c187e534957d4431d170267f79:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiNDBkMjI2ZGY3Y2JjOGNmMDdlZWRjOTM1MWY0Mzk2NjEzNmNjZTRmNWFhMjJmZDE1ZDAzYTk5Nzc1ZjdkNTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZjI1MDZkZGFjYmI1Mzg0OTc1ZTZiYzY0ZTNiMDE2OGQ3N2U0M2JkMjZiMTg0MWQ2ZTMwM2E1MzIzN2RmYzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2NDZmMTE5YjU0MDU4Mjk1ODY1MzZlMWViMjkxYjk5NDJlYmNmZDA3NjA3M2I3YzY5Y2U3NjAwMzIxODM4NmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzMTljMWIxNzYxZTg4NTkyYWM0MGZjNWM1MGY0OGIwNTA5NmVhN2VjMzg4YTgyZGRlZDlkNDlmNjM2MTBhODMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-22T14:55:22.155Z"
+  }
+}

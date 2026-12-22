@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:bb4465300f86e3c853292985b299e4bcfd0a47f270a6fe0450eafd511f1021bd",
+  "claims": [
+    {
+      "id": "claim_b6f7b3008d13466da73fe79d1117e042",
+      "statement": "The tests use a stand-in verifier that is a real program. It keeps the last event, and certain words make it deny, ask, warn or fail.",
+      "evidence": [
+        {
+          "resource": "repo://tests/conftest.py#L7-L44",
+          "version": "repo-lines-v1:sha256:4e904fe2842e21028fdce713cbd4af14f79c3ec2d2c6d907100f924a1793a2fe:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyNWZmZGZiNDM5MGRkMTYyZGRhNTY2NDgwZWZkYmM0NTdiYTZiMmJlZjUxMTdmMmQ2ZTlkMzc3N2EwZGI1MDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMjBjN2U1NTFmOTI3NDA5NDFlZTQ1OGI0NDUxZWU3ZDc0NjE5ZWEzYmY0MDRiZDBmOGNlYTFhNGMyY2UzZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmNjljNDA0MGQ4NDZhZWEzODhlYTU2NGIzYjI3NTAzMGU1OTg3MTMwMDE1YzUzOTg5MDM4MGNjNDNjODI0YmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmNGY1Y2JlYTFmMDY0YTlhYTQ4ZDU4MGZmMTg5YWQ2NzJlMjk2MzNiODA1ZmZiNjkyMTNkNjkwYjllOGJhNTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5e3b23db8f274a2b9f59d4914ed347fc",
+      "statement": "Splitting is tested on 200 made-up files at four limits.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_split.py#L34-L44",
+          "version": "repo-lines-v1:sha256:149ab536edb7b9b11dffa97ef5f1a264b2f92d5b903ba1593f0a28db20f7bf29:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2NmZjNiMjdkNGI4NGVlNGNiZDAzZWM3MzM1M2ZjMjVlMWE3MjhlMmRkMzQzZjFkMDg4NzU0YTc2N2Q3MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2Nzk1NDZkZGQ1YTMwMjU0MmU3N2IyODY2ZDY1OWE1Y2U1MjI4YTc4ZjA0ZjY3NTdjMWU3MDBkYjhhOTM4NTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNTIyN2Y1YTAxZjFlMTRmMzI4Y2ZkYjVlYWNhODg4ZDQzMThhNGQzMmU4MWYwYjIwZDM2ODk5NDVlOThiMWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwNmRlOTY0OTgyM2Y2MGRlNTU1ODZlM2U4YTk1MmRhYzViOTYxNDlhYTlhOWFkOGM3Yzk2MmM5MDAyMzg3MzQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a29c304216004086af2deb9977c82477",
+      "statement": "Settings and marked headings that the README and the guides show are tested as they are.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_context.py#L262-L281",
+          "version": "repo-lines-v1:sha256:5125c1c96d3e8e2faea259ecf3c0bb409f8518a7c2fcb54bdc2872227bd7b332:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1MWVlZWFhMGE3ZGViMjI1YmI1NjBiYWExMDg3ZDg1ZjFiZjA4NzIwNDI2ODgyOGYwNzQ1YmRmM2RiMGQzYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0MjQ3MzgxYzc3NmMzMjhhMWFjNGNkYWNlODBjNGNkMzhjYmZmYTM0YzI1MjcxZmZlNGM2OGNlMjU4ODBjNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkZjlmNWJkZDA4Yjg5OTZiMjZlMTUzNjJlZjQzMjAwNGU2NDk4ZDBjZTM4OGVjMWM1NzRlNjJhY2UxMjE0NzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyZmU0OTljMmY3YzMxYjc2ZTZhNmY0OWNkNzI4MWE5MTQ5Y2IxNmIwZjQ5YTk4YzQ3ZjJhZmFjYTk1NDc4MzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_87a481abd8de482c9fb758ef29dff14c",
+      "statement": "A setting of a section has the same name in Settings and in Prompt, because split copies them by name.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/split.py#L309-L329",
+          "version": "repo-lines-v1:sha256:ee4a341528b0df9e338b05a4b64a583a6c5fea6b3758f00c8274e485479e0f16:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhN2Y0YWVjMTc4NDJhNzEwMDliMjgyYjY0ZTA3NTI2ZjJjNmZmNzBiMWZhNWZhZjU4MTYzZmMzNzVkMDdlYjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlNGEzM2Q3YzA4MmE5ZTkyOGI2NjY4NjI0NWY2YWUzYTg3Nzc5YTA2MTAzNzhiMjgyN2UxYTQ2M2VjZTRjYTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyOGQxYTJmZjNjMzc0MDVhZWY4OGE0OTUxZDAxYmQ1MTU2NzYzNmVjNzFlMzQzNzc1MTA3MWExZGQ4YWJjZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjZWY0MjM4ZDVkZjYwYWRkZWUwZDQ1NjkzNzdmNTgwNDNmMjNmYjk4MzE5MWQ2ZTc0ZmRmM2Y1YTRhOGNmMDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b5c7116f859545f7951ea5a904f9a9d8",
+      "statement": "The name of a setting of a section is a reserved word that no context can have.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/context.py#L20-L20",
+          "version": "repo-lines-v1:sha256:c833ae194893bbb2ccae1ffa846b97c100ddc80138ced408dbd7527d2951b5bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzgzM2FlMTk0ODkzYmJiMmNjYWUxZmZhODQ2Yjk3YzEwMGRkYzgwMTM4Y2VkNDA4ZGJkNzUyN2QyOTUxYjViZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzgzM2FlMTk0ODkzYmJiMmNjYWUxZmZhODQ2Yjk3YzEwMGRkYzgwMTM4Y2VkNDA4ZGJkNzUyN2QyOTUxYjViZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjU1ZjIwNTBkNTQzOWI5MWRhYTIxOWM3MTk3ZWJhZTU2YmVkMDJlZjkxYWY1MjM4YzA3ZWJiMzhhNWVlMWU5MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQwMzllM2ExYmQ5YWQ1ODhhZDdiNWM5YmFkYWY1ODZlYzA1ZjgwMTNmNThhMjI2MzFkYmMwNzljNDJiY2Q3NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_98ca1b0842ea40849ebab98da06fa0ec",
+      "statement": "The verifier is told of the settings that purpose names.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L61-L70",
+          "version": "repo-lines-v1:sha256:ee9772372b18fc7d7471a7508e60c0374e792700abfa1b4037e511365d1dbb1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhY2JkZmY4NjRjNjE1MWYzZGJmYmIwNWY0MTY3YWU3ZjY2M2JkNTA0YjI4ZmNhYjUzZjk2NWVjMDhjZjZlODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExNTc0ZTdkY2Y1NWZjMzY2Zjg5N2MyNDA5ZWYxMmIyNGI5YmUxNWNkOGMwNmJjNDg5NGFjZTU2NjBjZDNkOWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmYzM0ZjdlNDliNWQyMmJkMmZhNzYwZWIxZWQwM2RmODkyZGUxMDc1OTEyZTRjN2MwNTJlZDYyZmIyNjcwNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a698c96411e247ba96143785c5faf777",
+      "statement": "An event without its own branch in _answer cannot be held back.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/claude_code.py#L82-L102",
+          "version": "repo-lines-v1:sha256:2eefce7031138e68e29124dfaac385c0704fe8f144aa0ce5c1ca8d11301a54ea:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2MTk5YzUyYTRmZmViMzBkODU1MzEzMzM2M2UxMzVlN2UwNzk1NTA5ZWYxMjNjODgyMWJhMWI1NDE1NjUwNjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3MjhjZTAyMzUyY2UxOWMzYjM0MGZhZmY1NWQ3MmZmMDgyNzUxYWY2YmQ1NTA5YzIzOTg3YWEzODQ2OGQ2NGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2NDgxYmE0ZjE4Yzg0ZDc5NDQwYjExYjFjNjM2YWU3ZGZmZTViNTZkMWE2N2Q4NzNkNzIwZmIyMzgyZjBhZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxYzkyMzAzYTZjYTgwYWUxMjk4YTEzYmE5NmZiYmFmNWY2NjA3NzdjNTczMTc2NDcxNThlOTRkNjNhMmYxYTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0b727d7c3a314009935596d93c46e3ff",
+      "statement": "The settings digest covers the settings of a prompt, so a new item in it changes the digest of each prompt whose source has settings.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/library.py#L47-L49",
+          "version": "repo-lines-v1:sha256:3929a80e951fcdb1e643a5a3f638b49540c6bcba11b9a2a1358f1ea2a24d5f4a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTUxZTIzY2U1MWMzN2U2ZTVlMTcxYzRhM2EwZWY3MTkzMDdkNWYyNDBhNWE3YzUyNDdlMWYyMjIwNjJhYWZhZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgzNDA1ZGM5MTRkMDVmOWZiZTUyZWI2MDU4ODMzZDY2MmU3NzVjY2JiYmEzZTgxOTIwMzVlMzE2NzU0NDdhNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTEzMjg2OTJmZjM2NTJkMGQxNTY5Y2E2MjJlODFlNTc2NTE3NzdkZjZmOTNmNDc2MGI1MjM2NTkyYTY4NDI1YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTBlMWI2YTYyYzMwZTU1NjYwMjliZjUwNzBlNDQ0ZWVlZTZjM2I4NDdiMGJiMDZlNGQyZGQyMzMxZGVlYjg3ZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9f561f99982641cfbe8dab7416b4b41f",
+      "statement": "A change to pyproject.toml is left to a person.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/review-and-merge.yml#L30-L31",
+          "version": "repo-lines-v1:sha256:8a6db4f26bb7b42834c3cb7d8f756d46eb5796f6d71dcda760f066af3bfb9dd0:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDBjOGE0YjlmNGZmNDYxMzdiYzhlYzI5OTNkYmY4N2E4ZjI3ZDVlNTZlZmIyYWU4YjdhM2M2YTE3M2ViZDFlNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTMyODFmMTg0N2RjMTQxOTczNDViZmY1ZjJkNGJjZTRlYTVkOGE1ZDEyY2QyZmFiYWI3YTU4Nzc1MTg5ZTc4MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmM1NzkyODdjMmQ2NDg4NTYyZjczYTA3NjZmODNjYzM2NWM3OGM1NWE5ZDc4YjZkZWJlMjNlYTJmYjU0NThjMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2Y0NjkwYWVlNTI2NGFjMDFkNDg0YTVmZjNlY2VlYjA1ODdiZDE4YzhlNTEzYjk3NDJiNWNjYzA1NDIyN2Y1OCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-22T14:55:22.155Z"
+  }
+}

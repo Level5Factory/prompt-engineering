@@ -38,7 +38,7 @@ Put one comment right above a heading of your guide:
 | `kind=guardrail` | A word of your own that tells the agent and the verifier what sort of text this is |
 | `rule="pack/rule-id"` | The verifier's rule that checks it, if there is one |
 
-A section below takes over the settings of the one above it and can change them. Only `always` cannot be taken back below, so give it to the sections that need it. A value with spaces needs quotes. The comment is removed from the prompt.
+A section below takes over the settings of the one above it. It can give them other values, but cannot remove one. `always` cannot even be changed below, so give it to the sections that need it. A value with spaces needs quotes. The comment is removed from the prompt.
 
 Then run `prompteng split` as usual. If a file has such comments, they decide everything. What you set by hand in its prompts is not kept, and `split` says what it was. `split --always` is refused for such a file.
 
