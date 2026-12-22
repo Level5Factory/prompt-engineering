@@ -33,6 +33,11 @@ _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
+_GONE = (
+    "Not verified: the verifier that this session had for {} is gone, as its settings name none or are not there. "
+    "Put them back, or end the session and resume it, to go on without."
+)
+_TELL = "Tell the person that the checks have stopped."
 _WHICH = "prompteng could not find out which project this step is about: {}"
 _NO_PROMPTS = "prompteng failed after this step was checked, so it has no prompts: {}"
 
@@ -92,7 +97,7 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
             return {}
         # Not every place where Claude Code runs shows its messages, so the agent passes on that the checks stopped.
         told = decision.note.endswith(STANDS_DOWN) and event != "Stop"
-        passed_on = _context(event, f"{decision.note} Tell the person that the checks have stopped.") if told else {}
+        passed_on = _context(event, f"{decision.note} {_TELL}") if told else {}
         return {"systemMessage": decision.note} | passed_on
     found = decision.explain() if decision.verified else decision.note
     text = clip(found if decision.note else f"The verifier answered {decision.action}.\n{found}", _FINDINGS // share)
@@ -116,7 +121,8 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
         return {"systemMessage": text}
     if event == "PostToolUse" and held:
         return {"decision": "block", "reason": text}
-    return _context(event, text)
+    # These events hold nothing back. That nothing was verified is for the person too.
+    return _context(event, text) | ({} if decision.verified else {"systemMessage": text})
 
 
 @dataclass
@@ -129,6 +135,9 @@ class _Project:
     share: int = 1  # how many projects there are
     aside: bool = False  # the message is about others, so this one's prompts wait until the agent works here
     here: bool = False  # the agent has just worked in it
+    had: str = ""  # its `unavailable`, if it had a verifier in this session
+    lost: bool = False  # nothing of it is there any more
+    gone: bool = False  # it had a verifier, and now has none
     session: Session | None = None
     deny: bool = False  # its settings close what cannot be verified
     note: str = NOT_CONFIGURED  # why nothing is verified, when no verifier is asked
@@ -143,7 +152,12 @@ class _Project:
     def _open(self) -> Session:
         if self.session:
             return self.session
-        config = named(self.place)
+        self.deny = self.had == "deny"  # until its settings can be read
+        config = None if self.lost else named(self.place)
+        if self.had and not (config and config.verifier):
+            self.gone, self.note = True, _GONE.format(self.place)
+        if not config or self.gone and self.deny:
+            raise ConfigError(self.note)
         self.deny = config.unavailable == "deny"
         if self.below and config.verifier and not trusted(self.place):
             name, folder = self.place.name, self.place.parent
@@ -160,10 +174,12 @@ class _Project:
     def _fail(self, error: Exception) -> None:
         # What the verifier found before the fault stays, and what it held back stays held.
         found = self.checked or {}
-        note = (_FAILED if self.checked is None else _NO_PROMPTS).format(error)
+        note = (_FAILED if self.checked is None else _NO_PROMPTS).format(str(error).removeprefix("Not verified: "))
         if "decision" not in found and (self.deny or isinstance(error, ConfigError) and error.deny):
             decision = Decision("deny", verified=False, note=note)
             self.reply = found | _answer(self.event, decision, self.payload, self.share)
+        elif self.lost:
+            self.reply = self._unchecked()
         else:
             self.reply = found | {"systemMessage": f"{note} {found.get('systemMessage', '')}".strip()}
 
@@ -209,8 +225,16 @@ class _Project:
         except Exception as error:
             self._fail(error)
 
+    def _unchecked(self) -> dict:
+        """That its verifier is gone, once a turn. What the agent does then needs no word of it at every step."""
+        if self.event in ("SessionStart", "UserPromptSubmit"):
+            return {"systemMessage": self.note} | _context(self.event, f"{self.note} {_TELL}")
+        return {"systemMessage": self.note} if self.event == "Stop" else {}
+
     def _say(self, session: Session, decision: Decision) -> dict:
         """The decision as an answer. That no check is set up for a step is told with the first one of its kind."""
+        if self.gone:
+            return self._unchecked()
         if decision.note.startswith(NOTHING_ASKED) and not session.first(self.event.removesuffix("Failure")):
             return {}
         return _answer(self.event, decision, self.payload, self.share)
@@ -221,7 +245,7 @@ class _Project:
         if event == "SessionStart":
             if payload.get("source") in ("startup", "clear"):
                 session.forget()  # after a resume the agent still has its prompts
-            session.restart()
+            session.restart(anew=payload.get("source") != "compact")
             gap = missing(*session.config.libraries)
             again, notes = "", [gap, "" if session.config.verifier else self.note]
             if payload.get("source") == "compact" and self.aside:
@@ -233,8 +257,9 @@ class _Project:
                 self.chosen = session.catch_up(room - min(_CATALOGUE, room // 4))
                 again = render(self.chosen)
                 notes.insert(0, self.chosen.warning)
-            listed = catalogue(session, room - len(gap) - len(again))
-            reply = _context(event, "\n".join(filter(None, [again, listed, gap])))
+            told = f"{self.note} {_TELL}" if self.gone else ""
+            listed = catalogue(session, room - len(gap) - len(again) - len(told))
+            reply = _context(event, "\n".join(filter(None, [again, listed, gap, told])))
             return reply | ({"systemMessage": " ".join(filter(None, notes))} if any(notes) else {})
         if event == "UserPromptSubmit":
             message = payload.get("prompt", "")
@@ -249,9 +274,6 @@ class _Project:
             if reply.get("decision") != "block":
                 self.chosen = chosen
             return _with_prompts(event, reply, chosen, given=bool(self.chosen))
-        # What a subagent does in the background shows nothing about the message to the agent.
-        if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop") and not payload.get("agent_id"):
-            session.arrived()
         if event == "PreToolUse":
             decision = session.before_action(tool, arguments)
         elif event == "PostToolUse":
@@ -262,7 +284,11 @@ class _Project:
             decision = session.after_response(payload.get("last_assistant_message") or "")
         else:
             return {}
+        # The decision comes first, so that no fault in what follows can take it away.
         self.checked = reply = self._say(session, decision)
+        # What a subagent does in the background shows nothing about the message to the agent.
+        if not payload.get("agent_id"):
+            session.arrived()
         if self.late and session.claims():
             self.chosen = session.catch_up(room)
             reply = _with_prompts(event, reply, self.chosen)
@@ -301,17 +327,20 @@ def answer(text: str, settings: Path | None = None) -> dict:
     try:
         payload = json.loads(text)
         folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".").resolve()
-        workspace = None if settings else Workspace(folder, payload)
-        places = workspace.projects if workspace else [settings] if settings else []
+        workspace = Workspace(folder, payload, settings)
+        places = [*workspace.projects, *workspace.lost]
     except Exception as error:
         return {"systemMessage": _FAILED.format(error)}
     below = not settings and places != [folder]
-    projects = [_Project(payload, place, below, len(places)) for place in places]
+    projects = [
+        _Project(payload, place, below, len(places), had=workspace.had.get(str(place), ""), lost=place in workspace.lost)
+        for place in places
+    ]
     named: list[str] = []
     lost = ""  # why it is not known which projects this is about, which keeps none of them from its answer
-    if workspace and len(projects) > 1:
+    if len(projects) > 1:
         try:
-            named = _turn_to(projects, workspace, payload)
+            named = _turn_to([project for project in projects if not project.lost], workspace, payload)
         except Exception as error:
             lost = _WHICH.format(error)
     # Those that want the least go first, so that the room they leave goes to the others.
@@ -324,10 +353,15 @@ def answer(text: str, settings: Path | None = None) -> dict:
     if projects and projects[0].event != "UserPromptSubmit" or not any(
         project.reply.get("decision") == "block" for project in projects
     ):
-        if workspace and len(projects) > 1 and projects[0].event == "UserPromptSubmit":
+        if len(projects) > 1 and projects[0].event == "UserPromptSubmit":
             workspace.message(named)
         for project in projects:
             project.settle()
+    # The person knows at the latest when the session is taken up anew, so what is gone then no longer counts.
+    anew = payload.get("hook_event_name") == "SessionStart" and payload.get("source") != "compact"
+    had = {str(each.place): each.had for each in projects if each.had and not (each.gone and anew)}
+    opened = {str(each.place): each.session.config for each in projects if each.session}
+    workspace.keep_verifiers(had | {place: config.unavailable for place, config in opened.items() if config.verifier})
     if len(projects) == 1:
         return projects[0].reply
     reply = _join({project.place.name: project.reply for project in projects})

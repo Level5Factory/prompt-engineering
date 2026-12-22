@@ -44,8 +44,11 @@ class Config:
 
 
 # A line that gives a setting the value "deny", also with a slip in its name, its sign or what is around the value.
+# Or one that gives `unavailable` another value than "allow", which can be a slip in "deny".
 _CLOSES = re.compile(
-    r"""^[ \t]*(?:[^#\s].*[=:]\s*|["'\w.-]+(?=[^\w#,]))[^\w#,\n]*deny""", re.MULTILINE | re.IGNORECASE
+    r"""^[ \t]*(?:[^#\s].*[=:]\s*|["'\w.-]+(?=[^\w#,]))[^\w#,\n]*deny"""
+    r"""|^(?:[^#\n]*[{,.])?[ \t]*["']?unavailable\b(?![^\w\n]*allow\b)""",
+    re.MULTILINE | re.IGNORECASE,
 )
 # A command, if it is whole. It can have a program or an option of that name, which closes nothing.
 _COMMAND = re.compile(r"""\bcommand["']?\s*=\s*\[(?:[\s,]|"[^"\n]*"|'[^'\n]*')*\]""")
@@ -73,7 +76,8 @@ def read(path: Path) -> Config:
         return _parse(path, text)
     except ConfigError as error:
         # A slip anywhere in the file must not turn "deny" into "allow".
-        error.deny = bool(_CLOSES.search(_COMMAND.sub("", text)))
+        # In UTF-16, which TOML does not allow, a zero stands between its letters.
+        error.deny = bool(_CLOSES.search(_COMMAND.sub("", text.replace("\0", ""))))
         raise
 
 

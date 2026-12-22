@@ -196,12 +196,11 @@ class Session:
 
     def _count(self, failed: bool) -> None:
         # A step and not the sum, as another hook may have had an answer since this one read the file.
-        if failed:
-            self.failures += 1
-            self._keep({"failed": True})
-        elif self.failures:
-            self.failures = 0
-            self._keep({"failures": 0})
+        entry = {"failed": True} if failed else {"failures": 0} if self.failures else None
+        self.failures = self.failures + 1 if failed else 0
+        if entry:
+            with suppress(OSError):  # a full disk must not take the decision with it
+                self._keep(entry)
 
     def _has(self, prompt: Prompt) -> bool:
         """Whether the agent still has this prompt in front of it, as far as that can be known."""
@@ -246,11 +245,16 @@ class Session:
             self._settle()
             self._keep({"arrived": True})
 
-    def restart(self) -> None:
-        """Give a verifier that stood down another chance, and clear away what is long unused."""
+    def restart(self, anew: bool = True) -> None:
+        """Give a verifier that stood down another chance, and clear away what is long unused.
+
+        Without `anew` the session only goes on after a compaction, and the person still knows what they were told.
+        """
         self.failures = 0
-        self._said.clear()
-        self._keep({"failures": 0}, {"began": True})
+        self._keep({"failures": 0})
+        if anew:
+            self._said.clear()
+            self._keep({"began": True})
         clear_unused()
 
     def first(self, what: str) -> bool:

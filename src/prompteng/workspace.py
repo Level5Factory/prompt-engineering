@@ -56,14 +56,15 @@ class Workspace:
     The agent can fetch any repository later. What is in that one is no instruction to it, and to
     approve the folder that holds them all does not approve that one. Naming its own folder does.
     So a file of JSON lines keeps which were there when the session began. It is only ever added
-    to, and also says in which of them the agent works.
+    to, and also says in which of them the agent works, and which had a verifier.
     """
 
-    def __init__(self, folder: Path, payload: dict) -> None:
+    def __init__(self, folder: Path, payload: dict, settings: Path | None = None) -> None:
         self.folder = folder
         self._given = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or folder)
         name = payload.get("session_id", "")
-        self._file = state_file(name, f"below {folder}") if name else None
+        self._file = state_file(name, f"below {settings or folder}") if name else None
+        self.had: dict[str, str] = {}  # the projects with a verifier in this session, each with its `unavailable`
         self._known: list[str] | None = None
         self._now: list[str] = []  # where the agent has worked since the last message, or that message named
         self._before: list[str] = []  # the same for the last message before it that has any
@@ -72,7 +73,6 @@ class Workspace:
                 if payload.get("source") in ("startup", "clear"):
                     self._file.unlink(missing_ok=True)
             if self._file and self._file.is_file():
-                self._file.touch()  # it is in use, however old the session is
                 for entry in read_lines(self._file):
                     if isinstance(entry, list):
                         self._known = entry
@@ -80,9 +80,14 @@ class Workspace:
                         self._now, self._before = entry["message"], self._now or self._before
                     elif "at" in entry:
                         self._now.append(entry["at"])
+                    elif "had" in entry:
+                        self.had = entry["had"]
+                self._file.touch()  # it is in use, however old the session is
         except OSError:
             self._file = None  # nothing can be kept, and each project says so in its own way
-        self.projects = self._find()
+        self.projects = [settings] if settings else self._find()
+        # One that is gone took its verifier with it, which the person has to know.
+        self.lost = [Path(place) for place in self.had if Path(place) not in self.projects]
 
     def _keep(self, entry: list | dict) -> None:
         if self._file:
@@ -116,6 +121,10 @@ class Workspace:
 
     def message(self, named: Iterable[str]) -> None:
         self._keep({"message": list(named)})
+
+    def keep_verifiers(self, had: dict[str, str]) -> None:
+        if had != self.had:
+            self._keep({"had": had})
 
     def _ways(self, place: Path) -> set[str]:
         """How a path can name a project's folder: as the session's folder was given, and with its links followed."""

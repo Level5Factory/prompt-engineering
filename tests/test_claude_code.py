@@ -147,6 +147,8 @@ def test_that_no_check_is_set_up_is_told_once_for_each_kind_of_step(hook, projec
         return ["no check is set up" in reply.get("systemMessage", "") for reply in replies]
 
     assert told() == [True, False, True, False, True] and told() == [False] * 5
+    hook("SessionStart", source="compact")
+    assert told() == [False] * 5
     hook("SessionStart", source="resume")
     assert told() == [True, False, True, False, True]
 
@@ -204,6 +206,11 @@ def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, una
         'unavailable = ["deny"]',
         'unavailable => "deny"',
         "unavailable = \u201cdeny\u201d",
+        'unavailable = "dney"',
+        'unavailable = "block"  # rather than "allow"',
+        "unavailable = true",
+        'unavailable = [\n"deny"\n]',
+        '"unavailable" = "allowed"',
     ],
 )
 def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
@@ -211,7 +218,7 @@ def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
     path = project / "prompteng.toml"
     path.write_text(path.read_text().replace('unavailable = "deny"', slip))
     assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
-    opens = '# unavailable = "deny"\nunavailble = "allow"  # when it gives no answer: "allow", or "deny"'
+    opens = '# unavailable = "deny"\n# If so, unavailable means closed.\nunavailble = "allow"  # when it gives no answer: "allow", or "deny"'
     path.write_text(path.read_text().replace(slip, opens))
     assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
     path.write_text('budgt = 1\nverifier = { command = ["check", "#strict"], unavailable = "deny" }')
@@ -226,10 +233,102 @@ def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
         for text in (f"[verifier]\n{line}\n[context]", f"verifier = {{\n  {line}\n  x\n}}"):
             path.write_text(text)
             assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+    path.write_text('verifier = { command = ["check"], unavailable = "dney" }')
+    assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+    path.write_text('[verifier]\ncommand = ["check"]\nunavailable = "deny"', encoding="utf-16")
+    assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
     # A program of that name closes nothing.
     for command in ('["deny-list"]', '[\n"check",\n"deny"\n]', '["check",\n"all", "deny"]'):
         path.write_text(f'budgt = 1\n[verifier]\ncommand = {command}\nunavailable = "allow"')
         assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+def test_a_full_disk_takes_no_decision_away(hook, project, monkeypatch, unavailable):
+    settings(project, unavailable=unavailable)
+    hook("UserPromptSubmit", prompt="push to main")
+    hook("PreToolUse", **bash("crash"))  # so there is something to write after the next answer
+
+    def full(*_):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr("prompteng.session.add_lines", full)
+    call = {"hook_event_name": "PreToolUse", "session_id": "s1", "cwd": str(project)}
+    output = answer(json.dumps(call | bash("rm -rf /")))["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny" and "planted" in output["permissionDecisionReason"]
+
+
+def after_the_settings_are_gone(hook, folder, app, **where):
+    """What the session says at each step while the settings of `app` are not there."""
+    file = app / "prompteng.toml"
+    kept = file.read_text()
+    yield "start", hook("SessionStart", source="startup", **where)
+    file.unlink() if folder else file.write_text(kept.split("[verifier]")[0])
+    yield "tool", hook("PreToolUse", **bash("rm -rf /"), **where)
+    yield "stop", hook("Stop", last_assistant_message="Done.", **where)
+    yield "message", hook("UserPromptSubmit", prompt="push to main", **where)
+    yield "compact", hook("SessionStart", source="compact", **where)
+    yield "still", hook("PreToolUse", **bash("ls"), **where)
+    file.write_text(kept)
+    yield "back", hook("PreToolUse", **bash("ls"), **where)
+    file.write_text(kept.split("[verifier]")[0])
+    yield "resume", hook("SessionStart", source="resume", **where)
+    yield "anew", hook("PreToolUse", **bash("ls"), **where)
+
+
+@pytest.mark.parametrize("whole", [True, False])
+def test_a_verifier_that_goes_while_the_session_runs_is_told(hook, project, whole):
+    said = dict(after_the_settings_are_gone(hook, whole, project))
+    assert "systemMessage" not in said["start"] and said["tool"] == {} == said["still"] == said["back"] == said["anew"]
+    for step in ("stop", "message", "compact", "resume"):
+        assert "is gone" in said[step]["systemMessage"], step
+    text = said["message"]["hookSpecificOutput"]["additionalContext"]
+    assert "Tell the person" in text and 'id="handbook/branches"' in text  # the prompts still come
+
+
+@pytest.mark.parametrize("whole", [True, False])
+def test_a_verifier_that_goes_leaves_closed_what_it_closed(hook, project, whole):
+    settings(project, unavailable="deny")
+    said = dict(after_the_settings_are_gone(hook, whole, project))
+    for step in ("tool", "still"):
+        assert said[step]["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert said["message"]["decision"] == said["stop"]["decision"] == "block"
+    assert "is gone" in said["resume"]["systemMessage"] and said["back"] == {} == said["anew"]
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+def test_a_repository_that_goes_does_not_take_its_verifier_with_it_unseen(hook, workspace, unavailable):
+    settings(workspace / "app", unavailable=unavailable)
+    where = {"cwd": str(workspace)}
+    hook("SessionStart", source="startup", **where)
+    (workspace / "app").rename(workspace / "app-old")
+    action, stop = hook("PreToolUse", **bash("ls"), **where), hook("Stop", last_assistant_message="Done.", **where)
+    message = hook("UserPromptSubmit", prompt="push to main in app", **where)
+    if unavailable == "deny":
+        assert action["hookSpecificOutput"]["permissionDecision"] == "deny" and message["decision"] == "block"
+    else:
+        assert action == {} and "is gone" in stop["systemMessage"] and "is gone" in message["systemMessage"]
+        assert "Push site to a branch" in message["hookSpecificOutput"]["additionalContext"]
+    output = hook("PreToolUse", **bash("rm -rf /"), **where)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny" and "site: The verifier" in output["permissionDecisionReason"]
+    assert "is gone" in hook("SessionStart", source="resume", **where)["systemMessage"]
+    assert hook("PreToolUse", **bash("ls"), **where) == {}
+
+
+def test_settings_that_break_while_the_session_runs_leave_closed_what_they_closed(hook, project):
+    settings(project, unavailable="deny")
+    hook("SessionStart", source="startup")
+    (project / "prompteng.toml").write_text("<<<<<<< a merge that nobody finished")
+    assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize("event, fields", [("SessionStart", {"source": "startup"}), ("PostToolUseFailure", bash("ls"))])
+def test_the_person_sees_a_fault_also_at_a_step_that_holds_nothing_back(hook, project, event, fields):
+    settings(project, unavailable="deny")
+    path = project / "prompteng.toml"
+    path.write_text("budgt = 1\n" + path.read_text())
+    reply = hook(event, **fields)
+    assert "budgt" in reply["systemMessage"] and "budgt" in reply["hookSpecificOutput"]["additionalContext"]
 
 
 def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path, monkeypatch):
@@ -720,7 +819,7 @@ def test_what_a_session_kept_never_silences_it(hook, workspace, state):
     """As an earlier version wrote it, with the disk full, and cut short."""
     hook("SessionStart", source="startup", cwd=str(workspace))
     file = state_file("s1", f"below {workspace}")
-    assert json.loads(file.read_text()) == ["app", "site"]
+    assert json.loads(file.read_text().splitlines()[0]) == ["app", "site"]
     file.write_text(state)
     for _ in range(2):
         reply = hook("PreToolUse", **bash("rm -rf /"), cwd=str(workspace))
