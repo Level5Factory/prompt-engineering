@@ -67,6 +67,7 @@ class Chosen:
     left_out: tuple[Choice, ...]  # relevant, but over the budget or the limit
     how: str  # how the agent can read one of those
     named: int = 10  # how many of those the block names
+    project: str = ""  # whose prompts these are, in a session that holds several projects
 
     @property
     def warning(self) -> str:
@@ -78,7 +79,7 @@ class Chosen:
 def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Choice]:
     """BM25 over titles and bodies, keeping only prompts that share enough telling words."""
     asked = set(_telling(message))
-    titles = [set(_telling(prompt.title.rsplit(" > ", 1)[-1])) for prompt in prompts]
+    titles = [set(_telling(prompt.topic)) for prompt in prompts]
     counts = []
     for prompt, title in zip(prompts, titles):
         count = Counter(_telling(prompt.body))
@@ -124,13 +125,14 @@ def choose(
     least: float = 0.6,
     use: Iterable[str] | None = None,
     how: str = "run `prompteng show ID`",
+    project: str = "",
 ) -> Chosen:
     """The prompts for a message, the most relevant first after those marked `always`.
 
     `use` names the prompts by id instead, for an agent that has read the list and
     knows which it wants. `budget` is in characters of the finished block of prompts,
     and `limit` counts the prompts beyond those marked `always`. `how` tells the agent
-    how to read a prompt that was left out.
+    how to read a prompt that was left out, and `project` whose prompts they are.
     """
     picked = [Choice(prompt, _ALWAYS) for prompt in prompts if prompt.always]
     rest = [prompt for prompt in prompts if not prompt.always]
@@ -153,7 +155,7 @@ def choose(
     named = Chosen.named
 
     def result(*more: Choice) -> Chosen:
-        return Chosen((*used, *more), tuple(left_out), how, named)
+        return Chosen((*used, *more), tuple(left_out), how, named, project)
 
     room = limit if use is None else len(found)
     for choice in picked + found:
@@ -175,7 +177,7 @@ def render(chosen: Chosen) -> str:
     """The block that goes in front of a message; empty when nothing applies."""
     if not chosen.used and not chosen.left_out:
         return ""
-    parts = ["<prompts>"]
+    parts = [f'<prompts project="{escape(chosen.project)}">' if chosen.project else "<prompts>"]
     for choice in chosen.used:
         prompt = choice.prompt
         origin = f"{prompt.source} lines {prompt.lines[0]}-{prompt.lines[1]}"

@@ -1,12 +1,13 @@
 import json
 import os
+import shutil
 
 import pytest
 from conftest import sent, settings
 
 from prompteng.cli import main
 from prompteng.config import ConfigError, find
-from prompteng.library import Prompt, load
+from prompteng.library import LibraryError, Prompt, load
 from prompteng.session import Session
 
 
@@ -200,3 +201,49 @@ def test_the_command_line_remembers_the_session(project, session, capsys, monkey
     assert main(["prepend", "rm -rf the build"]) == 1
     captured = capsys.readouterr()
     assert captured.out == "" and "planted" in captured.err
+
+
+def share(project, folders='["prompts", "shared/prompts"]'):
+    path = project / "prompteng.toml"
+    path.write_text(path.read_text().replace('"prompts"', folders))
+    (project / "shared").mkdir(exist_ok=True)
+    (project / "shared" / "prompteng.toml").write_text("")
+    (project / "shared" / "house.md").write_text("# House rules\n\nTag nobody in a commit.")
+    main(["--config", str(project / "shared"), "split", str(project / "shared" / "house.md")])
+
+
+def test_prompts_shared_with_other_projects_apply_too(project, session, capsys):
+    share(project)
+    chosen, _ = Session(find(project)).before_response("write a commit for this branch and tag it")
+    assert {"handbook/branches", "house/house-rules"} <= {choice.prompt.id for choice in chosen.used}
+    main(["split", "handbook.md", "--max", "400"])
+    assert not list((project / "shared").rglob("branches.md"))
+
+
+def test_an_absent_shared_folder_is_told_and_the_rest_still_works(project, session, capsys):
+    share(project, '["prompts", "elsewhere/prompts"]')
+    capsys.readouterr()
+    assert main(["prepend", "push this fix to main"]) == 0
+    said = capsys.readouterr()
+    assert "handbook/branches" in said.out and "elsewhere/prompts" in said.err
+
+
+def test_two_shared_prompts_with_one_id_are_refused(project, session):
+    share(project)
+    shutil.copytree(project / "shared" / "prompts" / "house", project / "prompts" / "house")
+    with pytest.raises(LibraryError, match="--name"):
+        load(*find(project).libraries)
+
+
+@pytest.mark.parametrize("value", ["[]", "[1]", "3"])
+def test_a_library_that_is_no_folder_is_refused(project, value):
+    (project / "prompteng.toml").write_text(f"library = {value}")
+    with pytest.raises(ConfigError, match="library"):
+        find(project)
+
+
+def test_one_session_keeps_its_projects_apart(project, session, tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    session.before_response("push this fix to main")
+    assert Session(find(project), "s1").in_force and not Session(find(other), "s1").in_force

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 FILE = "prompteng.toml"
+DEFAULT_LIBRARY = "prompts"
 
 
 class ConfigError(Exception):
@@ -20,14 +21,19 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class Config:
     root: Path  # the folder of prompteng.toml; paths are relative to it, and the verifier runs in it
-    library: Path
+    libraries: tuple[Path, ...]  # the folders of prompts: the project's own, then those it shares
     budget: int = 8000
     limit: int = 5
     verifier: tuple[str, ...] = ()  # the command; empty when none is configured
     timeout: float = 2.0
     unavailable: str = "allow"  # what a verifier that gives no answer means: "allow" or "deny"
-    chosen: bool = False  # read from a file, and not just the defaults
-    given: str = ""  # that file, when it was named on the command line and not found
+    given: str = ""  # what `--config` needs to find this project again from another folder
+    project: str = ""  # the project's name, in a session that holds several
+
+    @property
+    def library(self) -> Path:
+        """The project's own prompts, where `split` writes."""
+        return self.libraries[0]
 
 
 def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object, where: str) -> Any:
@@ -47,6 +53,11 @@ def read(path: Path) -> Config:
         raise
 
 
+def named(path: Path) -> Config:
+    """The settings that `--config` names, by their file or by the project's folder."""
+    return replace(find(path) if path.is_dir() else read(path), given=str(path.resolve()))
+
+
 def _parse(path: Path, text: str) -> Config:
     try:
         text.encode()
@@ -54,7 +65,7 @@ def _parse(path: Path, text: str) -> Config:
     except (UnicodeEncodeError, tomllib.TOMLDecodeError) as error:
         raise ConfigError(f"{path}: {error}") from error
     where = str(path)
-    library = _take(table, "library", str, "prompts", where)
+    library = _take(table, "library", (str, list), DEFAULT_LIBRARY, where)
     budget = _take(table, "budget", int, Config.budget, where)
     limit = _take(table, "limit", int, Config.limit, where)
     verifier = _take(table, "verifier", dict, {}, where)
@@ -63,6 +74,9 @@ def _parse(path: Path, text: str) -> Config:
     unavailable = _take(verifier, "unavailable", str, Config.unavailable, f"{where} [verifier]")
     if unknown := [*table, *(f"verifier.{name}" for name in verifier)]:
         raise ConfigError(f"{where}: unknown setting {', '.join(unknown)}")
+    folders = [library] if isinstance(library, str) else library
+    if not folders or not all(isinstance(folder, str) for folder in folders):
+        raise ConfigError(f"{where}: library must be a folder, or a list of folders")
     if budget < 1000 or limit < 0 or timeout <= 0:
         raise ConfigError(f"{where}: budget must be 1000 or more, limit 0 or more, and timeout above 0")
     if not all(isinstance(part, str) for part in command):
@@ -72,13 +86,17 @@ def _parse(path: Path, text: str) -> Config:
     if unavailable == "deny" and not command:
         raise ConfigError(f'{where} [verifier]: unavailable = "deny" needs a command')
     root = path.resolve().parent
-    return Config(root, root / library, budget, limit, tuple(command), float(timeout), unavailable, True)
+    libraries = tuple(root / folder for folder in folders)
+    return Config(root, libraries, budget, limit, tuple(command), float(timeout), unavailable)
+
+
+def nearest(start: Path) -> Path | None:
+    """The settings file of the nearest folder that has one, from `start` upwards."""
+    return next((folder / FILE for folder in (start, *start.parents) if (folder / FILE).is_file()), None)
 
 
 def find(start: Path) -> Config:
     """The settings of the nearest folder that has them, from `start` upwards; else the defaults."""
     start = start.resolve()
-    for folder in (start, *start.parents):
-        if (folder / FILE).is_file():
-            return read(folder / FILE)
-    return Config(start, start / "prompts")
+    file = nearest(start)
+    return read(file) if file else Config(start, (start / DEFAULT_LIBRARY,))

@@ -90,6 +90,15 @@ def test_forms_of_one_word_match(one, other):
     assert ids(choose([prompt], f"about the {other} here")) == ["a"]
 
 
+def test_the_heading_above_a_divided_list_finds_it_and_the_introduction_does_not():
+    items = "\n".join(f"- Part {n}. " + "Words that fill the item. " * 8 for n in range(4))
+    prompts = split_text(f"## Deployment\n\nNever do these:\n\n{items}\n\n## Other\n\nText.", "x", "x.md", 300)
+    parts = [prompt for prompt in prompts if prompt.title == "Deployment > Never do these:"]
+    assert len(parts) == 3 and parts[0].id == "x/deployment-2" and parts[0].label == "Deployment > Never do these:"
+    assert set(parts) <= {choice.prompt for choice in choose(prompts, "start the deployment").used}
+    assert not choose(prompts, "I never saw this error").used
+
+
 def test_a_word_of_the_title_is_enough_however_common_it_is():
     several = [Prompt(f"x/{n}", f"Part {n}", "x.md", (1, 1), f"Before you test {n}.") for n in range(6)]
     several.append(Prompt("x/tests", "Tests", "x.md", (1, 1), "Run them."))

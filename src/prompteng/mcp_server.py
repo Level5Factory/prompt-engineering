@@ -11,7 +11,7 @@ from mcp.server.mcpserver import MCPServer
 
 from .choose import prepend
 from .config import Config
-from .library import load
+from .library import load, missing
 from .session import Session
 
 
@@ -22,7 +22,7 @@ def build(config: Config) -> MCPServer:
     @server.tool()
     def list_prompts() -> list[dict[str, str]]:
         """List every prompt's id and title. Pass the ids that apply to prepend_prompts."""
-        return [{"id": prompt.id, "title": prompt.title} for prompt in load(config.library)]
+        return [{"id": prompt.id, "title": prompt.title} for prompt in load(*config.libraries)]
 
     @server.tool()
     def prepend_prompts(message: str, ids: list[str] | None = None, start: bool = False) -> dict[str, Any]:
@@ -39,7 +39,7 @@ def build(config: Config) -> MCPServer:
         return {
             "text": prepend(chosen, message),
             "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
-            "warning": chosen.warning,
+            "warning": " ".join(filter(None, [chosen.warning, missing(*config.libraries)])),
             **decision.as_dict(),
         }
 

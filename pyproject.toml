@@ -8,6 +8,8 @@ version = "0.1.0.dev0"
 description = "Splits large instruction files into small prompts, prepends the relevant ones to an agent's message, and has a verifier check each response and action."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
 dependencies = []
 
 [project.optional-dependencies]
