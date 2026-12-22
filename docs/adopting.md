@@ -21,7 +21,7 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
    prompteng split docs/agent-guide.md
    ```
 
-   It divides at headings, then at paragraphs and list items that open with a bold label. A clear heading or label makes a prompt easy to find. Words that introduce a list and end with a colon, such as "Never do these:", go into the titles of the prompts that are cut off from them. Once something stands under them, the next line that ends with a colon ends them, also one such as "On a server:" or "For example:". Say "never" there again.
+   It divides at headings, then at paragraphs and list items that open with a bold label. A clear heading or label makes a prompt easy to find. Words that introduce a list and end with a colon, such as "Never do these:", go into the titles of the prompts that are cut off from them. They do not go to headings or labelled paragraphs, nor to a later list that has words of its own, such as "On a server:". Say "never" there again.
 
 3. **Try it** with requests that your agents really get:
 

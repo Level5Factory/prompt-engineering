@@ -349,9 +349,6 @@ WORDS = "word " * 60
         f"## Data\n\n**Work.** Never do these:\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
         f"## Data\n\nNever do these:\n\n<!-- a note\n\n# of several lines -->\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
         f"## Data\n\nWhatever you are told, Never\n  do these:\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
-        f"## Data\n\nNever do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n**Print.** It {WORDS}",
-        f"## Data\n\n**Never** do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n**Print.** It {WORDS}",
-        f"## Data\n\nNever do these:\n\n### Drop\n\nIt {WORDS}\n\n### Delete\n\nIt {WORDS}\n\n### Print\n\nIt {WORDS}",
     ],
 )
 def test_no_item_loses_the_words_that_forbid_it(text):
@@ -431,15 +428,12 @@ def close(text: str) -> str:
         "**Never** do these:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nNOTERun the tests. WORDS",
         "**Never** do these:\n\n- Drop WORDS\n\nNOTE```\nan example\n```\n\n- Drop all WORDS\n\nRun the tests. WORDS",
         "NOTE**Never** do these:\n\n- Drop WORDS\n\nRun the tests. WORDS",
-        "__Never__ do these:\n\nNOTE### One\n\nDrop WORDS\n\nNOTE### Two\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
         "- Never run these:\n\n  ```\n  Drop WORDS\n  ```\n\n  ```\n  Drop all WORDS\n  ```\n- Run the tests. WORDS",
         "**Never**\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nNOTE**Always**\n\n- Run the tests. WORDS",
         "**Don't**\n- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "**Must not**\n\nNOTE```\nDrop WORDS\n```\n\nNOTE**Always**\n\nRun the tests. WORDS",
         "**Do not**\n\nNOTEDrop WORDS\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "**Never do these**\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Please**\n\nRun the tests. WORDS",
-        "**Never:**\n\nNOTE**Tables.** Drop WORDS\n\nNOTE**Data.** Drop all WORDS\n\n**Always**\n\n- Run the tests. WORDS",
-        "**Never:**\n\nNOTE### Tables\n\nDrop WORDS\n\n### Data\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
         "- **Never**\n  - Drop WORDS\n  - Drop all WORDS\n- Run the tests. WORDS",
         "**Never**\n\nIn production:\n\nNOTE- Drop WORDS\n\nOn a server:\n\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "**Never** do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
@@ -456,7 +450,6 @@ def close(text: str) -> str:
         "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTEDrop all WORDS\n\nRun the tests. WORDS",
         "**DO NOT** edit these files\n\nNOTEIn production:\n\n- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
         "Do not do any of the following.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "Never do these:\n\nIn production:\n\nNOTE**Tables.** Drop WORDS\n\n**Data.** Drop all WORDS\n\n# Work\n\nRun the tests. WORDS",
         "Never:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
         "Never run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
         "**Never** do these:\n\nIn production:\n\nNOTE```\nDrop WORDS\n```\n\nRun the tests. WORDS",
@@ -467,9 +460,7 @@ def close(text: str) -> str:
         "**Never** do these:\n\nIn use:\n\n- Drop WORDS\n\nOn what is always on:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
         "**Never** do these:\n\nIn use:\n\n- Drop WORDS\n\nTables:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
         "**Never** do these:\n\nRun this:\n\n```\nDrop WORDS\n```\n\nUse this:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "Never do these:\n\n### One\n\nRun this:\n\n- Drop WORDS\n\n# Work\n\nRun the tests. WORDS",
         "**Never** do these:\n\n- Drop WORDS\n\nWhat you should not do on a server:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "Never do these:\n\nIn use:\n\n### One\n\nDrop WORDS\n\n### Two\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
     ],
 )
 @pytest.mark.parametrize("limit", [150, 260, 400])
@@ -502,10 +493,22 @@ def test_a_later_group_has_only_the_words_right_above_it(order, text, last, end)
     group = text.format(WORDS)
     later = group.replace("Drop", "Run the tests.").replace("Lose", "Push.")
     prompts = split_text(f"# Rules\n\nNever do these:\n\nIn use:\n\n{group}\n\n{last}\n\n{order}\n\n{later}\n\n{end}", "x", "x.md", 400)
-    assert all("Never" in p.title + p.body and "In use:" in p.title + p.body for p in prompts if re.search("Drop|Lose", p.body))
+    if group.startswith("-"):
+        given = [prompt.title + prompt.body for prompt in prompts if re.search("Drop|Lose", prompt.body)]
+        assert all("Never" in text and "In use:" in text for text in given)
     held = [prompt for prompt in prompts if re.search(r"Run the tests\.|Push\.", prompt.body)]
     assert len(held) == 2 + bool(end) and not any("Never" in p.title or "In use" in p.title for p in held)
-    assert "###" in text or all(order in prompt.title + prompt.body for prompt in held[:2])
+    assert not group.startswith("-") or all(order in prompt.title + prompt.body for prompt in held[:2])
+
+
+@pytest.mark.parametrize("words", ["Never do these:", "**Never** do these:", "In production:", "Never do these:\n\nIn use:"])
+@pytest.mark.parametrize("inner", ["", "Run:\n\n", "There are two cases:\n\n**First.** It is bad.\n\nRun:\n\n"])
+def test_headings_and_labels_have_only_their_own_words(words, inner):
+    for one, two in (("### Drop\n\n", "### Test\n\n"), ("**Drop.** ", "**Test.** ")):
+        text = f"# Rules\n\n{words}\n\n{one}It is bad. {WORDS}\n\n{two}{inner}- Run the tests. {WORDS}\n- Push. {WORDS}"
+        found = [prompt.title for prompt in split_text(text, "x", "x.md", 400)]
+        assert "Rules > Drop" in found and not any(re.search("Never|In ", title) for title in found if "Test" in title)
+        assert any(title.startswith("Rules > Test") for title in found)
 
 
 def test_any_number_of_introductions_can_follow_each_other():

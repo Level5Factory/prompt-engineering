@@ -19,8 +19,7 @@ from .library import SEPARATOR, LibraryError, Prompt, dump, is_prompt, load_file
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _LABEL = re.compile(r"^(\*\*|__)(?=\S)(.+?)[.:,;]?\1")  # a paragraph's opening "**Name.**"
 _LABEL_LEVEL = 7  # below every real heading
-_FREED_LEVEL = 8  # in a section that is under words such as "Never do these:", the part that is not
-_ITEM_LEVEL = 9  # a list item with a label; its indent is added
+_ITEM_LEVEL = 8  # a list item with a label; its indent is added
 _FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}(?!.*`)|~{3,})")
 _KEY = re.compile(r"""^["']?[\w.-]+["']?\s*:(\s|$)""")
 _SETTING = re.compile(r"""^["']?(name|description|title|globs|paths|applyTo|alwaysApply)["']?\s*:(\s|$)""")
@@ -54,18 +53,12 @@ class _Section:
     end: int = 0
     children: list[_Section] = field(default_factory=list)
     resumed: bool = False  # the text of the section around a list, going on after it
-    freed: bool = False  # it has an introduction of its own, so that no "Never do these:" above is for it
     settings: Settings | None = None
 
     @property
     def divided(self) -> bool:
         """Whether something below has settings of its own, so that it cannot share a prompt."""
         return any(child.settings or child.divided for child in self.children)
-
-    @property
-    def ended(self) -> bool:
-        """Whether the words that introduce it end inside it, at an introduction of its own."""
-        return self.freed or any(child.ended for child in self.children)
 
     @property
     def own_end(self) -> int:
@@ -182,10 +175,10 @@ def _tree(
     stack = [root]
     topics = _topics(lines, fenced, start, least)
 
-    def open_section(title: str, level: int, index: int, resumed: bool = False, freed: bool = False) -> None:
+    def open_section(title: str, level: int, index: int, resumed: bool = False) -> None:
         while stack[-1].level >= level:
             stack.pop().end = index
-        section = _Section(title or "Untitled", level, index, len(lines), [], resumed, freed, settings.get(index))
+        section = _Section(title or "Untitled", level, index, len(lines), [], resumed, settings.get(index))
         stack[-1].children.append(section)
         stack.append(section)
 
@@ -193,11 +186,8 @@ def _tree(
     ends = False  # whether the last label is no name, so that text can end it
     past = False  # whether plain text does so now, as a list or code has come since
     whole = False  # whether its sentence says it all, so that "To release:" ends it too
-    led = ""  # what introduces this block, as "Never do these:" and then "In production:"
+    led = False  # whether this block is introduced, as by "In production:"
     alone = False  # whether the label has no text, so that only an order such as "Always do these:" ends it
-    empty = False  # whether nothing has come since the last heading, or such a label
-    under = 0  # the level of the headings or labels that words such as "Never do these:" introduce
-    free = False  # whether another introduction has come since the last of these headings
     line = ""
     for index in range(start, len(lines)):
         if _remark(lines, fenced, index):
@@ -208,48 +198,31 @@ def _tree(
             continue
         item = not fenced[index] and bool(_ITEM.match(line))
         if not fenced[index] and (match := _HEADING.match(line)):
-            level = len(match[1])
-            open_section(match[2].rstrip(": "), level, index)
-            if _FORBIDS.search(led):
-                under = level
-            elif led or free or level < under:
-                under = 0
-            ends, free, empty, led, line = False, False, True, "", ""
+            open_section(match[2].rstrip(": "), len(match[1]), index)
+            ends, line = False, ""
             continue
         if not fenced[index] and (match := _LABEL.match(line)):
             if not before.strip() or _LABEL.match(before):  # else they are bold words in the middle of a paragraph
                 text = _paragraph(lines, fenced, start, index)[1]
-                freed = bool(under and not free and _names_nothing(match[2]) and _orders(text))
-                open_section(match[2], _LABEL_LEVEL, index, freed=freed)
-                if freed:
-                    free = True
-                elif _FORBIDS.search(led):
-                    under, free = under or _LABEL_LEVEL, False
-                elif led:
-                    free = True
-                led = text if _introduces(text) else ""
-                alone = empty = _names_nothing(text)  # as "**Never**", which is like a heading
+                open_section(match[2], _LABEL_LEVEL, index)
+                alone = _names_nothing(text)  # as "**Never**", which is like a heading
+                led = alone or _introduces(text)
                 ends = alone or _names_nothing(match[2])
                 says_all = not alone and re.search(r"[.!?]\W*$", text) and not _POINTS.search(text)
                 past = whole = bool(says_all)  # as in "**Never** drop it."
             continue
         if item or fenced[index]:
-            past, whole, led, empty = True, False, "", False  # what comes right after a label is most likely its own
+            past, whole, led = True, False, False  # what comes right after a label is most likely its own
         if not item and before.strip():
             continue
         if not item and not fenced[index] and not _indent(line):
             text = _paragraph(lines, fenced, start, index)[1]
-            bare = _names_nothing(text)
-            leads = _introduces(text) or bare and _orders(text)  # as "Always"
-            over = _orders(text) if leads or bare else past and not alone
-            freed = bool(under and not free and leads and not led and not empty)
-            if ends and not led and not empty and (over or whole):
-                open_section("", _LABEL_LEVEL, index, resumed=True, freed=freed)
+            leads = _introduces(text)
+            over = _orders(text) if leads or _names_nothing(text) else past and not alone  # the second as "Always"
+            if ends and not led and (over or whole):
+                open_section("", _LABEL_LEVEL, index, resumed=True)
                 ends = False
-            elif freed:
-                open_section("", _FREED_LEVEL, index, resumed=True, freed=True)
-            free = free or freed
-            led, empty = f"{led} {text}" if leads else "", False
+            led = leads
         level = _ITEM_LEVEL + _indent(line)
         if index in topics:
             open_section(topics[index], level, index)
@@ -414,25 +387,6 @@ def _leads(
     return tuple(reversed(found))
 
 
-def _announced(
-    lines: list[str], fenced: list[str], around: _Section, section: _Section, above: tuple[str, ...]
-) -> tuple[str, ...]:
-    """The words that introduce a heading or a label: those right before it, or those `above` the one beside it.
-
-    Before a heading only words that forbid something count, as each title below would have them.
-    """
-    index = section.start - 1
-    while index >= around.start and (not lines[index].strip() or _remark(lines, fenced, index)):
-        index -= 1
-    if index < around.start or fenced[index] or _HEADING.match(lines[index]):  # those above code introduce that code
-        return above
-    first, text = _paragraph(lines, fenced, around.start, index)
-    if not _introduces(text) or _ITEM.match(lines[first]):
-        return above
-    words = (*_leads(lines, fenced, around, first), _sentence(text))
-    return words if section.level >= _LABEL_LEVEL or _FORBIDS.search(" ".join(words)) else ()
-
-
 def _pieces(
     lines: list[str],
     fenced: list[str],
@@ -441,12 +395,8 @@ def _pieces(
     limit: int,
     outer: Settings,
     begun: _Section | None = None,
-    bare: tuple[str, ...] = (),
 ) -> list[tuple[tuple[str, ...], int, int, Settings]]:
-    """The parts of a section, each with its titles. `begun` is the section whose text this one goes on with.
-
-    `bare` is the path without the words that introduce a heading or a label in it.
-    """
+    """The parts of a section, each with its titles. `begun` is the section whose text this one goes on with."""
     begun = begun or section
     settings = section.settings.over(outer) if section.settings else outer
     # A heading alone is no piece: its words are in the titles below it. A label's line has text.
@@ -458,8 +408,7 @@ def _pieces(
         """Whether a block has just the words that introduce it, in a piece from `first` on that has those `above`."""
         return _leads(lines, fenced, begun, block) == (*above, *_leads(lines, fenced, begun, block, first))
 
-    mixed = path != bare and section.ended
-    if _size(lines, section.start, section.end) <= limit and not (under_one_title or section.divided or mixed):
+    if _size(lines, section.start, section.end) <= limit and not (under_one_title or section.divided):
         under = _leads(lines, fenced, begun, section.start) if section.resumed else ()
         blocks = _blocks(lines, fenced, section.start, section.end) if section.resumed else []
         if all(complete(under, section.start, block) for block, _ in blocks):
@@ -475,25 +424,10 @@ def _pieces(
             else:
                 packed.append((_leads(lines, fenced, begun, start), start, end))
         result += [((*path, *leads), start, end, settings) for leads, start, end in packed]
-    announced: tuple[str, ...] = ()
-    level = 0  # what introduces a heading or a label holds for those of its kind beside it
     for child in section.children:
-        if child.freed:
-            path = bare
-        if child.level >= _ITEM_LEVEL:
-            leads = _leads(lines, fenced, begun, child.start)
-        else:
-            text = _paragraph(lines, fenced, child.start, child.start)[1]
-            if child.resumed or child.level < level or _names_nothing(child.title) or _names_nothing(text):
-                announced = ()  # "**Always**" is not for "Never do these:" above it
-            leads = () if child.resumed else _announced(lines, fenced, section, child, announced)
-            if leads != announced:
-                announced, level = leads, child.level
+        leads = _leads(lines, fenced, begun, child.start) if child.level >= _ITEM_LEVEL else ()
         below = path if child.resumed else (*path, *leads, child.title)
-        own_bare = bare if child.resumed else (*bare, child.title)
-        result += _pieces(lines, fenced, child, below, limit, settings, begun if child.resumed else None, own_bare)
-        if child.ended:
-            announced = ()
+        result += _pieces(lines, fenced, child, below, limit, settings, begun if child.resumed else None)
     return result
 
 
@@ -515,7 +449,7 @@ def split_text(text: str, name: str, source: str, limit: int = SIZE, contexts: I
     root = _tree(lines, fenced, front_matter(lines), name, limit // _TOPIC, marked)
     used: set[str] = set()
     prompts = []
-    for path, start, end, given in _pieces(lines, fenced, root, (name,), limit, Settings(), bare=(name,)):
+    for path, start, end, given in _pieces(lines, fenced, root, (name,), limit, Settings()):
         while start < end and not lines[start].strip():
             start += 1
         while end > start and not lines[end - 1].strip():
