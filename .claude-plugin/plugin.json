@@ -2,5 +2,6 @@
   "name": "prompteng",
   "description": "Adds the instructions that apply to each message, from the small prompts in a project's prompts folder, and has a verifier check each response and action. Does nothing in a project without prompts.",
   "author": { "name": "Level5Factory" },
-  "homepage": "https://github.com/Level5Factory/prompt-engineering"
+  "homepage": "https://github.com/Level5Factory/prompt-engineering",
+  "license": "MIT OR Apache-2.0"
 }
