@@ -9,7 +9,7 @@ links:
     to: components-ways-in
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:33:12.016Z
+    at: 2026-12-22T14:37:44.309Z
 sources:
   - id: openwiki-source-4da3293eda4b985c138127a5
     resource: repo://.github/workflows/review-and-merge.yml
@@ -19,8 +19,6 @@ sources:
     resource: repo://src/prompteng/context.py
   - id: openwiki-source-f4e9235c8431f74a3bdca61b
     resource: repo://src/prompteng/library.py
-  - id: openwiki-source-69eba376af75057717f60ec8
-    resource: repo://src/prompteng/mcp_server.py
   - id: openwiki-source-0473cb8370452d0a66546267
     resource: repo://src/prompteng/session.py
   - id: openwiki-source-fce9125fd5f95e9127559bd7
@@ -31,7 +29,7 @@ sources:
     resource: repo://tests/test_context.py
   - id: openwiki-source-0db3414bef63808b90af2fcb
     resource: repo://tests/test_split.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:33:12.016Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:37:44.309Z" }
 ---
 
 # Tests and merging

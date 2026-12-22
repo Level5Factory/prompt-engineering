@@ -1,27 +1,19 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d02a72c38ae0708cfead051acd8865eb1040c721c03ab76e8872546bf2deabd3",
+  "pageVersion": "sha256:cebbbf970cb3b530c8ed43156fa4a797ad7ed1ecb5ae2bf1bfa72041fbb78971",
   "claims": [
     {
-      "id": "claim_b2b17ed8fcf34950b114313dd1e25fae",
-      "statement": "What applies whatever the message says comes first, sorted by how many names a prompt sets. Then come prompts with a phrase that is in the message, then those that share words with it, unless the agent has asked for prompts by id.",
+      "id": "claim_9167da71f30d45afaef15bb76463abf5",
+      "statement": "What applies whatever the message says is collected first, sorted by how many names a prompt sets. Then come prompts with a phrase that is in the message, then those that share words with it, unless the agent asks for prompts by id.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/choose.py#L163-L168",
-          "version": "repo-lines-v1:sha256:6db6009e8ab5374748dcb93501adbc529a825a8f5fe697acb36132b2daa189b2:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWJiM2I3YjI1MTcwYjRjZmNkY2JiZTRjMzk1Y2U1ZjFkOWRlZTdjZmNkNjI4ZTliYzEwMThhZTA0ZDVkYzkzNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTExZmU1YTU3MjMxNzdiZDE1MjRlM2Q0M2I3MDlmMWE4ZTkwMTI5OWVlZTUxNjI4YWFiOGM4MTRlMzIxOTllNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTliYjU5MjZlMmY0MmNhY2VlMGI2MzhhMmMzMDgyNTlhMzJmNjkyZDAxZWM4MTNlMjAyM2ZjZWJmM2ExZjNjZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjg2MmRiNmZiNmJkZTMxNGE1NDExOTJjYzEwZjE1NjkzODA1MWU1N2ZmYmYxZmUwZDQyNzdhMDE0Nzk5ZWMxMiJ9"
-        },
-        {
-          "resource": "repo://src/prompteng/choose.py#L169-L186",
-          "version": "repo-lines-v1:sha256:2a79396ce013680b7ca381d128238096768404c187e534957d4431d170267f79:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiNDBkMjI2ZGY3Y2JjOGNmMDdlZWRjOTM1MWY0Mzk2NjEzNmNjZTRmNWFhMjJmZDE1ZDAzYTk5Nzc1ZjdkNTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZjI1MDZkZGFjYmI1Mzg0OTc1ZTZiYzY0ZTNiMDE2OGQ3N2U0M2JkMjZiMTg0MWQ2ZTMwM2E1MzIzN2RmYzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2NDZmMTE5YjU0MDU4Mjk1ODY1MzZlMWViMjkxYjk5NDJlYmNmZDA3NjA3M2I3YzY5Y2U3NjAwMzIxODM4NmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzMTljMWIxNzYxZTg4NTkyYWM0MGZjNWM1MGY0OGIwNTA5NmVhN2VjMzg4YTgyZGRlZDlkNDlmNjM2MTBhODMifQ"
-        },
-        {
-          "resource": "repo://src/prompteng/choose.py#L216-L216",
-          "version": "repo-lines-v1:sha256:225328bf87023efe2bb3bed2140e242e3e23f5d08aad750658397fe7d3738fd4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjI1MzI4YmY4NzAyM2VmZTJiYjNiZWQyMTQwZTI0MmUzZTIzZjVkMDhhYWQ3NTA2NTgzOTdmZTdkMzczOGZkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjI1MzI4YmY4NzAyM2VmZTJiYjNiZWQyMTQwZTI0MmUzZTIzZjVkMDhhYWQ3NTA2NTgzOTdmZTdkMzczOGZkNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2I0MDJjNzhhYzFiMzI0YzBkMzRkODE5MmNiZDY3ODVmMDBjMWU5OTdmMDBlODIyOWI3ZWNkNjA3NDI5ZWE3ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2FkNTdkNTRlZjU5YTBhOWQxZTEzMzUyOGJkYTcwNWQxN2YzNTNjMTNhODZlN2IzNWY2Y2NlYjIyYjZhYzljNiJ9"
+          "resource": "repo://src/prompteng/choose.py#L163-L186",
+          "version": "repo-lines-v1:sha256:03b48e6a45ca20cc9755a0a0fae541e2d524083345c75dce701384656241f503:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliYjNiN2IyNTE3MGI0Y2ZjZGNiYmU0YzM5NWNlNWYxZDlkZWU3Y2ZjZDYyOGU5YmMxMDE4YWUwNGQ1ZGM5MzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZjI1MDZkZGFjYmI1Mzg0OTc1ZTZiYzY0ZTNiMDE2OGQ3N2U0M2JkMjZiMTg0MWQ2ZTMwM2E1MzIzN2RmYzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5YmI1OTI2ZTJmNDJjYWNlZTBiNjM4YTJjMzA4MjU5YTMyZjY5MmQwMWVjODEzZTIwMjNmY2ViZjNhMWYzY2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzMTljMWIxNzYxZTg4NTkyYWM0MGZjNWM1MGY0OGIwNTA5NmVhN2VjMzg4YTgyZGRlZDlkNDlmNjM2MTBhODMifQ"
         }
       ]
     },
     {
-      "id": "claim_428765b867154a24944b311a31fddac2",
+      "id": "claim_685ea79b98fc472783bbb50fe78633c7",
       "statement": "Whether a prompt fits the context is yes, no, or not known when one of its names was never given. A name that was ended counts as no, and a prompt for no context gets a yes.",
       "evidence": [
         {
@@ -31,17 +23,7 @@
       ]
     },
     {
-      "id": "claim_8298fdfc1947498c81440a0f3c419a84",
-      "statement": "A phrase brings a prompt in although its context was ended, if its other names do not speak against it.",
-      "evidence": [
-        {
-          "resource": "repo://src/prompteng/choose.py#L177-L182",
-          "version": "repo-lines-v1:sha256:4df7d7ad972e447dcf47a150eba2e3eaa3e14d8eb505be030d9e6ac0d892b325:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE5NzE3MzBlZjI0ZDM2MmNhYjJkYTdkZDdjMzVhZjRhODYzODMyZjU4MjFhNTRiY2RkYzNlOTM3Y2YwMzIyMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGY5MDE1YTM2YTM1NWQxYjM3NjA1NDVjNjliYTNmMTU2NDVhNmViZmU5YTRiNWMxNTU5ZWVmOTk1MGU4NTJmZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmIzN2E5Mjk1OGE3OGMwYjE4NjI5MjllMDg3YTRkNWNkNjlmZjBiYWM5NDFmMzcwNTBlN2NlZTEzY2Q2NDE0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJhOGIwODViZTQ2YzRhNWMzYjQ2NzE2MGFjNmNkYWJiZjQ4Y2I4ZmZiNDBlMDI1MjcwNzQ1M2NjZTI1ZTlhMiJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_9ac96c452999479ba49d4d333ae6c403",
+      "id": "claim_b1a4c303f1c64a63858e0a0e2616a957",
       "statement": "Labels are read only at the top of a message, so that a text pasted further down cannot change the role of an agent.",
       "evidence": [
         {
@@ -51,7 +33,7 @@
       ]
     },
     {
-      "id": "claim_c74bb7205df04b018106c857efbfc9ec",
+      "id": "claim_0ccda7b9f00c4381b4388edc0fc049bd",
       "statement": "from_pairs, which reads what -c and MCP give, refuses more than LONGEST characters for one name.",
       "evidence": [
         {
@@ -61,7 +43,7 @@
       ]
     },
     {
-      "id": "claim_9e406c505e544f84b35ff42c16a4f313",
+      "id": "claim_f52b37189c8d4705b597a0cafedebd23",
       "statement": "When a value becomes another one or is ended, what lies within it ends too, step by step, unless the same change gives it.",
       "evidence": [
         {
@@ -71,7 +53,7 @@
       ]
     },
     {
-      "id": "claim_13311cdc381c4c8cb8b84c8571716471",
+      "id": "claim_3eccd3ec581040fdbb119f7d0dbec208",
       "statement": "A value counts as not recognised if no prompt is for it, although there are prompts for other values of its name.",
       "evidence": [
         {
@@ -81,21 +63,17 @@
       ]
     },
     {
-      "id": "claim_5e888cb38d4d4130ac795e0a909050ab",
-      "statement": "A prompt needs one word of its heading, or two or more shared words that weigh enough together, and half of the best score.",
+      "id": "claim_2a3c5ea29e954454a032fa93eb91edbd",
+      "statement": "A prompt needs one word of its heading, or two or more shared words that weigh enough together, and a share of the best score.",
       "evidence": [
         {
           "resource": "repo://src/prompteng/choose.py#L118-L128",
           "version": "repo-lines-v1:sha256:a3beaf9462e6f4a6c17af4307f3f8bde7f0f968c0e1a9cec677ecf4a7794a299:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExYzUwOWI0NjMxYjExNzU3YWRmMzUyNWQyMTUxYmY2ZmMzNGU5MTk0ZDU2YmM5NmI3OTM3MjU2Yzc4YzMwNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4Yzg1ZjQyNTA1YWVkMDdhNWY2YTBmNzMzZWZmNjViYzhmYTBjNDgwNzg3NjkwZjUwZDY5NTUyMGI5ZDBkN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2OWUxMjE0ZjhiMGJjNmU1ZDJlNGMzYjNiNTRjODE4MzEzYzI1ZTM3ZmVhZTU3ZmY5Nzg4MDJlZGZiYTBmMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhODJlYmU5ZWQ0MDdjM2E2YmE0YjAwMzQyOTJiYWE1MmMxMWNlNWFlMjg2MTA3NDAyZGU0NzkyZWVlY2FjZmMifQ"
-        },
-        {
-          "resource": "repo://src/prompteng/choose.py#L36-L36",
-          "version": "repo-lines-v1:sha256:a6c105fc0cbfc4edb386d0aab3b0f89ad9303a3a1057ecf7bf7c9bfe0592a05b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZjMTA1ZmMwY2JmYzRlZGIzODZkMGFhYjNiMGY4OWFkOTMwM2EzYTEwNTdlY2Y3YmY3YzliZmUwNTkyYTA1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZjMTA1ZmMwY2JmYzRlZGIzODZkMGFhYjNiMGY4OWFkOTMwM2EzYTEwNTdlY2Y3YmY3YzliZmUwNTkyYTA1YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmYwYjkwZDY0NWMyMTVlMmZlMzUxY2E4NWVkYWNjNDUzMTcwNzRiYzYwNGUwYThkOTZkM2FhZjgzNGM3NTQ2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmJhMWRkOWM1ZmM2MzA2YTRmM2I1MTdhNTg3MWU4YTlmYzI1MDU1OWE1ZjY4Y2RkYjI1YjkxOTE5M2E2N2IyZiJ9"
         }
       ]
     },
     {
-      "id": "claim_793cd5a39f64491d882420cb3d50d4a7",
+      "id": "claim_0392376dfcc14aa0aae0fea7af464ff7",
       "statement": "A phrase has to be in the message as whole words in the same order.",
       "evidence": [
         {
@@ -105,7 +83,7 @@
       ]
     },
     {
-      "id": "claim_448d83e058c24d53a51453ce0aaef6e1",
+      "id": "claim_01a7c4d93bb1481fafe8170ef5abc010",
       "statement": "The budget is for the finished block, and the limit only for what the message brought in. What the agent asks for by id comes on top of both. A prompt that does not fit does not stop a later one that does.",
       "evidence": [
         {
@@ -115,7 +93,7 @@
       ]
     },
     {
-      "id": "claim_95618fc20325441f8851412559dc2c8e",
+      "id": "claim_fb38ab1f6ce841fb92e660f73e72bdfa",
       "statement": "When the block is too long, prompts that the message brought in go first, then the names one by one, then what applies whatever the message says.",
       "evidence": [
         {
@@ -125,22 +103,18 @@
       ]
     },
     {
-      "id": "claim_52595b6616504430a9c85a8a809a7a75",
-      "statement": "If something that applies whatever the message says did not fit, the person is warned and the agent is told to read it before it goes on.",
+      "id": "claim_cd6b83450ac64114abfcd6bf99292089",
+      "statement": "If something that applies whatever the message says did not fit, the agent is told to read it before it goes on.",
       "evidence": [
         {
           "resource": "repo://src/prompteng/choose.py#L274-L276",
           "version": "repo-lines-v1:sha256:8b42cf3e3e339d0c4cfeb9fe4e539296f4b57cdd7a932ece6a2233f382884ac6:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhlOWNlYTdiN2UxNGNmMTNmNDdmNDFhMGRjNWUwYTQ4NWE3ZjZmNDZlNzk4YjM4MzEyYThhYTBmNWU0OGFhYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTkzMmE4OWVlOWQ3ODMyN2Y4MTA2NzZiMGQ3ZmE0MDcwYTIxNjJiMTE4OTQwMjUxNzk4YzBiNjEwNDM5ZTczMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjZkMGNiNWRkMzc5MzAwMGYzYmYwOWUzZTdiYTdjZWZhMjM5MzhlZTU4MjhhNDZkOWY3ZDllZWZlYjUyZjJhYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWVkYjk3MDBjZmMwM2FhNDU0NWQ4MTBkMDU4MjhhZjQ3NTFkMDNlM2JkNWE3YzY3Y2VkNzI3MjQ2NGU4YzY4OSJ9"
-        },
-        {
-          "resource": "repo://src/prompteng/choose.py#L85-L89",
-          "version": "repo-lines-v1:sha256:82de7f6047d882964810181b3e8519e283cbf6cb7e1accc5b4c6025f329efd28:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTY0N2M3OTc2MjY3ODZlZWYxNjM4MTMzNTU2YTc2ODY1YmY1ZDQ2NTI4ZDZjZWViZDIxMjE2ZDFmYTJlMmIxOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTRiZjk0ZTFmZGE0MGVjYmE3Y2Y5ZGMzZjYwNzhlZDhlOWIzYmQ0MTBjNmE4ZjJhYTkzYmE4YThhNTZlN2U5MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmQyM2Q3MmEzOTQzMTBlMzgyYWJmNGIxOWY2ZWJmYWI1MTFjZmI0NjFiMjcwODQ2ZjllMTQwMjdjZmU0NDY0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTk1MDI2MDhiYjNmM2YwN2RmNTg0M2IzZWNiZjRmN2VlMGFmMmIyNTQyNmU2NmViNDFiNGEzNTlkOTY1YWEyOSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:33:12.016Z"
+    "at": "2026-12-22T14:37:44.309Z"
   }
 }

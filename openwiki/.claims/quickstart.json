@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:97e274c56b72fd4bcea2526e84213270f47194da4ba03fe9230486a4923e3637",
+  "pageVersion": "sha256:49b33f07839eda8944f901ed9b079b2687772814161ae2d341a72f449fe1c0f9",
   "claims": [
     {
-      "id": "claim_b782e12c466a46f1ac2ecdf2d331a9c6",
+      "id": "claim_73a86a4d6d77429e80cf771af3236be1",
       "statement": "A Session chooses the prompts for a message, asks the verifier about both, and puts the prompts in force unless the answer is deny.",
       "evidence": [
         {
@@ -13,31 +13,7 @@
       ]
     },
     {
-      "id": "claim_3a5389101501404fb6e8990d6c676f8c",
-      "statement": "In Claude Code the prompts are put in force only if no project of the session has blocked the message.",
-      "evidence": [
-        {
-          "resource": "repo://src/prompteng/claude_code.py#L218-L222",
-          "version": "repo-lines-v1:sha256:df05bc5ac3e90555c42d7f17885bf539d8440f6625fd6bc3070e7d7305a8408c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQwMjYzZDViNDBlNWJiYmRkYTJkYzQwOWYwNGQyMzlkYTM0ZjEzMTcyYzEyNzJmODYyOGNiYTg1ZTk3ZjRkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODZkNTFlYzg1ZmVhNmIwODA3NmU5ZWM1ZDJiNjE4YjAxYzI5YmI1ZWE3Yjg0NTkyMGQ3MTUyZjkzYzlmZmE3ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDlkODU2N2U3ZmRjZGU1MGQ5MDJmYTAyYjI2YzZkYmIxZGRkNWVhZjJiNjQ3OWI5ZWZkN2ViNmFhNzMyOWFkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDBkZGI1OWI2OGY4ZjUwNTU2M2EwMjE2NTE1NjFjY2UzMTlhMzcwOTNjYTI2YTc5YTdkNTE3NWM0MDFjZTlmMyJ9"
-        },
-        {
-          "resource": "repo://src/prompteng/claude_code.py#L293-L295",
-          "version": "repo-lines-v1:sha256:0add4f0f47cf37da052b89b4a793fbee9ed2ee17fa56332ceeaec32bb4fa92c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzNkZWU1NzBlYjM1NGE5MjYwODc2ZmVkNTRlYWQxNDQ4Y2JmNDc5YzRkNTAwNmU2NWNmOGIzZTczMDkwYTFkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MyNDhmNzg2YzRmNTBjMmE5ZmU5N2E4ZmNmNGM4YTA1MzhmNmI1MjE3OGNhMGVlNjQ5MjczNTA0MGU0MjBjZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWMwZDgwYTViMWJmMzNjMjcwMjc5NWZlYmRhNzZkMTg0ZGE2M2Y0OGVhNDBlMDUwYTBlNjI5YmZjMmNlNjQ0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE0MzMwMWU4ZjEzZDVhYTE0OGMyYTMwMTkxNWNmM2MwMmQ3MzliZDlhODRkNWY0Y2VkZWMzOTFkYTgxZTlmZCJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_d4124d92ff004916bbbf1e8eac722ada",
-      "statement": "The prompts are read from their files again for every message.",
-      "evidence": [
-        {
-          "resource": "repo://src/prompteng/session.py#L224-L240",
-          "version": "repo-lines-v1:sha256:a65fdeb99eec004acb32d7623e7f89fd9f68b183bc9d9f767b98e3112da64ff8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5NTg0ZmU4YjVhYWVhYzMzMjQ1ODRmODc3ODZiYWMyNjYwNWZkYzdiZjJiODQwNTg0Y2YxM2IwMzJiNjUzNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxYjhlZWQwYWM4NDg4Yzc5M2ZlNzExMmY2ODFiOTg2YWIyMmZjZTE1YWIzNDUxNGUzMjBlNDNlYWVmNWQ5ODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzMzRjYzEyOGIxOGFjNzFhZjdkYWQ2MGRjZTE4YWNjNDQxODFmNWFkMTQ0NWIzYzdjZTllYjYzNjlkYzZmMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4OWRjMmJhMDU3YmIyMmQ2OWQxM2EzOTJjNTg5ZmQ1NzlkMjYwMzExODkxNzEzMTY2MjNhMDg2MDI3MmI3ODEifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_d61a76b42207400da84a4e6cb366efaa",
+      "id": "claim_ee78f9e3f028494ebae8094ddee23127",
       "statement": "Without a verifier a step is allowed and counts as not verified.",
       "evidence": [
         {
@@ -47,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_3763fafe92b9487899d4da07d360dbd5",
+      "id": "claim_dfd506aabc1144adbaff07c69e0d7f20",
       "statement": "Prompts that an agent names by id take the place of those that the words of the message would bring in.",
       "evidence": [
         {
@@ -59,6 +35,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:33:12.016Z"
+    "at": "2026-12-22T14:37:44.309Z"
   }
 }

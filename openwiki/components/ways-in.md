@@ -9,7 +9,7 @@ links:
     to: concepts-sessions-and-checks
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:33:12.016Z
+    at: 2026-12-22T14:37:44.309Z
 sources:
   - id: openwiki-source-59054acd3a7eb26a27ec7487
     resource: repo://hooks/hooks.json
@@ -23,7 +23,7 @@ sources:
     resource: repo://src/prompteng/config.py
   - id: openwiki-source-69eba376af75057717f60ec8
     resource: repo://src/prompteng/mcp_server.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:33:12.016Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:37:44.309Z" }
 ---
 
 # The ways in

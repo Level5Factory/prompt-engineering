@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3d57d5d41f9da1598ef16f12d31120d4fd48fb2aa168c0309405609e6a259978",
+  "pageVersion": "sha256:fdd7f399b61719cbd61179b8346da5fe8f126098169ce10290c49404d0422a97",
   "claims": [
     {
-      "id": "claim_89f965590f4a431e970ebbd9de055c8d",
+      "id": "claim_43117417d1d04b1f84508f92ab04e6bb",
       "statement": "The tests use a stand-in verifier that is a real program. It keeps the last event, and certain words make it deny, ask, warn or fail.",
       "evidence": [
         {
@@ -13,13 +13,9 @@
       ]
     },
     {
-      "id": "claim_5412e4b6301f47259f1e6a82731557b3",
-      "statement": "Splitting is tested on 200 made-up files at four limits. No line is repeated or changed, and one is missing only if its words are in a title.",
+      "id": "claim_97cce33e66c84371b2cf030f15355e9d",
+      "statement": "Splitting is tested on 200 made-up files at four limits.",
       "evidence": [
-        {
-          "resource": "repo://tests/test_split.py#L10-L18",
-          "version": "repo-lines-v1:sha256:9fbb3be55df59f9b21ffa592d83fd0feecbf49e0a500230d8bb06793bd56bc21:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTU0NDNmZDg3MTk4ZTk3NjgwNGU3NDZkY2I0ZmUwMzBkN2U5OThjM2FhZTU1MjM1Nzc2OTc0ODY5N2NjZWFjZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRkMjQ0NTgyYjZmYjAzZDIzYjg0MTVhYmVjZDM0NmIwYzlmNDY2YjZmNzUyYjA2ODE4OWNlN2U5YTJkYzM1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDY4MTUyZmI1M2JhNWZhODY5ZDEzM2FhNGJjNzJmZDgwZmYzODYwMDRiMTU3MDM1MjY5ODRjYThkMmY3NjFlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTA0N2FmNzJhZWU2ZGM0MGM2MWZmMjdmMTQ3NWNjYTdjYzFiZGYzOWFjMGYzYjFhYTE5YWFhZTM5YmRjNzdlZCJ9"
-        },
         {
           "resource": "repo://tests/test_split.py#L34-L44",
           "version": "repo-lines-v1:sha256:149ab536edb7b9b11dffa97ef5f1a264b2f92d5b903ba1593f0a28db20f7bf29:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2NmZjNiMjdkNGI4NGVlNGNiZDAzZWM3MzM1M2ZjMjVlMWE3MjhlMmRkMzQzZjFkMDg4NzU0YTc2N2Q3MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2Nzk1NDZkZGQ1YTMwMjU0MmU3N2IyODY2ZDY1OWE1Y2U1MjI4YTc4ZjA0ZjY3NTdjMWU3MDBkYjhhOTM4NTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNTIyN2Y1YTAxZjFlMTRmMzI4Y2ZkYjVlYWNhODg4ZDQzMThhNGQzMmU4MWYwYjIwZDM2ODk5NDVlOThiMWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwNmRlOTY0OTgyM2Y2MGRlNTU1ODZlM2U4YTk1MmRhYzViOTYxNDlhYTlhOWFkOGM3Yzk2MmM5MDAyMzg3MzQifQ"
@@ -27,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_440c7a27273d4a108c05e48ea749dd90",
+      "id": "claim_2c800355cbcc4536948b01057f2f01f1",
       "statement": "Settings and marked headings that the README and the guides show are tested as they are.",
       "evidence": [
         {
@@ -37,7 +33,7 @@
       ]
     },
     {
-      "id": "claim_65f53652766e4d0590e9db2d480f7c5c",
+      "id": "claim_6955b82ff92b4c758129ba5e82ea5f9c",
       "statement": "A setting of a section has the same name in Settings and in Prompt, because split copies them by name.",
       "evidence": [
         {
@@ -47,7 +43,7 @@
       ]
     },
     {
-      "id": "claim_7ab52b3bde014be08160e8dc28e3d8e0",
+      "id": "claim_ab1633ee24ec4a5d9891e400b55d893e",
       "statement": "The name of a setting of a section is a reserved word that no context can have.",
       "evidence": [
         {
@@ -57,17 +53,9 @@
       ]
     },
     {
-      "id": "claim_e1340c46b13545b29d852c88ebe71eee",
-      "statement": "The verifier is told of the settings that purpose names, and so is who lists the prompts over MCP.",
+      "id": "claim_5259fd08b02d47fcb9b337e7c2f09ed1",
+      "statement": "The verifier is told of the settings that purpose names.",
       "evidence": [
-        {
-          "resource": "repo://src/prompteng/library.py#L52-L55",
-          "version": "repo-lines-v1:sha256:5b9dbbb313e8da9ab0f319c9329fef07965f1bd79bed3c9beea1d59f22ce33fa:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGY3ODhmODVmODk4YTk3YTVjNDVkMDc2OWUxNjkyODBhNDNjNzc0NjYxMmE0NjE0NDdlODU5M2YzZDZmZjFmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjkyODA2NTc0YjNkNDYwMjA3MjIzYjI1ZjU1ZWUzMzE2M2ViY2Y3YWM0YTE0YTZiMWQ3OWJmNTE3MjRhOGEwMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjAxYTZhNjVlYmEyYjUwOWIyOGZhMDBmZWNkNTBkNmM0ODk0ZjdmYWY0OWUwNzBlOTVlOTkyMTRkNjM1ZjcxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjJlOTU4OWVmNTg5ZDI5Njg0ODhmOWZjYTNhYzg1ZThlMTFkZTkwZGJkNDc0ZDhiODZlZDU4NDJkMzIzMTY4YSJ9"
-        },
-        {
-          "resource": "repo://src/prompteng/mcp_server.py#L34-L34",
-          "version": "repo-lines-v1:sha256:0434abbe34ef3bfd48259123cfe0c8740364ba389cf9c15d4247203013813a26:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQzNGFiYmUzNGVmM2JmZDQ4MjU5MTIzY2ZlMGM4NzQwMzY0YmEzODljZjljMTVkNDI0NzIwMzAxMzgxM2EyNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQzNGFiYmUzNGVmM2JmZDQ4MjU5MTIzY2ZlMGM4NzQwMzY0YmEzODljZjljMTVkNDI0NzIwMzAxMzgxM2EyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQ4NWM0MTU2ZDY5YjA5NjJiNjI1MTk5ZTUxMWMxMGFhOGQ2MWIzNTc0YzJkYTRmYjI5N2U0OGZjYzM3Nzk5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTBiNGY3Y2VkNGQ1MDM3NGI2ODFmMDczZWQ1YzYwZTQzNDJlNmM1Mjk0MjdiNTY5MTc1MmVhZmMyNmExNTg0MiJ9"
-        },
         {
           "resource": "repo://src/prompteng/session.py#L61-L70",
           "version": "repo-lines-v1:sha256:ee9772372b18fc7d7471a7508e60c0374e792700abfa1b4037e511365d1dbb1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhY2JkZmY4NjRjNjE1MWYzZGJmYmIwNWY0MTY3YWU3ZjY2M2JkNTA0YjI4ZmNhYjUzZjk2NWVjMDhjZjZlODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExNTc0ZTdkY2Y1NWZjMzY2Zjg5N2MyNDA5ZWYxMmIyNGI5YmUxNWNkOGMwNmJjNDg5NGFjZTU2NjBjZDNkOWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmYzM0ZjdlNDliNWQyMmJkMmZhNzYwZWIxZWQwM2RmODkyZGUxMDc1OTEyZTRjN2MwNTJlZDYyZmIyNjcwNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMifQ"
@@ -75,7 +63,7 @@
       ]
     },
     {
-      "id": "claim_584fdd4a36354bf4a0e6dfb28e492f89",
+      "id": "claim_3278f200c69543eb942dc35910e30f70",
       "statement": "An event without its own branch in _answer cannot be held back.",
       "evidence": [
         {
@@ -85,21 +73,17 @@
       ]
     },
     {
-      "id": "claim_155caef8e79a4ea79f6b65f39507804b",
+      "id": "claim_6b02eb5aa3b64e169b4210ab63c3ddb5",
       "statement": "The settings digest covers the settings of a prompt, so a new item in it changes the digest of each prompt whose source has settings.",
       "evidence": [
         {
           "resource": "repo://src/prompteng/library.py#L47-L49",
           "version": "repo-lines-v1:sha256:3929a80e951fcdb1e643a5a3f638b49540c6bcba11b9a2a1358f1ea2a24d5f4a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTUxZTIzY2U1MWMzN2U2ZTVlMTcxYzRhM2EwZWY3MTkzMDdkNWYyNDBhNWE3YzUyNDdlMWYyMjIwNjJhYWZhZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgzNDA1ZGM5MTRkMDVmOWZiZTUyZWI2MDU4ODMzZDY2MmU3NzVjY2JiYmEzZTgxOTIwMzVlMzE2NzU0NDdhNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTEzMjg2OTJmZjM2NTJkMGQxNTY5Y2E2MjJlODFlNTc2NTE3NzdkZjZmOTNmNDc2MGI1MjM2NTkyYTY4NDI1YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTBlMWI2YTYyYzMwZTU1NjYwMjliZjUwNzBlNDQ0ZWVlZTZjM2I4NDdiMGJiMDZlNGQyZGQyMzMxZGVlYjg3ZSJ9"
-        },
-        {
-          "resource": "repo://src/prompteng/library.py#L95-L95",
-          "version": "repo-lines-v1:sha256:d5edb90b96a5b227fb1ef1db6328b06e8981dbee3370d4af054468e5c2584030:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDVlZGI5MGI5NmE1YjIyN2ZiMWVmMWRiNjMyOGIwNmU4OTgxZGJlZTMzNzBkNGFmMDU0NDY4ZTVjMjU4NDAzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDVlZGI5MGI5NmE1YjIyN2ZiMWVmMWRiNjMyOGIwNmU4OTgxZGJlZTMzNzBkNGFmMDU0NDY4ZTVjMjU4NDAzMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzFlOGM0ZDJjM2Q4MTk2MzY0YjA0ZDFhNWVmYjQ5NWNlMDMzZjgwODY5NTg5ZjMzOTBiNzdlZDNhYzY0ZmM5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzI3MGE0YzUwZmU2ZTM1M2E3NmExMzBjOThkNDYxMzBkMGI4YzE1MmMwNWVhMzEyZmI5MDI0Yzg5ZTA3ZDhkNCJ9"
         }
       ]
     },
     {
-      "id": "claim_8d5ad12f607d4b2c9c99c69a8c286d1e",
+      "id": "claim_9cec6ff615c64dbbabcd77f78ced5e48",
       "statement": "A change to pyproject.toml is left to a person.",
       "evidence": [
         {
@@ -111,6 +95,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:33:12.016Z"
+    "at": "2026-12-22T14:37:44.309Z"
   }
 }
