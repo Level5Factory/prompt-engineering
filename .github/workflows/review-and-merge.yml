@@ -22,8 +22,7 @@ jobs:
       checks: |
         build: checks / build
         types: checks / types
-        tests: tests (3.11)
-        tests: tests (3.13)
+        tests: tests-oldest-python
         tests: checks / tests
         lint: checks / lint
         secrets: checks / secrets
