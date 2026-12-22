@@ -94,10 +94,8 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
         told = decision.note.endswith(STANDS_DOWN) and event != "Stop"
         passed_on = _context(event, f"{decision.note} Tell the person that the checks have stopped.") if told else {}
         return {"systemMessage": decision.note} | passed_on
-    text = clip(
-        f"The verifier answered {decision.action}.\n{decision.explain()}" if decision.verified else decision.note,
-        _FINDINGS // share,
-    )
+    found = decision.explain() if decision.verified else decision.note
+    text = clip(found if decision.note else f"The verifier answered {decision.action}.\n{found}", _FINDINGS // share)
     held = decision.action in ("ask", "deny")
     if event == "PreToolUse" and held:
         return {

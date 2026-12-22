@@ -151,6 +151,14 @@ def test_that_no_check_is_set_up_is_told_once_for_each_kind_of_step(hook, projec
     assert told() == [True, False, True, False, True]
 
 
+def test_what_the_settings_hold_back_is_not_put_down_to_the_verifier(hook, project):
+    settings(project, unavailable="deny")
+    said = '{"decision": "warn", "findings": [{"rule": "tone"}], "errors": [{"check": "mail", "error": "it broke"}]}'
+    (project / "verifier.py").write_text(f"print({said!r})")
+    reason = hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecisionReason"]
+    assert reason.startswith("A check could not finish, so the settings hold") and "- tone" in reason and "mail" in reason
+
+
 def test_text_that_cannot_be_encoded_still_reaches_the_verifier(hook):
     output = hook("PreToolUse", **bash("\ud83d rm -rf /"))["hookSpecificOutput"]
     assert output["permissionDecision"] == "deny"
@@ -208,6 +216,16 @@ def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
     assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
     path.write_text('budgt = 1\nverifier = { command = ["check", "#strict"], unavailable = "deny" }')
     assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+    # The same line can hold the command, whole or not.
+    for line in (
+        'command = ["check"], unavailable = "deny"',
+        'command = ["check"] unavailable = "deny"',
+        'command = ["check"\nunavailable = "deny"',
+        'command = ["check, unavailable = "deny"',
+    ):
+        for text in (f"[verifier]\n{line}\n[context]", f"verifier = {{\n  {line}\n  x\n}}"):
+            path.write_text(text)
+            assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
     # A program of that name closes nothing.
     for command in ('["deny-list"]', '[\n"check",\n"deny"\n]', '["check",\n"all", "deny"]'):
         path.write_text(f'budgt = 1\n[verifier]\ncommand = {command}\nunavailable = "allow"')

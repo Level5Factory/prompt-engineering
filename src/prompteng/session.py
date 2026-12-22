@@ -455,5 +455,5 @@ class Session:
             return Decision(config.unavailable, verified=False, note=note)
         self._count(failed=False)
         if decision.errors and decision.action != "deny" and config.unavailable == "deny":
-            return replace(decision, action="deny", note="A check could not finish, so this step is held back.")
+            return replace(decision, action="deny", note="A check could not finish, so the settings hold this step back.")
         return decision
