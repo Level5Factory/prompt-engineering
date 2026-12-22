@@ -29,7 +29,9 @@ _MEANT = re.compile(r"^\s*<!--\s*prompt\s*:", re.IGNORECASE)  # a slip in one of
 _COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 _OPENING = re.compile(r"^\s*<!--(?!.*-->)")  # of a comment that goes on
 _FORBIDS = re.compile(  # also as in "__Never__", where a mark for bold stands beside the word
-    r"(?<![^\W_])(?:never|not|no|cannot|avoid|without|forbidden)(?![^\W_])|n['\u2019]t(?![^\W_])", re.IGNORECASE
+    r"(?<![^\W_])(?:never|no|nobody|none|not|nothing|cannot|avoid|without|banned|forbidden|prohibited)(?![^\W_])"
+    r"|n['\u2019]t(?![^\W_])",
+    re.IGNORECASE,
 )
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 SIZE = 2000  # characters that a prompt should stay under
@@ -146,8 +148,10 @@ def section_settings(lines: list[str], names: Iterable[str]) -> dict[int, tuple[
     fenced = _fenced(lines)
     found = {}
     for index, line in enumerate(lines):
-        if fenced[index] or not _MEANT.match(line):
+        if fenced[index] not in ("", "-->") or not _MEANT.match(line):
             continue
+        if fenced[index]:
+            raise ContextError(f"line {index + 1}: these settings are in a comment that begins above; close that one")
         if not (match := _SETTINGS.match(line)):
             raise ContextError(f"line {index + 1}: write settings on one line, as in <!-- prompt: NAME=VALUE -->")
         below = next((later for later in range(index + 1, len(lines)) if lines[later].strip()), index)
@@ -298,6 +302,9 @@ def _leads(
             or _indent(lines[index]) == margin
             and _ITEM.match(lines[index])
         ):
+            if near and not aside and (begins := _paragraph(lines, fenced, start, index)[0]) < index:
+                if _indent(lines[begins]) <= margin and not _ITEM.match(lines[begins]):
+                    break  # it is a later line of the words above
             # Words introduce a list also behind code, and code only behind other code.
             near = near and bool(aside and (code or fenced[index] in ("", "-->")))
             index -= 1

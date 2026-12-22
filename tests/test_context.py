@@ -341,11 +341,18 @@ def test_prompts_for_a_context_that_the_settings_do_not_name_are_told_and_stop_n
 
 
 @pytest.mark.parametrize(
-    "comment", ["<!-- prompt:\nrole=builder -->", "<!-- prompt : role=builder", "<!--Prompt: role=x"]
+    "comment",
+    [
+        "<!-- prompt:\nrole=builder -->",
+        "<!-- prompt : role=builder",
+        "<!--Prompt: role=x",
+        "<!-- a note without an end\n<!-- prompt: role=builder -->",
+    ],
 )
 def test_a_comment_that_is_meant_as_settings_and_cannot_be_read_is_refused(playbook, capsys, comment):
     (playbook / "guide.md").write_text(f"# Guide\n\n{comment}\n## One\n\nText.\n")
-    assert main(["split", "guide.md"]) == 2 and "line 3: " in capsys.readouterr().err
+    assert main(["split", "guide.md"]) == 2
+    assert f"line {4 if 'note' in comment else 3}: " in capsys.readouterr().err
 
 
 # Which prompts a context brings

@@ -432,6 +432,8 @@ def close(text: str) -> str:
         "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "Never:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
         "Never run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
+        "Never\n  run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
+        "Never\n  do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
     ],
 )
 @pytest.mark.parametrize("limit", [150, 260, 400])
@@ -442,6 +444,12 @@ def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, space,
     assert len(found) == text.count("Drop") + 1
     assert all(FORBIDS.search(above) for above, words in found if words == "Drop")
     assert not any("Run the tests." in prompt.body and FORBIDS.search(prompt.title) for prompt in prompts)
+
+
+@pytest.mark.parametrize("words", ["Do none of these:", "Nobody does these:", "These are prohibited:", "Do nothing of this:"])
+def test_a_group_keeps_what_forbids_it_in_other_words(words):
+    text = f"{words}\n\nIn production:\n\n- Drop {WORDS}\n- Lose {WORDS}"
+    assert titles(text, 260)[-1] == f"{words} > In production:"
 
 
 ORDERS = [
