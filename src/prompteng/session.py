@@ -17,9 +17,9 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import verifier
-from .choose import ASKED, Chosen, choose
-from .config import Config, ConfigError
-from .context import Context, fits, from_message
+from .choose import Chosen, choose
+from .config import Config
+from .context import Context, fits, follow, from_message
 from .library import Prompt, load
 from .verifier import Decision
 
@@ -97,7 +97,7 @@ class Session:
         self.context: Context = {}
         self._given: dict[tuple[str, str], dict] = {}  # by id and text, as an id can pass to another text
         self._last: dict[str, dict] = {}  # what the agent still has in front of it under each id
-        self._asked: set[str] = set()  # those that it asked for by id in this context
+        self._asked: set[str] = set()  # those that it was given in spite of this context
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name else None
@@ -189,14 +189,13 @@ class Session:
         """The prompts for a message, within the project's settings and, if given, a smaller budget.
 
         `context` is what changes in it, beside what the message says at its top. The rest stays,
-        so that a new stage keeps the role.
+        so that a new stage keeps the role, but for what the settings put within something that changes.
         """
         config = self.config
-        context = self.context | from_message(message, config.contexts) | (context or {})
+        changes = from_message(message, config.contexts) | (context or {})
+        context = follow(self.context, changes, config.within)
         prompts = load(*config.libraries)
         named = {name for prompt in prompts for name, _ in prompt.where}
-        if missing := sorted(named - config.contexts.keys()):
-            raise ConfigError(f"[context] in prompteng.toml does not name {', '.join(missing)}, which prompts are for")
         until_now = [entry["id"] for entry in self.in_force]
         now = {entry["id"] for entry in self._applying(context)}
         chosen = choose(
@@ -211,15 +210,19 @@ class Session:
             given={prompt.id: prompt.id in until_now for prompt in prompts if self._has(prompt)},
             ended=[name for name in until_now if name not in now],
         )
-        given = {choice.prompt.id for choice in chosen.used}
-        ended = tuple(name for name in chosen.ended if name not in given)
+        given = {choice.prompt.id for choice in (*chosen.used, *chosen.before)}
+        ended = tuple(name for name in dict.fromkeys(chosen.ended) if name not in given)
+        # A shared library can have more contexts than this project. Their prompts still come by a phrase or `always`.
+        unnamed = ", ".join(sorted(named - config.contexts.keys()))
         # What is not recognised is said once, and not with every message after it.
-        return replace(chosen, ended=ended, missed=chosen.missed if context != self.context else "")
+        return replace(chosen, ended=ended, unnamed=unnamed, missed=chosen.missed if context != self.context else "")
 
     def check_message(self, message: str, chosen: Chosen) -> Decision:
         """Check a message with its prompts, which are not in force before the agent is given them."""
         prompts = {(entry["id"], entry["digest"]): entry for entry in self._applying(chosen.context)}
-        prompts |= {(choice.prompt.id, choice.prompt.digest): _entry(choice.prompt) for choice in chosen.used}
+        prompts |= {
+            (each.prompt.id, each.prompt.digest): _entry(each.prompt) for each in (*chosen.used, *chosen.before)
+        }
         return self._ask("message", list(prompts.values()), chosen.context, role="user", text=message)
 
     def accept(self, chosen: Chosen) -> None:
@@ -229,8 +232,8 @@ class Session:
             self.context = chosen.context
             self._asked.clear()
             self._keep({"context": new})
-        asked = [choice.prompt.id for choice in chosen.used if choice.why == ASKED]
-        self.give([choice.prompt for choice in chosen.used], asked)
+        here = (*chosen.used, *chosen.before)
+        self.give([choice.prompt for choice in chosen.used], [each.prompt.id for each in here if not each.fits])
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None

@@ -74,6 +74,8 @@ Keep the rules that several repositories have in common in one of them, split th
 library = ["prompts", "shared/prompts"]
 ```
 
+If shared prompts are [for a stage, a role or another context](context.md), name it in your own `[context]` too. Until then you are told so, and those prompts come only by a `when` phrase or by `always`.
+
 `split` writes to the first folder only. If a shared folder has no prompts, because the submodule was not fetched, the session says so at its start. The name of the split file starts each id, so two files called `agents.md` need different names: `prompteng split agents.md --name shared-agents`.
 
 ## Undo it

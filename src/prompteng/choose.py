@@ -65,6 +65,7 @@ class Choice:
     prompt: Prompt
     why: str
     must: bool = False  # applies here whatever the message says
+    fits: bool = True  # goes with the context, as far as that is known
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,7 @@ class Chosen:
     again: tuple[str, ...] = ()  # ids of those that it could not tell from what it was told before
     ended: tuple[str, ...] = ()  # ids of what it was given for a context that it has left
     missed: str = ""  # values of the context that no prompt is for, and those that there are
+    unnamed: str = ""  # contexts that prompts are for and the settings do not name
 
     @property
     def warning(self) -> str:
@@ -88,6 +90,8 @@ class Chosen:
             said.append(f"Left out because the budget is too small, though they apply here: {missing}.")
         if self.missed:
             said.append(f"Not recognised: no prompt is for {self.missed}.")
+        if self.unnamed:
+            said.append(f"Some prompts are for {self.unnamed}, which [context] in prompteng.toml does not name.")
         return " ".join(said)
 
 
@@ -163,22 +167,23 @@ def choose(
         if fit[prompt.id] is not False and (prompt.always or prompt.where and fit[prompt.id])
     ]
     taken = {choice.prompt.id for choice in picked}
-    rest = [prompt for prompt in prompts if fit[prompt.id] is not False and prompt.id not in taken]
     if use is not None:
         by_id = {prompt.id: prompt for prompt in prompts}
         if unknown := [name for name in asked if name not in by_id]:
             raise LibraryError(f"no prompt named {', '.join(unknown)}")
-        found = [Choice(by_id[name], ASKED) for name in asked if name not in taken]
+        found = [Choice(by_id[name], ASKED, fits=fit[name] is not False) for name in asked if name not in taken]
     else:
         words = _words(message)
         found = []
-        for prompt in rest:
+        # Where a context has ended, a phrase can still say that there is a new one.
+        said = {name: values for name, values in context.items() if values}
+        for prompt in prompts:
             phrase = next((phrase for phrase in prompt.when if _holds(words, phrase)), None)
-            if phrase is not None:
-                found.append(Choice(prompt, f'the message says "{phrase}"'))
+            if phrase is not None and prompt.id not in taken and fits(prompt.where, said) is not False:
+                found.append(Choice(prompt, f'the message says "{phrase}"', fits=fit[prompt.id] is not False))
         by_phrase = {choice.prompt.id for choice in found}
         # Out of its context a prompt can mislead, so there it takes a phrase and not only shared words.
-        anywhere = [prompt for prompt in rest if not prompt.where]
+        anywhere = [prompt for prompt in prompts if not prompt.where and prompt.id not in taken]
         found += [choice for choice in _by_words(anywhere, message, least) if choice.prompt.id not in by_phrase]
     used: list[Choice] = []
     left_out: list[Choice] = []
@@ -218,10 +223,13 @@ def choose(
         room -= enters and not choice.must
     # The names take room too. What applies here whatever the message says is the last to go.
     while len(render(result())) > budget:
-        if used and (not used[-1].must or not named):
+        if used and not used[-1].must:
             left_out.insert(0, used.pop())
         elif named:
             named -= 1
+        elif used:
+            left_out.insert(0, used.pop())
+            named = Chosen.named  # there is room again
         else:
             break
     return result()
@@ -258,8 +266,12 @@ def render(chosen: Chosen) -> str:
         parts.append(f"Applies here too, given earlier: {_some(chosen.again, chosen.named)}.")
     if chosen.ended:
         parts.append(f"No longer applies: {_some(chosen.ended, chosen.named)}.")
-    if names := ", ".join(choice.prompt.id for choice in chosen.left_out[: chosen.named]):
-        parts.append(f"Also relevant, not included: {names}. To read one, {chosen.how}.")
+    # That something is missing which applies here is said however little room there is.
+    if needed := [choice.prompt.id for choice in chosen.left_out if choice.must]:
+        missing = _some(needed, max(chosen.named, 1))
+        parts.append(f"Applies here but did not fit: {missing}. Before you go on, {chosen.how}.")
+    if names := ", ".join([choice.prompt.id for choice in chosen.left_out if not choice.must][: chosen.named]):
+        parts.append(f"Also relevant, not included: {names}." + ("" if needed else f" To read one, {chosen.how}."))
     parts.append("</prompts>")
     return "\n".join(parts)
 

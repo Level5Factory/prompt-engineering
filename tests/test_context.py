@@ -13,12 +13,12 @@ from test_claude_code import hook  # noqa: F401
 from prompteng.choose import choose, render
 from prompteng.cli import main
 from prompteng.config import ConfigError, find
-from prompteng.context import fits, from_message
+from prompteng.context import fits, follow, from_message
 from prompteng.library import Prompt, load
 from prompteng.session import Session
 
 PLAYBOOK = Path(__file__).parent.parent / "examples" / "playbook"
-CONTEXT = '[context]\nstage = "STAGE"\nrole = "ROLE"\ntask = "TASK"\nsituation = "SITUATION"\n'
+CONTEXT = "[context]" + (PLAYBOOK / "prompteng.toml").read_text().partition("[context]")[2]
 LONG = "word " * 300
 BUILDER = {"stage": ("build",), "role": ("builder",)}
 REVIEWER = {"stage": ("review",), "role": ("reviewer",)}
@@ -203,17 +203,39 @@ def test_the_values_that_there_are_take_no_more_room_than_they_need():
     assert used(chosen) == ["rule"] and "but for stage=stage-0,stage-1," in chosen.missed and len(chosen.missed) < 500
 
 
-@pytest.mark.parametrize("line", ['kind = "K"', 'Stage = "S"', "stage = 3"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        'kind = "K"',
+        'Stage = "S"',
+        "stage = 3",
+        'stage = { within = "role" }',
+        'stage = { within = "stage" }',
+        'stage = { label = "S", inside = "role" }',
+    ],
+)
 def test_a_context_that_cannot_be_used_is_refused(playbook, line):
     (playbook / "prompteng.toml").write_text(f"[context]\n{line}\n")
     with pytest.raises(ConfigError, match="cannot be used"):
         find(playbook)
 
 
-def test_prompts_for_a_context_that_the_settings_do_not_name_are_told(playbook, session):
+def test_prompts_for_a_context_that_the_settings_do_not_name_are_told_and_stop_nothing(playbook, hook):  # noqa: F811
     (playbook / "prompteng.toml").write_text('[context]\nstage = "STAGE"\nrole = "ROLE"\n')
-    with pytest.raises(ConfigError, match="does not name situation, task"):
-        Session(find(playbook)).choose("hello")
+    session = Session(find(playbook), "s1")
+    chosen = session.choose("One test fails", context=BUILDER)
+    assert "are for situation, task, which [context] in prompteng.toml does not name" in chosen.warning
+    assert {"in-every-step", "builder", "a-test-fails"} <= set(used(chosen))
+    listed = hook("SessionStart", source="startup")["hookSpecificOutput"]["additionalContext"]
+    assert "for a certain stage or role," in listed and "\ntask: " not in listed
+
+
+@pytest.mark.parametrize(
+    "comment", ["<!-- prompt:\nrole=builder -->", "<!-- prompt : role=builder", "<!--Prompt: role=x"]
+)
+def test_a_comment_that_is_meant_as_settings_and_cannot_be_read_is_refused(playbook, capsys, comment):
+    (playbook / "guide.md").write_text(f"# Guide\n\n{comment}\n## One\n\nText.\n")
+    assert main(["split", "guide.md"]) == 2 and "line 3: " in capsys.readouterr().err
 
 
 # Which prompts a context brings
@@ -267,7 +289,8 @@ def test_a_prompt_for_a_context_needs_a_phrase_while_that_is_not_known_and_stays
     assert "a-test-fails" in used(session.choose(message))
     assert "a-test-fails" in used(session.choose(message, context=BUILDER))
     assert "a-test-fails" not in used(session.choose(message, context={"situation": ("handover",)}))
-    assert "a-test-fails" not in used(session.choose(message, context={"situation": ()}))
+    # A phrase can also bring a new situation after the last one has ended.
+    assert "a-test-fails" in used(session.choose(message, context={"situation": ()}))
 
 
 def test_prompts_for_the_context_do_not_count_as_found_by_words(playbook):
@@ -288,9 +311,31 @@ def test_always_with_a_context_holds_while_the_context_is_not_known(playbook):
 
 
 def test_what_a_context_needs_is_never_left_out_quietly(session):
-    chosen = session.choose("hello", context=BUILDER, budget=900)
+    chosen = session.choose("hello", context=BUILDER, budget=1000)
     assert used(chosen) == ["in-every-step", "building"]
     assert "playbook/builder, playbook/before-you-hand-over-your-change" in chosen.warning
+
+
+def test_the_agent_is_told_what_applies_and_did_not_fit_however_full_the_block_is():
+    rules = [Prompt(f"x/{n}", n, "x.md", (1, 1), f"{n} " * 60, always=True) for n in ("one", "two", "three")]
+    full = len(render(choose(rules[:2], "")))
+    for budget in range(full - 200, full + 300):
+        chosen = choose(rules, "", budget=budget)
+        block = render(chosen)
+        assert len(block) <= budget
+        out = [choice.prompt.id for choice in chosen.left_out]
+        assert len(out) + len(chosen.used) == 3
+        assert ("Applies here but did not fit: " in block and "Before you go on, run" in block) is bool(out)
+        assert not out or f"did not fit: {out[0]}" in block
+    found = [Prompt("x/four", "Four", "x.md", (1, 1), "Four. " * 60)]
+    said = "Also relevant, not included: x/four."
+    assert f"{said} To read one, run `prompteng show ID`.\n" in render(choose(found, "four", limit=0))
+    # The way to read one is said once.
+    both = render(choose([*rules, *found], "four", budget=full, limit=0))
+    assert f"{said}\n" in both and both.count("prompteng show ID") == 1
+    many = [Prompt(f"x/{n}", "One", "x.md", (1, 1), "One. " * 50, always=True) for n in range(40)]
+    assert re.search(r"did not fit: x/3(, x/\d+){9}, 27 more\. Before", render(choose(many, "", budget=1200)))
+    assert "did not fit: x/0, 39 more. Before" in render(choose(many, "", budget=1))
 
 
 def test_a_value_that_no_prompt_is_for_is_said_once(session, playbook, capsys):
@@ -347,11 +392,57 @@ def test_two_changes_at_the_same_moment_both_hold(playbook):
 def test_a_new_stage_keeps_the_role_and_an_empty_value_ends_one(session, playbook):
     session.before_response("STAGE: build\nROLE: builder\nSITUATION: tests-fail\n\nGo on.")
     chosen, _ = session.before_response("STAGE: review\n\nGo on.")
-    assert chosen.context == {"stage": ("review",), "role": ("builder",), "situation": ("tests-fail",)}
+    assert chosen.context == {"stage": ("review",), "role": ("builder",), "situation": ()}
+    assert "playbook/a-test-fails" in chosen.ended
+    session.before_response("SITUATION: tests-fail\n\nGo on.")
     chosen, _ = session.before_response("hello", context={"situation": ()})
     assert "No longer applies: playbook/a-test-fails." in render(chosen)
     assert '<prompts context="stage=review role=builder">' in render(chosen)
     assert Session(find(playbook), "s1").context == {"stage": ("review",), "role": ("builder",), "situation": ()}
+
+
+def test_a_situation_ends_with_the_stage_it_was_in_and_not_when_that_is_only_said_again(session, playbook):
+    def situation(message):
+        return session.before_response(f"{message}\n\nGo on.")[0].context.get("situation")
+
+    assert situation("SITUATION: tests-fail") == ("tests-fail",)
+    assert situation("STAGE: build") == ("tests-fail",)  # the stage was not known before
+    assert situation("STAGE: Build") == ("tests-fail",)
+    assert situation("TASK: api\nROLE: builder") == ("tests-fail",)
+    assert situation("STAGE: review\nSITUATION: tests-fail") == ("tests-fail",)
+    assert situation("TASK: migration") == ()
+    assert situation("SITUATION: blocked") == ("blocked",)
+    assert situation("STAGE:") == ()
+    assert session.context["task"] == ("migration",)  # the settings put it within nothing
+
+
+def test_one_name_or_several_can_hold_another(playbook):
+    settings = '[context]\nstage = ""\nrole = ""\ntask = { within = "stage" }\nplan = { within = ["stage", "role"] }\n'
+    (playbook / "prompteng.toml").write_text(settings)
+    config = find(playbook)
+    assert config.contexts == {"stage": "", "role": "", "task": "", "plan": ""}
+    assert (config.within["task"], config.within["plan"]) == (("stage",), ("stage", "role"))
+
+
+def test_what_ends_takes_with_it_what_lies_within():
+    within = {"task": ("stage",), "situation": ("task",), "role": ()}
+    now = {"stage": ("1",), "task": ("a",), "situation": ("x",), "role": ("r",)}
+    assert follow(now, {"stage": ("2",)}, within) == {"stage": ("2",), "task": (), "situation": (), "role": ("r",)}
+    given = follow(now, {"stage": ("2",), "task": ("a",)}, within)
+    assert given == {"stage": ("2",), "task": ("a",), "situation": ("x",), "role": ("r",)}
+
+
+def test_a_phrase_brings_back_what_ended_and_the_verifier_is_told(session, playbook):
+    session.before_response("STAGE: build\nSITUATION: tests-fail\n\nGo on.")
+    session.before_response("STAGE: review\n\nGo on.")
+    assert "playbook/a-test-fails" not in [entry["id"] for entry in session.in_force]
+    for name, message in ("again", "One test fails"), ("before", "hello"):
+        chosen, _ = session.before_response(message)
+        assert ("playbook/a-test-fails" in chosen.again) is (name == "again") and not chosen.ended
+        assert "playbook/a-test-fails" in [prompt["id"] for prompt in sent(playbook)["prompts"]]
+    chosen, _ = session.before_response("STAGE: plan\n\nOne test fails")
+    assert "playbook/a-test-fails" in chosen.again and "playbook/a-test-fails" not in chosen.ended
+    assert "playbook/a-test-fails" in session.before_response("STAGE: release\n\nGo on.")[0].ended
 
 
 def test_an_undeclared_name_is_refused(playbook, capsys):
@@ -390,6 +481,13 @@ def test_an_earlier_text_that_comes_back_is_given_again(playbook, session):
         chosen, _ = session.before_response("")
         assert f"Version {version}." in render(chosen)
     assert session.before_response("")[0].used == ()
+
+
+def test_a_prompt_that_was_given_in_two_versions_ends_once(playbook, session):
+    for version in "AB":
+        split(playbook, f"# Rule\n\n<!-- prompt: role=builder -->\n## One\n\nVersion {version}.\n")
+        session.before_response("", context=BUILDER)
+    assert session.choose("", context=REVIEWER).ended.count("guide/one") == 1
 
 
 def test_a_prompt_that_is_now_for_another_context_applies_there(playbook, session):

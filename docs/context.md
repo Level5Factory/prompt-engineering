@@ -12,10 +12,10 @@ In `prompteng.toml`, each with the label of the line that gives it in a message:
 [context]
 stage = "STAGE"
 role = "ROLE"
-situation = "SITUATION"
+situation = { label = "SITUATION", within = ["stage", "role", "task"] }
 ```
 
-An empty label means that no line of a message gives it. Names are in lower case, and a name that is not listed here is refused wherever it is used, so a slip does not go unseen.
+`within` names what a value belongs to: when the stage, the role or the task becomes another one, the situation ends with it, unless it is given again. So nobody goes on with the instructions for a failure that is over. An empty label means that no line of a message gives it. Names are in lower case, and a name that is not listed here is refused wherever it is used, so a slip does not go unseen.
 
 ## 2. Say what each section is for
 
@@ -59,16 +59,16 @@ Then run `prompteng split` as usual. If a file has such comments, they decide ev
 
 A value is a short name. On a line of a message it is cut after 100 characters, so write the task itself below those lines. `-c` and MCP refuse a longer one.
 
-Say only what changes. The rest stays, so a new stage keeps the role. An empty value, as in `-c situation=`, ends one. Several values, as in `-c role=builder,reviewer`, hold together.
+Say only what changes. The rest stays, so a new stage keeps the role, except for what you put `within` something that changes. An empty value, as in `-c situation=`, ends one. Several values, as in `-c role=builder,reviewer`, hold together.
 
 ## What the agent gets
 
 1. The prompts marked `always`, then those for its context, from the general to the special.
-2. Then those that the words of the message bring in. A prompt for another context stays out, whatever the message says. While the context is not known, a prompt that is for one comes only by a `when` phrase or by `always`.
+2. Then those that the words of the message bring in. A prompt for another context stays out, whatever the message says. While the context is not known, a prompt that is for one comes only by a `when` phrase or by `always`, and after it has ended only by a phrase.
 3. **Each prompt once.** The agent still has what it was given, so later messages only say that it still applies, which prompts no longer do, and which do again. After Claude Code has compacted the conversation, what applies is given again at once.
 4. A value that no prompt is for is reported, with the values that there are, to the agent and to you.
 
-`budget` still holds. If what the context needs does not fit, you are warned, and the agent is told what is missing and how to read it.
+`budget` still holds. If what the context needs does not fit, you are warned, and the agent is told what is missing and to read it before it goes on.
 
 ## What an agent may need
 
@@ -103,7 +103,7 @@ The same goes for guardrails. A prompt asks, and a permission or a verifier prev
 
 ## One session for each agent
 
-- Give each agent its own `--session`. Two that share one would change each other's stage and role.
+- Give each agent its own `--session`, or over MCP its own `agent`. Two that share one would change each other's stage and role.
 - Let the program that starts an agent set its role, not the agent. An agent that can run commands can still change it, and then the guardrails of that role no longer apply. Your verifier is told the context with every event, so it can refuse a role that this session should not have.
 - Let a reviewer start in a new session. In the session of the builder it would still have the builder's reasoning in front of it.
 - A subagent of Claude Code begins without prompts. Put this into its definition: ``Run `prompteng show -c role=reviewer --session NEW-NAME` first, and follow what it prints.`` The verifier is still told the prompts of the session that started it.

@@ -37,14 +37,18 @@ def test_an_agent_can_list_prepend_and_verify(project):
             named = await call("prepend_prompts", message="The site is down!", ids=["handbook/incidents"])
             held = await call("verify", event="before-action", tool="Bash", input={"command": "rm -rf /"})
             night = await call("prepend_prompts", message="hello", context={"role": "night-shift"})
+            other = await call("prepend_prompts", message="hello", context={"role": "night-shift"}, agent="helper")
+            await call("verify", event="before-action", tool="Bash", input={"command": "ls"}, agent="helper")
+            heard = [prompt["id"] for prompt in sent(project)["prompts"]]
             await call("prepend_prompts", message="hello", start=True)
             await call("verify", event="after-response", text="Hello.")
-            return names, found, named, held, night
+            return names, found, named, held, night, other, heard
 
-    names, found, named, held, night = anyio.run(talk)
+    names, found, named, held, night, other, heard = anyio.run(talk)
     assert names == ["list_prompts", "prepend_prompts", "verify"]
     assert found["prompts"][0]["id"] == "handbook/branches" and found["text"].endswith("push this fix to main")
     assert [prompt["id"] for prompt in named["prompts"]] == ["handbook/incidents"]
     assert [prompt["id"] for prompt in night["prompts"]] == ["handbook/at-night"]
+    assert [prompt["id"] for prompt in other["prompts"]] == heard == ["handbook/at-night"]
     assert (held["decision"], held["verified"]) == ("deny", True)
     assert sent(project)["prompts"] == []

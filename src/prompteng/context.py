@@ -68,6 +68,24 @@ def from_message(message: str, labels: Mapping[str, str]) -> Context:
     return found
 
 
+def follow(context: Context, changes: Context, within: Mapping[str, Values]) -> Context:
+    """The context after some changes. What lies within something that is now another one ends with it.
+
+    So a new stage does not go on with the retries of the one before, unless it is given the same situation again.
+    """
+
+    def plain(values: Values) -> set[str]:
+        return {value.lower() for value in values}
+
+    moved = [name for name, values in changes.items() if plain(context.get(name, values)) != plain(values)]
+    for name in moved:  # grows, as what ends can hold others
+        for inner, outer in within.items():
+            if name in outer and context.get(inner) and inner not in changes:
+                changes = changes | {inner: ()}
+                moved.append(inner)
+    return context | changes
+
+
 def _covers(wanted: str, value: str) -> bool:
     return f"{value.lower()}.".startswith(f"{wanted.lower()}.")
 

@@ -25,6 +25,7 @@ _KEY = re.compile(r"""^["']?[\w.-]+["']?\s*:(\s|$)""")
 _SETTING = re.compile(r"""^["']?(name|description|title|globs|paths|applyTo|alwaysApply)["']?\s*:(\s|$)""")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 _SETTINGS = re.compile(r"^\s*<!--\s*prompt:\s*(.*?)\s*-->\s*$")  # says what the section under it is for
+_MEANT = re.compile(r"^\s*<!--\s*prompt\s*:", re.IGNORECASE)  # a slip in one of those must not go unseen
 _COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
@@ -124,14 +125,17 @@ def section_settings(lines: list[str], names: Iterable[str]) -> dict[int, tuple[
     fenced = _fenced(lines)
     found = {}
     for index, line in enumerate(lines):
-        if not fenced[index] and (match := _SETTINGS.match(line)):
-            below = next((later for later in range(index + 1, len(lines)) if lines[later].strip()), index)
-            if fenced[below] or not _HEADING.match(lines[below]):
-                raise ContextError(f"line {index + 1}: settings go right above a heading")
-            try:
-                found[below] = (index, read_settings(match[1], names))
-            except ContextError as error:
-                raise ContextError(f"line {index + 1}: {error}") from error
+        if fenced[index] or not _MEANT.match(line):
+            continue
+        if not (match := _SETTINGS.match(line)):
+            raise ContextError(f"line {index + 1}: write settings on one line, as in <!-- prompt: NAME=VALUE -->")
+        below = next((later for later in range(index + 1, len(lines)) if lines[later].strip()), index)
+        if fenced[below] or not _HEADING.match(lines[below]):
+            raise ContextError(f"line {index + 1}: settings go right above a heading")
+        try:
+            found[below] = (index, read_settings(match[1], names))
+        except ContextError as error:
+            raise ContextError(f"line {index + 1}: {error}") from error
     return found
 
 

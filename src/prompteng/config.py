@@ -30,6 +30,7 @@ class Config:
     timeout: float = 2.0
     unavailable: str = "allow"  # what a verifier that gives no answer means: "allow" or "deny"
     contexts: dict[str, str] = field(default_factory=dict)  # each with the line in a message that gives it
+    within: dict[str, tuple[str, ...]] = field(default_factory=dict)  # those that end when one of these changes
     given: str = ""  # what `--config` needs to find this project again from another folder
     project: str = ""  # the project's name, in a session that holds several
 
@@ -75,7 +76,7 @@ def _parse(path: Path, text: str) -> Config:
     command = _take(verifier, "command", list, [], f"{where} [verifier]")
     timeout = _take(verifier, "timeout", (int, float), Config.timeout, f"{where} [verifier]")
     unavailable = _take(verifier, "unavailable", str, Config.unavailable, f"{where} [verifier]")
-    contexts = _take(table, "context", dict, {}, where)
+    named = _take(table, "context", dict, {}, where)
     if unknown := [*table, *(f"verifier.{name}" for name in verifier)]:
         raise ConfigError(f"{where}: unknown setting {', '.join(unknown)}")
     folders = [library] if isinstance(library, str) else library
@@ -89,9 +90,19 @@ def _parse(path: Path, text: str) -> Config:
         raise ConfigError(f'{where} [verifier]: unavailable must be "allow" or "deny"')
     if unavailable == "deny" and not command:
         raise ConfigError(f'{where} [verifier]: unavailable = "deny" needs a command')
-    for name, label in contexts.items():
-        if not NAME.fullmatch(name) or not isinstance(label, str):
+    contexts: dict[str, str] = {}
+    within: dict[str, tuple[str, ...]] = {}
+    for name, value in named.items():
+        if not NAME.fullmatch(name) or not isinstance(value, str | dict):
             raise ConfigError(f'{where} [context]: {name} cannot be used; write it as in stage = "STAGE"')
+        each = dict(value) if isinstance(value, dict) else {"label": value}
+        contexts[name] = _take(each, "label", str, "", f"{where} [context] {name}")
+        outer = _take(each, "within", (str, list), [], f"{where} [context] {name}")
+        within[name] = (outer,) if isinstance(outer, str) else tuple(outer)
+        if each or not all(other in named and other != name for other in within[name]):
+            raise ConfigError(
+                f"{where} [context]: {name} cannot be used; it takes a label, and within, which names others from here"
+            )
     root = path.resolve().parent
     libraries = tuple(root / folder for folder in folders)
     return Config(
@@ -103,6 +114,7 @@ def _parse(path: Path, text: str) -> Config:
         float(timeout),
         unavailable,
         contexts=contexts,
+        within=within,
     )
 
 

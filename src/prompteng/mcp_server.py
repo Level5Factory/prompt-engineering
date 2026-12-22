@@ -18,7 +18,13 @@ from .session import Session
 
 def build(config: Config) -> MCPServer:
     server = MCPServer("prompteng")
-    session = Session(config, how="call prepend_prompts again with its id in ids")
+    sessions: dict[str, Session] = {}
+
+    def of(agent: str) -> Session:
+        """Several agents can share this process, such as an agent and its subagents."""
+        if agent not in sessions:
+            sessions[agent] = Session(config, how="call prepend_prompts again with its id in ids")
+        return sessions[agent]
 
     @server.tool()
     def list_prompts() -> list[dict[str, Any]]:
@@ -27,7 +33,11 @@ def build(config: Config) -> MCPServer:
 
     @server.tool()
     def prepend_prompts(
-        message: str, ids: list[str] | None = None, context: dict[str, str] | None = None, start: bool = False
+        message: str,
+        ids: list[str] | None = None,
+        context: dict[str, str] | None = None,
+        start: bool = False,
+        agent: str = "",
     ) -> dict[str, Any]:
         """Return the message with the prompts that apply to it in front, checked by the verifier.
 
@@ -35,8 +45,11 @@ def build(config: Config) -> MCPServer:
         prompts are found by the words of the message; pass ids to choose them yourself. Pass what
         changes in the context you work in, such as {"stage": "2.3.1"}; the rest of it stays. Each prompt
         is given once. Set start on the first message of a conversation, and after your conversation was
-        shortened, together with the whole context, so that they are given again. When decision is "deny", do not answer the message; when it is "ask", confirm first.
+        shortened, together with the whole context, so that they are given again. A subagent, or a second conversation at
+        the same time, passes a name of its own as agent, here and to verify.
+        When decision is "deny", do not answer the message; when it is "ask", confirm first.
         """
+        session = of(agent)
         if start:
             session.forget()
         changes = from_pairs(context or {}, config.contexts)
@@ -57,12 +70,14 @@ def build(config: Config) -> MCPServer:
         input: Any = None,
         output: Any = None,
         failed: bool = False,
+        agent: str = "",
     ) -> dict[str, Any]:
         """Check an action before and after it runs, or a response before it is sent.
 
         Give tool and input for an action, with output and failed after it, or text for a
         response. On "deny" do not go ahead; on "ask" confirm with the person first.
         """
+        session = of(agent)
         if event == "before-action":
             return session.before_action(tool, input).as_dict()
         if event == "after-action":

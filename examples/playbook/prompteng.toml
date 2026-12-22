@@ -5,4 +5,4 @@ library = "prompts"
 stage = "STAGE"
 role = "ROLE"
 task = "TASK"
-situation = "SITUATION"
+situation = { label = "SITUATION", within = ["stage", "role", "task"] } # ends when one of these changes

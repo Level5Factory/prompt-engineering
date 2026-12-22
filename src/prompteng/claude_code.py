@@ -42,7 +42,8 @@ def catalogue(session: Session, most: int = _PROMPTS) -> str:
     )
     everything = load(*session.config.libraries)
     prompts = [prompt for prompt in everything if not prompt.where and not prompt.always]
-    if contexts := known_values(prompt.where for prompt in everything):
+    known = known_values(prompt.where for prompt in everything)
+    if contexts := {name: values for name, values in known.items() if name in session.config.contexts}:
         head += (
             f"\nOthers are for a certain {' or '.join(contexts)}, and are added when a message gives it. "
             f"When your work moves on without a message, {session.how_context} first, "

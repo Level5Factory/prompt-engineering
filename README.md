@@ -122,6 +122,7 @@ limit = 5               # prompts per message that were found by its words
 [context]               # names of your own, each with the label of the line that gives it in a message
 stage = "STAGE"
 role = "ROLE"
+situation = { label = "SITUATION", within = "stage" }   # ends when the stage changes
 
 [verifier]
 command = ["my-verifier"]   # run in this folder, without a shell
