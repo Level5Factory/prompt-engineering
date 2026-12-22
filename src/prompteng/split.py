@@ -176,9 +176,9 @@ def _tree(
         stack[-1].children.append(section)
         stack.append(section)
 
-    # "**Never** do these:" is no name for what comes after its list.
-    left: int | None = None  # how many blocks still belong to a label like that
-    kind = ""  # what the last block was, if it was a list or code
+    # "**Never** do these:" is no name for the text after its list. Where that is unclear, its words are kept.
+    ends = ""  # where a label ends that is no name: at any block, or at "text" after a list or code; else at the next one
+    past = False  # whether a list or code has come since
     line = ""
     for index in range(start, len(lines)):
         if _remark(lines, fenced, index):
@@ -189,27 +189,24 @@ def _tree(
         item = not fenced[index] and bool(_ITEM.match(line))
         if not fenced[index] and (match := _HEADING.match(line)):
             open_section(match[2].rstrip(": "), len(match[1]), index)
-            left = None
+            ends = ""
             continue
         if not fenced[index] and (match := _LABEL.match(line)):
             if not before.strip() or _LABEL.match(before):  # else they are bold words in the middle of a paragraph
                 open_section(match[2], _LABEL_LEVEL, index)
                 text = _paragraph(lines, fenced, start, index)[1]
-                if _ends_in_colon(text):  # "**Never** do these:" is for its list, and "**Release.** Run this:" is a name
-                    left = 1 if _names_nothing(match[2]) or _names_nothing(text) else None
-                else:  # "**Never** drop it." is for nothing below it, and "**Never**" alone is like a heading
-                    left = 0 if _names_nothing(match[2]) and not _names_nothing(text) else None
-                kind = ""
+                ends, past = "", False
+                if _names_nothing(match[2]) and not _names_nothing(text):  # "**Never**" alone is like a heading
+                    ends = "text" if _ends_in_colon(text) else "any"  # "**Never** drop it." says it all
             continue
         if not item and before.strip():
             continue
-        this = "list" if item else "code" if fenced[index] else ""
-        if left is not None and not _indent(line) and not (this and this == kind):
-            if not left:
+        if ends and not _indent(line):
+            plain = not item and not fenced[index] and not _introduces(_paragraph(lines, fenced, start, index)[1])
+            if ends == "any" or past and plain:
                 open_section("", _LABEL_LEVEL, index, resumed=True)
-            if not left or this or not _introduces(_paragraph(lines, fenced, start, index)[1]):
-                left = left - 1 if left else None  # but "In production:" goes with the list after it
-            kind = this
+                ends = ""
+            past = past or item or bool(fenced[index])
         level = _ITEM_LEVEL + _indent(line)
         if index in topics:
             open_section(topics[index], level, index)
@@ -324,7 +321,8 @@ def _leads(
         block += 1  # a comment goes with what follows it
     margin, index = _indent(lines[block]), block - 1
     item, code = _ITEM.match(lines[block]), fenced[block]
-    near = bool(code) or not item and _introduces(_paragraph(lines, fenced, start, block)[1])
+    group = not item and not code and _introduces(_paragraph(lines, fenced, start, block)[1])  # as "In production:"
+    near = bool(code) or group
     while index >= start and (
         (aside := fenced[index] or not lines[index].strip() or _COMMENT.match(lines[index]))
         or _indent(lines[index]) > margin
@@ -342,8 +340,9 @@ def _leads(
     if first == begun.start and begun.level:
         text = _LABEL.sub("", text).strip()  # the title has it already; elsewhere it can be the "**Never**" of the list
     told = (item or near) and _introduces(text) and re.search(r"\w", text)
-    outer = _leads(lines, fenced, begun, first, start) if told or inside else ()
-    # Of the words above other such words, as "In production:", only those that forbid something count.
+    # A second group, as "On a server:" after the list of "In production:", is under the same words as the first.
+    outer = _leads(lines, fenced, begun, first, start) if told or inside or group and _introduces(text) else ()
+    # Of the words above a group only those that forbid something count.
     return (*outer, _sentence(text)) if told and (item or code or _FORBIDS.search(text)) else outer
 
 
@@ -413,7 +412,7 @@ def _pieces(
             if child.resumed or child.level < level or _names_nothing(child.title) or _names_nothing(text):
                 announced = ()  # "**Always**" is not for "Never do these:" above it
             if words := () if child.resumed else _announced(lines, fenced, section, child):
-                announced, level = words, child.level
+                announced, level = (*announced[:-1], *words) if len(words) == 1 else words, child.level
             leads = announced
         below = path if child.resumed else (*path, *leads, child.title)
         result += _pieces(lines, fenced, child, below, limit, settings, begun if child.resumed else None)
@@ -503,7 +502,10 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
             if path.parent == folder:
                 raise
             continue  # it may be of another source, and that one says so
-        if prompt.id.split("/", 1)[0] != folder.name and (path.parent != folder or prompt.source not in sources):
+        if path.parent != folder:
+            if prompt.id not in paths:
+                continue  # it is of another split, as in a repository that is shared here
+        elif prompt.id.split("/", 1)[0] != folder.name and prompt.source not in sources:
             if path in paths.values():
                 raise LibraryError(f"{path} is in the way: it is {prompt.id}. Split {prompt.source} first")
             continue  # the split of its own source moves it back

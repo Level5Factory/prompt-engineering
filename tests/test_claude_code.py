@@ -551,6 +551,23 @@ def test_a_folder_that_the_settings_bring_in_already_is_no_project_beside_them(h
     assert str(hook("UserPromptSubmit", prompt="push to main", **where)).count("Push app") == 1
 
 
+def test_a_file_that_can_only_be_read_leaves_out_no_project(hook, workspace, monkeypatch):
+    def closed(*_, **__):
+        raise PermissionError
+
+    where = {"cwd": str(workspace)}
+    (workspace / "site").rename(workspace.parent / "site")
+    hook("SessionStart", source="startup", **where)
+    (workspace / "verifier.py").write_text((workspace / "app" / "verifier.py").read_text())
+    settings(workspace)
+    (workspace.parent / "site").rename(workspace / "site")  # fetched later, and nobody approved it
+    monkeypatch.setenv("PROMPTENG_TRUST", str(workspace / "app"))
+    payload = {"session_id": "s1", "hook_event_name": "PreToolUse", **where}
+    assert [place.name for place in Workspace(workspace, payload).projects] == ["work", "app"]
+    monkeypatch.setattr(Path, "touch", closed)
+    assert [place.name for place in Workspace(workspace, payload).projects] == ["work", "app"]
+
+
 def test_prompts_of_the_folder_above_the_repositories_come_with_every_message(hook, workspace):
     def given(prompt):
         text = str(hook("UserPromptSubmit", prompt=prompt, **where))

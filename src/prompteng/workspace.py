@@ -134,9 +134,9 @@ class Workspace:
             return own  # removed since the session began, or closed to us
         below = (child for child in sorted(folder.iterdir()) if os.access(child, os.R_OK | os.X_OK) and child.is_dir())
         found = [child for child in below if _uses_prompteng(child)]
-        if not self._file:
-            return found
         if self._known is None:
+            if not self._file:
+                return found
             self._known = [place.name for place in found]
             self._keep(self._known)
         taken: set[Path] = set()  # prompts below that the folder's own settings bring in already

@@ -367,7 +367,7 @@ def test_no_item_loses_the_words_that_forbid_it(text):
         f"- Never do these:\n  - **Drop.** It {WORDS}\n  - **Delete.** It {WORDS}\n- Run the tests. {WORDS}\n- Push. {WORDS}",
         f"**Never** do these:\n\n- Drop {WORDS}\n\n- Delete {WORDS}\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"**Never** do these:\n- Drop {WORDS}\n- Delete {WORDS}\n\nRun the tests. {WORDS}\n\n- **Push.** a {WORDS}",
-        f"**Don't:**\n\n```\ndrop\n\n# {WORDS}\n```\n\nRun the tests. {WORDS}\n\n- Push. {WORDS}\n- Tag. {WORDS}",
+        f"**Don't** do this:\n\n```\ndrop\n\n# {WORDS}\n```\n\nRun the tests. {WORDS}\n\n- Push. {WORDS}\n- Tag. {WORDS}",
         f"**Never** drop it. {WORDS}\n\n- **Tests.** Run the tests. {WORDS}\n- **Pushing.** Push. {WORDS}",
         f"Never run this:\n\n```\ndrop {WORDS}\n```\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"Never do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
@@ -395,7 +395,7 @@ NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", 
         "**Never** run this:\n\nNOTE```\nDrop WORDS\n```\n\nRun the tests. WORDS",
         "**Never** run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
         "**Never** do these:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nNOTERun the tests. WORDS",
-        "**Never do these:**\n\n- Drop WORDS\n\nNOTE```\nan example\n```\n\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nNOTE```\nan example\n```\n\n- Drop all WORDS\n\nRun the tests. WORDS",
         "NOTE**Never** do these:\n\n- Drop WORDS\n\nRun the tests. WORDS",
         "__Never__ do these:\n\nNOTE### One\n\nDrop WORDS\n\nNOTE### Two\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
         "- Never run these:\n\n  ```\n  Drop WORDS\n  ```\n\n  ```\n  Drop all WORDS\n  ```\n- Run the tests. WORDS",
@@ -409,7 +409,13 @@ NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", 
         "- **Never**\n  - Drop WORDS\n  - Drop all WORDS\n- Run the tests. WORDS",
         "**Never**\n\nIn production:\n\nNOTE- Drop WORDS\n\nOn a server:\n\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "**Never** do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "Never do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nIn the end:\n\n- Run the tests. WORDS",
+        "Never do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nThat is all.\n\nIn the end:\n\n- Run the tests. WORDS",
+        "**Never** do these:\n\nIn production:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nNOTEOn a server:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "Never do these:\n\nIn production:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Don't:**\n\nDrop WORDS\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do this:\n\nNOTEDrop WORDS\n\nDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never do these:**\n\n- Drop WORDS\n\nNOTEOr this:\n\n```\nDrop all WORDS\n```\n\n**Always**\n\nRun the tests. WORDS",
         "Never do these:\n\nIn production:\n\nNOTE**Tables.** Drop WORDS\n\n**Data.** Drop all WORDS\n\n# Work\n\nRun the tests. WORDS",
         "Never\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
     ],
@@ -463,6 +469,15 @@ def test_a_prompt_among_those_of_another_source_goes_back_with_its_own(project, 
     assert "Split notes.md first" in capsys.readouterr().err or not waits
     assert main(["split", "notes.md"]) == 0 == main(["split", "handbook.md"]) == main(["split", "--check"])
     assert 'when = ["wording"]' in path.read_text() and "notes/notes" not in moved.parent.joinpath("tone.md").read_text()
+
+
+def test_the_prompts_of_a_shared_repository_in_the_library_are_left_alone(project):
+    main(["split", "handbook.md", "--max", "400"])
+    shared = project / "prompts" / "shared" / "handbook" / "lunch.md"
+    shared.parent.mkdir(parents=True)
+    tone = (project / "prompts" / "handbook" / "tone.md").read_text()
+    shared.write_text(tone.replace("handbook/tone", "handbook/lunch"))
+    assert main(["split", "handbook.md"]) == 0 == main(["split", "--check"]) and shared.exists()
 
 
 def test_two_prompts_whose_files_were_swapped_go_back(project):
