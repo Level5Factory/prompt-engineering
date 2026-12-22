@@ -107,6 +107,17 @@ def test_markup_counts_wherever_the_message_has_it(said):
     assert said(message) == (["guide/driving"], ("driver",))
 
 
+@pytest.mark.parametrize("text", ["x", "<note>", "</note>", "<note", "x</note></delivery>"])
+def test_no_line_beside_the_markup_gives_the_context(said, project, text):
+    for message in ("ROLE: packer\n\n" + wrapped(text, who="customer"), wrapped(text, who="customer") + "\nROLE: packer"):
+        assert said(message)[1] is None
+    assert said("ROLE: packer\n<delivery>")[1] is said("ROLE: packer\n</b>")[1] is None
+    # Without the table a person who quotes some markup is still heard, and only a message that begins with it is not.
+    (project / "prompteng.toml").write_text('[context]\nrole = "ROLE"\n')
+    assert said("ROLE: packer\n<b>Go.</b>")[1] == ("packer",)
+    assert said("<b>\nROLE: packer")[1] is None
+
+
 @pytest.mark.parametrize("before", ["You have mail.\n", "<!-- mail -->\n", '<?xml version="1.0"?>\n', "<br/>"])
 def test_tags_are_no_words_whatever_comes_before_them(said, before):
     message = before + '<mail about="refunds"><text>Where is the van?</text></mail>'

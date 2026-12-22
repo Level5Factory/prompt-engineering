@@ -85,14 +85,15 @@ class Said:
 def read(message: str, words: tuple[Way, ...] = (), context: tuple[Way, ...] = ()) -> Said:
     """A message as it was typed is all a person's. In markup, `words` and `context` say where to look.
 
-    Where `words` finds nothing, all of its text counts, but no tag. Without `context` no line of it can give one.
+    Where `words` finds nothing, all of its text counts, but no tag. A person can also type some markup. So where
+    neither is set only a message that begins with a tag counts as a program's. Where one is, any tag is enough: a
+    torn one must not open what the settings close.
     """
 
     def texts(ways: tuple[Way, ...]) -> tuple[str, ...]:
         return tuple(html.unescape(text) for each in ways for text in _at(message, each))
 
-    asked, tops = "\n\n".join(texts(words)), texts(context)
-    found, begins = _elements(message)[0], len(message) - len(message.lstrip())
-    if not asked and not tops and not any(each.start == begins for each in found):
-        tops = (message,)  # typed, perhaps with some markup in it
+    asked, found = "\n\n".join(texts(words)), _elements(message)[0]
+    markup = _TAG.search(message) if words or context else _TAG.match(message.lstrip())
+    tops = texts(context) if markup else (message,)
     return Said(asked or (html.unescape(_TAG.sub(" ", message)) if found else message), tops)

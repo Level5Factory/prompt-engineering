@@ -12,6 +12,8 @@ from .library import holds_prompts
 from .session import add_lines, clear_unused, read_lines, state_file
 
 TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
+_QUOTED = re.compile(r"""["']([^"'\n]+)["']""")
+_BARE = re.compile(r"""[^\s"'`;|&(){}<>=,:]+""")
 
 
 def _uses_prompteng(folder: Path) -> bool:
@@ -31,8 +33,14 @@ def trusted(project: Path) -> bool:
 
 
 def touched(project: Path, text: str) -> bool:
-    """Whether a text, such as a message or a command, names a project's folder."""
+    """Whether a message names a project's folder."""
     return bool(re.search(rf"(?<![\w-]){re.escape(project.name)}(?![\w-])", text, re.IGNORECASE))
+
+
+def _paths(text: str, folder: Path) -> list[Path]:
+    """Every path that what a tool was given can mean, seen from the folder it ran in."""
+    texts = [text, *_QUOTED.findall(text), *_BARE.findall(text)]
+    return [Path(os.path.normpath(folder / os.path.expanduser(each)).lower()) for each in texts]
 
 
 class Workspace:
@@ -46,6 +54,7 @@ class Workspace:
 
     def __init__(self, folder: Path, payload: dict) -> None:
         self.folder = folder
+        self._given = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or folder)
         name = payload.get("session_id", "")
         self._file = state_file(name, f"below {folder}") if name else None
         self._known: list[str] | None = None
@@ -101,19 +110,29 @@ class Workspace:
     def message(self, named: Iterable[str]) -> None:
         self._keep({"message": list(named)})
 
+    def _ways(self, place: Path) -> list[Path]:
+        """How a path can name a project's folder: as the session's folder was given, and with its links followed."""
+        return [Path(str(way / place.name).lower()) for way in {self.folder, self._given}] + [
+            Path(str(place.resolve()).lower())
+        ]
+
     def works_in(self, payload: dict) -> list[str]:
         """The names of those that a tool was just used in: that it was given the name of, or the folder it ran in."""
         given = payload.get("tool_input")
         fields = given.items() if isinstance(given, dict) else ()
+        folder = Path(payload.get("cwd") or self.folder)
         # A text of several lines is most likely what a file is to hold, unless it is a command.
-        said = " ".join(
-            text for name, text in fields if isinstance(text, str) and ("\n" not in text or name == "command")
-        )
-        folder = Path(payload.get("cwd") or self.folder).resolve()
+        paths = [
+            path
+            for name, text in fields
+            if isinstance(text, str) and ("\n" not in text or name == "command")
+            for path in _paths(text, folder)
+        ]
         names = [
             place.name
             for place in self.projects
-            if touched(place, said) or folder.is_relative_to(place.resolve())
+            if folder.resolve().is_relative_to(place.resolve())
+            or any(path.is_relative_to(way) for path in paths for way in self._ways(place))
         ]
         for name in names:
             if name not in self._now:

@@ -33,6 +33,7 @@ _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
+_NO_PROMPTS = "prompteng failed after this step was checked, so it has no prompts: {}"
 
 
 def catalogue(session: Session, most: int = _PROMPTS) -> str:
@@ -128,6 +129,7 @@ class _Project:
     deny: bool = False  # its settings close what cannot be verified
     note: str = NOT_CONFIGURED  # why nothing is verified, when no verifier is asked
     chosen: Chosen | None = None  # for the message, unless its own verifier holds it back
+    checked: dict | None = None  # what the verifier's decision alone comes to, once there is one
     reply: dict = field(default_factory=dict)
 
     @property
@@ -152,12 +154,14 @@ class _Project:
         return self.session
 
     def _fail(self, error: Exception) -> None:
-        note = _FAILED.format(error)
-        if self.deny or isinstance(error, ConfigError) and error.deny:
-            self.reply = _answer(self.event, Decision("deny", verified=False, note=note), self.payload, self.share)
-        else:  # what the verifier has held back before the fault stays held
-            held = {name: self.reply[name] for name in ("decision", "reason") if name in self.reply}
-            self.reply = held | {"systemMessage": note}
+        # What the verifier found before the fault stays, and what it held back stays held.
+        found = self.checked or {}
+        note = (_FAILED if self.checked is None else _NO_PROMPTS).format(error)
+        if "decision" not in found and (self.deny or isinstance(error, ConfigError) and error.deny):
+            decision = Decision("deny", verified=False, note=note)
+            self.reply = found | _answer(self.event, decision, self.payload, self.share)
+        else:
+            self.reply = found | {"systemMessage": f"{note} {found.get('systemMessage', '')}".strip()}
 
     def wants(self) -> int:
         """How many characters it would add to the context if there were no other project."""
@@ -229,9 +233,9 @@ class _Project:
                 self.chosen = chosen
                 # What the person has to know of the settings is said with the first message, whatever that is about.
                 chosen = replace(chosen, used=(), before=(), left_out=(), ended=(), again=(), missed="")
-                reply = _answer(event, session.check_message(message, chosen), payload, self.share)
+                self.checked = reply = _answer(event, session.check_message(message, chosen), payload, self.share)
                 return _with_prompts(event, reply, chosen, given=False)
-            reply = _answer(event, session.check_message(message, chosen), payload, self.share)
+            self.checked = reply = _answer(event, session.check_message(message, chosen), payload, self.share)
             if reply.get("decision") != "block":
                 self.chosen = chosen
             return _with_prompts(event, reply, chosen, given=bool(self.chosen))
@@ -248,33 +252,34 @@ class _Project:
             decision = session.after_response(payload.get("last_assistant_message") or "")
         else:
             return {}
-        self.reply = reply = _answer(event, decision, payload, self.share)
+        self.checked = reply = _answer(event, decision, payload, self.share)
         if self.late and session.claims():
             self.chosen = session.catch_up(room)
             reply = _with_prompts(event, reply, self.chosen)
         return reply
 
 
-def _turn_to(projects: list[_Project], workspace: Workspace, payload: dict) -> None:
+def _turn_to(projects: list[_Project], workspace: Workspace, payload: dict) -> list[str]:
     """Find out which projects an event is about: those that a message names, or else those the agent works in.
 
-    While neither is known a message is for all of them, so that no prompt is missed.
+    While neither is known a message is for all of them, so that no prompt is missed. Returns those it names.
     """
     event = payload.get("hook_event_name")
+    named: list[str] = []
     if event in ("PostToolUse", "PostToolUseFailure") and not payload.get("agent_id"):
         used = workspace.works_in(payload)
         for project in projects:
             project.here = project.place.name in used
-        return
+        return named
     about = workspace.at_work()
     if event == "UserPromptSubmit":
         named = [project.place.name for project in projects if project.names_itself()]
-        workspace.message(named)
         about = named or about
     elif payload.get("source") != "compact":
-        return
+        return named
     for project in projects:
         project.aside = bool(about) and project.place.name not in about
+    return named
 
 
 def answer(text: str, settings: Path | None = None) -> dict:
@@ -292,8 +297,9 @@ def answer(text: str, settings: Path | None = None) -> dict:
         return {"systemMessage": _FAILED.format(error)}
     below = not settings and places != [folder]
     projects = [_Project(payload, place, below, len(places)) for place in places]
+    named: list[str] = []
     if workspace and len(projects) > 1:
-        _turn_to(projects, workspace, payload)
+        named = _turn_to(projects, workspace, payload)
     # Those that want the least go first, so that the room they leave goes to the others.
     left = _PROMPTS
     turns = sorted(projects, key=_Project.wants) if len(projects) > 1 else projects
@@ -304,6 +310,8 @@ def answer(text: str, settings: Path | None = None) -> dict:
     if projects and projects[0].event != "UserPromptSubmit" or not any(
         project.reply.get("decision") == "block" for project in projects
     ):
+        if workspace and len(projects) > 1 and projects[0].event == "UserPromptSubmit":
+            workspace.message(named)
         for project in projects:
             project.settle()
     if len(projects) == 1:

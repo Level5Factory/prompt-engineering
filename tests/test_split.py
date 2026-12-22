@@ -194,7 +194,7 @@ def test_check_reports_a_source_that_moved_on(project, capsys):
 
 
 def test_without_a_file_every_source_is_split_again_as_it_was(project, capsys):
-    assert main(["split", "--check"]) == 0
+    assert main(["split", "--check"]) == 1  # a line of CI must not pass because all prompts are gone
     assert "nothing to split again" in capsys.readouterr().out
     (project / "docs").mkdir()
     (project / "docs" / "team.md").write_text("# Team\n\n## Pay\n\nOn the first.\n\n## Leave\n\nAsk early.")

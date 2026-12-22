@@ -34,6 +34,7 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
         raise LibraryError("--name, --max and --always are for one file, so name it")
     if not held:
         print(f"no prompts in {config.library}, so there is nothing to split again")
+        return int(args.check)  # they were deleted, or the settings name another folder
     return max([_split_one(args, config, held, *each, size) for each, size in held.items()], default=0)
 
 

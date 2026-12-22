@@ -15,7 +15,7 @@ from conftest import sent, settings
 from prompteng.cli import main
 from prompteng.config import find
 from prompteng.session import Session, state_file
-from prompteng.workspace import touched
+from prompteng.workspace import Workspace, touched
 
 
 @pytest.fixture
@@ -503,6 +503,40 @@ def test_a_message_that_names_none_is_for_those_the_agent_works_in(told, hook, w
     assert told("UserPromptSubmit", prompt="and the site?") == ["site"]
 
 
+@pytest.mark.parametrize(
+    "command, cwd, names",
+    [
+        ("cat app/x", "", ["app"]),
+        ("cat ./APP/x && ls", "", ["app"]),
+        ("git -C {}/app push", "", ["app"]),
+        ("git --git-dir={}/app/.git log", "", ["app"]),
+        ("cat 'my shop/x'", "", ["my shop"]),
+        ("cat ../app/x", "site", ["app", "site"]),
+        ("cat app/x", "site", ["site"]),  # a folder of its own that has the same name
+        ("cat {}/site/app/x", "", ["site"]),
+        ("cat /srv/app/x", "", []),
+        ("cat {}/apple/x", "", []),
+        ("ls", "app", ["app"]),
+        ("ls {}", "", []),
+    ],
+)
+def test_in_which_repository_a_tool_was_used(workspace, command, cwd, names):
+    shutil.copytree(workspace / "app", workspace / "my shop")
+    (workspace / "site" / "app").mkdir()
+    used = Workspace(workspace, {}).works_in(
+        {"tool_input": {"command": command.format(workspace)}, "cwd": str(workspace / cwd)}
+    )
+    assert used == names
+
+
+def test_a_message_that_is_held_back_does_not_change_where_the_agent_works(told, workspace):
+    assert told("UserPromptSubmit", prompt="push site to main") == ["site"]
+    told("PostToolUse", **bash("ls site"), tool_response="")
+    assert told("UserPromptSubmit", prompt="now app: rm -rf /") == []
+    assert told("UserPromptSubmit", prompt="push it to main") == []  # still about the site, which has its prompts
+    assert told("PostToolUse", **bash("ls app"), tool_response="") == ["app"]
+
+
 @pytest.mark.parametrize("text", ["Push APP.", "see github.com/acme/app/pull/3", "cd /home/me/app && ls", "`app`"])
 def test_a_text_that_names_a_repository(text):
     assert touched(Path("/home/me/app"), text)
@@ -611,12 +645,17 @@ def test_what_the_verifier_finds_and_the_prompts_that_waited_arrive_together(hoo
     assert steps("UserPromptSubmit", prompt="release step") == (None, [])
 
 
-def test_what_the_verifier_holds_stays_held_when_the_prompts_cannot_be_read(hook, workspace):
+@pytest.mark.parametrize("command", ["rm -rf app/x", "maybe app/x"])
+def test_what_the_verifier_found_stays_when_the_prompts_cannot_be_read(hook, workspace, command):
     settings(workspace / "site", verifier=False)
     hook("UserPromptSubmit", prompt="push site to main", cwd=str(workspace))
     next((workspace / "app" / "prompts").rglob("*.md")).write_text("+++\ndamaged")
-    reply = hook("PostToolUse", **bash("rm -rf app/x"), tool_response="", cwd=str(workspace))
-    assert reply["decision"] == "block" and "planted" in reply["reason"] and "no front matter" in reply["systemMessage"]
+    reply = hook("PostToolUse", **bash(command), tool_response="", cwd=str(workspace))
+    assert "no front matter" in reply["systemMessage"] and "after this step was checked" in reply["systemMessage"]
+    if command.startswith("rm"):
+        assert reply["decision"] == "block" and "planted" in reply["reason"]
+    else:
+        assert "planted" in reply["hookSpecificOutput"]["additionalContext"]
 
 
 def test_what_did_not_fit_is_named_also_by_a_repository_that_waits(hook, workspace):
