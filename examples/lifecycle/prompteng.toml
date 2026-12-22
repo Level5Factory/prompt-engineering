@@ -1,0 +1,9 @@
+library = "prompts"
+budget = 10500  # the most that one step and role need
+
+# The lines that the lifecycle's runtime puts at the top of each message.
+[context]
+stage = "ACTIVE_NODE"
+role = "ROLE_ASSIGNMENT"
+task = "TASK"
+situation = "SITUATION"

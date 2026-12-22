@@ -8,9 +8,12 @@ open with a bold label, then between paragraphs and list items.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
+from .context import ContextError, Settings, read_settings
 from .library import SEPARATOR, LibraryError, Prompt, dump, is_prompt, load_file, topic
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -21,6 +24,7 @@ _FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}(?!.*`)|~{3,})")
 _KEY = re.compile(r"""^["']?[\w.-]+["']?\s*:(\s|$)""")
 _SETTING = re.compile(r"""^["']?(name|description|title|globs|paths|applyTo|alwaysApply)["']?\s*:(\s|$)""")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
+_SETTINGS = re.compile(r"^\s*<!--\s*prompt:\s*(.*?)\s*-->\s*$")  # says what the section under it is for
 _COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
@@ -35,6 +39,12 @@ class _Section:
     end: int = 0
     children: list[_Section] = field(default_factory=list)
     resumed: bool = False  # the text of the section around a list, going on after it
+    settings: Settings | None = None
+
+    @property
+    def divided(self) -> bool:
+        """Whether something below has settings of its own, so that it cannot share a prompt."""
+        return any(child.settings or child.divided for child in self.children)
 
     @property
     def own_end(self) -> int:
@@ -109,7 +119,25 @@ def _topics(lines: list[str], fenced: list[bool], start: int, least: int) -> dic
     return found
 
 
-def _tree(lines: list[str], fenced: list[bool], start: int, name: str, least: int) -> _Section:
+def section_settings(lines: list[str], names: Iterable[str]) -> dict[int, tuple[int, Settings]]:
+    """The settings in the comments of a source, each with its own line, by the line of its heading."""
+    fenced = _fenced(lines)
+    found = {}
+    for index, line in enumerate(lines):
+        if not fenced[index] and (match := _SETTINGS.match(line)):
+            below = next((later for later in range(index + 1, len(lines)) if lines[later].strip()), index)
+            if fenced[below] or not _HEADING.match(lines[below]):
+                raise ContextError(f"line {index + 1}: settings go right above a heading")
+            try:
+                found[below] = (index, read_settings(match[1], names))
+            except ContextError as error:
+                raise ContextError(f"line {index + 1}: {error}") from error
+    return found
+
+
+def _tree(
+    lines: list[str], fenced: list[bool], start: int, name: str, least: int, settings: dict[int, Settings]
+) -> _Section:
     root = _Section(name, 0, start, len(lines))
     stack = [root]
     topics = _topics(lines, fenced, start, least)
@@ -132,7 +160,7 @@ def _tree(lines: list[str], fenced: list[bool], start: int, name: str, least: in
             continue
         while stack[-1].level >= level:
             stack.pop().end = index
-        section = _Section(title or "Untitled", level, index, len(lines), resumed=resumed)
+        section = _Section(title or "Untitled", level, index, len(lines), resumed=resumed, settings=settings.get(index))
         stack[-1].children.append(section)
         stack.append(section)
     return root
@@ -228,14 +256,15 @@ def _leads(lines: list[str], fenced: list[bool], start: int, block: int) -> tupl
 
 
 def _pieces(
-    lines: list[str], fenced: list[bool], section: _Section, path: tuple[str, ...], limit: int
-) -> list[tuple[tuple[str, ...], int, int]]:
+    lines: list[str], fenced: list[bool], section: _Section, path: tuple[str, ...], limit: int, outer: Settings
+) -> list[tuple[tuple[str, ...], int, int, Settings]]:
+    settings = section.settings.over(outer) if section.settings else outer
     # A heading alone is no piece: its words are in the titles below it. A label's line has text.
     own = section.start + (0 < section.level < _LABEL_LEVEL)
     has_text = not section.children or any(line.strip() for line in lines[own : section.own_end])
     under_one_title = section.level == 0 and len(section.children) == 1 and not has_text
-    if _size(lines, section.start, section.end) <= limit and not under_one_title:
-        return [(path, section.start, section.end)]
+    if _size(lines, section.start, section.end) <= limit and not under_one_title and not section.divided:
+        return [(path, section.start, section.end, settings)]
     result = []
     if has_text:
         packed: list[tuple[tuple[str, ...], int, int]] = []
@@ -247,10 +276,11 @@ def _pieces(
                 packed[-1] = (above, first, end)
             else:
                 packed.append((leads, start, end))
-        result += [((*path, *leads), start, end) for leads, start, end in packed]
+        result += [((*path, *leads), start, end, settings) for leads, start, end in packed]
     for child in section.children:
         leads = _leads(lines, fenced, section.start, child.start) if child.level >= _ITEM_LEVEL else ()
-        result += _pieces(lines, fenced, child, path if child.resumed else (*path, *leads, child.title), limit)
+        below = path if child.resumed else (*path, *leads, child.title)
+        result += _pieces(lines, fenced, child, below, limit, settings)
     return result
 
 
@@ -258,15 +288,21 @@ def _slug(title: str) -> str:
     return re.sub(r"[\W_]+", "-", title.lower()).strip("-")[:60].strip("-") or "section"
 
 
-def split_text(text: str, name: str, source: str, limit: int = 2000) -> list[Prompt]:
-    """The prompts of one file. `name` starts each id; `source` is recorded in each prompt."""
+def split_text(text: str, name: str, source: str, limit: int = 2000, contexts: Iterable[str] = ()) -> list[Prompt]:
+    """The prompts of one file. `name` starts each id; `source` is recorded in each prompt.
+
+    `contexts` are the names that a comment such as `<!-- prompt: stage=2.3 -->` may use.
+    """
     lines = text.splitlines()
+    settings = section_settings(lines, contexts)
+    for comment, _ in settings.values():
+        lines[comment] = ""  # for this tool, and not for the agent
     fenced = _fenced(lines)
-    root = _tree(lines, fenced, front_matter(lines), name, limit // _TOPIC)
+    marked = {heading: each for heading, (_, each) in settings.items()}
+    root = _tree(lines, fenced, front_matter(lines), name, limit // _TOPIC, marked)
     used: set[str] = set()
     prompts = []
-    pieces = _pieces(lines, fenced, root, (name,), limit)
-    for path, start, end in pieces:
+    for path, start, end, given in _pieces(lines, fenced, root, (name,), limit, Settings()):
         while start < end and not lines[start].strip():
             start += 1
         while end > start and not lines[end - 1].strip():
@@ -286,6 +322,7 @@ def split_text(text: str, name: str, source: str, limit: int = 2000) -> list[Pro
                 source=source,
                 lines=(start + 1, end),
                 body="\n".join(lines[start:end]),
+                **vars(given),
             )
         )
     return prompts
@@ -299,11 +336,18 @@ class Changes:
     write: list[Prompt]  # new, or different from what is on disk
     remove: list[Prompt]  # on disk, and no longer in the source
     edited: list[Prompt]  # edited by hand, and about to be replaced or removed
-    dropped: list[Prompt]  # had `when` or `always` set, and have no successor to take them
+    dropped: list[Prompt]  # had settings, and have no successor to take them
 
 
-def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Changes:
-    """Compare a fresh split with the folder. `when` and `always` set by hand are kept."""
+def _set_by_hand(prompt: Prompt) -> dict[str, Any]:
+    return {name: getattr(prompt, name) for name in vars(Settings()) if getattr(prompt, name)}
+
+
+def plan(prompts: list[Prompt], folder: Path, always: str | None = None, keep: bool = True) -> Changes:
+    """Compare a fresh split with the folder.
+
+    Settings made by hand in the folder are kept, unless `keep` is false because the source has its own.
+    """
     paths = {prompt.id: folder / (prompt.id.split("/", 1)[1] + ".md") for prompt in prompts}
     old: dict[str, tuple[Prompt, bool]] = {}
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
@@ -320,7 +364,7 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
     # Settings go with the same text under the same id, then with the same text wherever its
     # id moved to, and only then with the id, where that text was changed and not moved.
     texts = {prompt.body for prompt in prompts}
-    unclaimed = {prompt.id: prompt for prompt, _ in old.values() if prompt.when or prompt.always}
+    unclaimed = {prompt.id: prompt for prompt, _ in old.values() if keep and _set_by_hand(prompt)}
     settings: dict[str, Prompt] = {}
     for same in (
         lambda new, before: new.id == before.id and new.body == before.body,
@@ -337,13 +381,10 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
     result = Changes([], [], [], [], list(unclaimed.values()))
     for prompt in prompts:
         before, edited = old.pop(prompt.id, (None, False))
-        kept = settings.get(prompt.id)
-        prompt = replace(
-            prompt,
-            path=str(paths[prompt.id]),
-            when=kept.when if kept else (),
-            always=bool(kept and kept.always or pattern and pattern.search(prompt.title)),
-        )
+        if kept := settings.get(prompt.id):
+            prompt = replace(prompt, **_set_by_hand(kept))
+        marked = prompt.always or bool(pattern and pattern.search(prompt.title))
+        prompt = replace(prompt, path=str(paths[prompt.id]), always=marked)
         result.prompts.append(prompt)
         if before != prompt or edited:
             result.write.append(prompt)

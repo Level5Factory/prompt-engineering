@@ -14,6 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from .context import Where
+
 SEPARATOR = " > "  # between the headings in a title
 
 
@@ -31,10 +33,23 @@ class Prompt:
     when: tuple[str, ...] = ()  # words or phrases that always bring this prompt in
     always: bool = False  # goes with every message
     path: str = ""  # where the prompt file is; empty before it is written
+    where: Where = ()  # the contexts it is for; empty for all
+    kind: str = ""  # such as guardrail or check, in the project's own words
+    rule: str = ""  # the verifier's rule that enforces it, if one does
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return self.id, self.digest
 
     @property
     def digest(self) -> str:
         return hashlib.sha256(self.body.encode()).hexdigest()[:16]
+
+    @property
+    def purpose(self) -> dict[str, object]:
+        """What it is for, as an agent and the verifier are told. Only what is set."""
+        fields = {"for": {name: list(values) for name, values in self.where}, "kind": self.kind, "rule": self.rule}
+        return {name: value for name, value in fields.items() if value}
 
     @property
     def topic(self) -> str:
@@ -55,6 +70,7 @@ def topic(titles: Sequence[str]) -> str:
 
 
 _FIELDS = {"id": str, "title": str, "source": str, "lines": list, "when": list, "always": bool, "digest": str}
+_OPTIONAL = {"for": dict, "kind": str, "rule": str}
 
 
 def dump(prompt: Prompt) -> str:
@@ -62,6 +78,7 @@ def dump(prompt: Prompt) -> str:
     def text(value: object) -> str:
         return json.dumps(value, ensure_ascii=False)
 
+    conditions = ", ".join(f"{name} = {text(list(values))}" for name, values in prompt.where)
     return "\n".join(
         [
             "+++",
@@ -69,6 +86,9 @@ def dump(prompt: Prompt) -> str:
             f"title = {text(prompt.title)}",
             f"when = {text(list(prompt.when))}",
             f"always = {text(prompt.always)}",
+            *([f"for = {{ {conditions} }}"] if conditions else []),
+            *([f"kind = {text(prompt.kind)}"] if prompt.kind else []),
+            *([f"rule = {text(prompt.rule)}"] if prompt.rule else []),
             f"source = {text(prompt.source)}",
             f"lines = {text(list(prompt.lines))}",
             f"digest = {text(prompt.digest)}",
@@ -116,18 +136,25 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
         fields = tomllib.loads(head)
     except tomllib.TOMLDecodeError as error:
         raise LibraryError(f"{path}: {error}") from error
-    if unknown := sorted(fields.keys() - _FIELDS.keys()):
+    if unknown := sorted(fields.keys() - _FIELDS.keys() - _OPTIONAL.keys()):
         raise LibraryError(f"{path}: unknown field {', '.join(unknown)}")
     for name, kind in _FIELDS.items():
         if name not in fields:
             raise LibraryError(f"{path}: {name} is missing")
         if not isinstance(fields[name], kind):
             raise LibraryError(f"{path}: {name} has the wrong type")
-    lines, when = fields["lines"], fields["when"]
+    for name, kind in _OPTIONAL.items():
+        if not isinstance(fields.get(name, kind()), kind):
+            raise LibraryError(f"{path}: {name} has the wrong type")
+    lines, when, where = fields["lines"], fields["when"], fields.get("for", {})
     if len(lines) != 2 or not all(isinstance(n, int) for n in lines):
         raise LibraryError(f"{path}: lines must be two line numbers")
     if not all(isinstance(phrase, str) and phrase.strip() for phrase in when):
         raise LibraryError(f"{path}: when must be a list of words or phrases")
+    if not all(
+        isinstance(values, list) and values and all(isinstance(v, str) for v in values) for values in where.values()
+    ):
+        raise LibraryError(f'{path}: for must name contexts with lists of values, as in {{ stage = ["2.3"] }}')
     prompt = Prompt(
         id=fields["id"],
         title=fields["title"],
@@ -137,6 +164,9 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
         when=tuple(when),
         always=fields["always"],
         path=str(path),
+        where=tuple((name, tuple(values)) for name, values in where.items()),
+        kind=fields.get("kind", ""),
+        rule=fields.get("rule", ""),
     )
     return prompt, prompt.digest != fields["digest"]
 

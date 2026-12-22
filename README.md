@@ -3,7 +3,7 @@
 A lightweight tool that an AI agent uses to get the right instructions at the right moment, and to have its work checked against them.
 
 1. **Split.** It breaks a large Markdown file of instructions into small prompts, without rewording or losing a line.
-2. **Prepend.** For each message it finds the prompts that apply and puts them in front.
+2. **Prepend.** For each message it finds the prompts that apply and puts them in front, each one once. It goes by the words of the message and by the [context](docs/context.md) that you define, such as the stage of the work and the agent's role.
 3. **Verify.** It asks a verifier about the message before the response, about each action before and after it runs, and about the response at the end.
 
 There is no language model inside and nothing to install besides Python 3.11 or later: the same message always brings the same prompts.
@@ -22,13 +22,13 @@ The last command prints:
 
 ```text
 <prompts>
-<prompt id="handbook/rules-that-always-apply" title="Working on the booking service &gt; Rules that always apply" from="examples/handbook.md lines 5-8">
+<prompt id="handbook/rules-that-always-apply" under="Working on the booking service">
 ## Rules that always apply
 
 - Never invent a result. Say what you ran and what it printed.
 - Ask before any step that cannot be undone.
 </prompt>
-<prompt id="handbook/branches" title="Working on the booking service &gt; Git &gt; Branches" from="examples/handbook.md lines 12-12">
+<prompt id="handbook/branches" under="Working on the booking service &gt; Git &gt; Branches">
 **Branches.** Work on a branch named after the issue. Never push to `main`, and never force-push a branch that someone else has pulled.
 </prompt>
 </prompts>
@@ -41,6 +41,8 @@ It also notes on standard error that nothing was verified, because no verifier i
 ## Use it in your repository
 
 Commit a folder of prompts, and shorten the file that your agents read in full. [The guide](docs/adopting.md) takes you through it, and shows how several repositories share prompts.
+
+To give each agent what its stage, role, task and situation need, from its goal and guardrails to what to check and when to ask, [say so above the headings of your file](docs/context.md). There is a [starter guide](examples/playbook/playbook.md) to copy, and a [whole development lifecycle](examples/lifecycle/README.md) as a larger example.
 
 ## Use it from an agent
 
@@ -57,7 +59,8 @@ For cloud sessions and [Projects](https://code.claude.com/docs/en/claude-project
 The plugin runs `python3`, which has to be 3.11 or later, and takes about 0.1 s for each message and around each action.
 
 - A hook cannot change what was typed, so Claude Code receives the prompts beside the message rather than inside it.
-- At the start of a session the agent gets the list of all prompts, so that it can read one that the words of a message did not bring in.
+- At the start of a session the agent gets the list of prompts, so that it can read one that the words of a message did not bring in, and the values of each context.
+- After the conversation was compacted, the prompts that always apply and those for the context are given again at once.
 - A session can run in a folder above several repositories, as cloud sessions do. Then each one that was there when the session began gives its prompts, and the strictest verifier decides. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. A repository that is fetched later stays out of it, unless you name its own folder. Until then its `unavailable` setting applies, as for one that gives no answer.
 - An allowed action still goes through your usual permissions. The verifier can hold an action back, and never approves one for you.
 - A response that the verifier denies goes back to the agent once. If it is denied again, the turn ends and you see why.
@@ -70,7 +73,7 @@ Without the plugin, put the events of [`hooks/hooks.json`](hooks/hooks.json) in 
 
 ### Anything else
 
-`prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and the verifier is told which prompts were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
+`prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and each prompt is given once and the verifier is told which were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
 
 ## The prompts
 
@@ -92,15 +95,20 @@ digest = "…"
 
 A prompt goes in front of a message when one of these holds:
 
-- it is marked `always`. Together these should fit the budget; when they do not, you are warned which one was left out;
+- it is marked `always`;
+- it is for the [context](docs/context.md) that the agent works in, such as `for = { stage = ["2.3"], role = ["Builder"] }`. One that is for another context stays out, whatever the message says;
 - one of its `when` phrases is in the message. Use this for words the prompt itself does not contain, such as `when = ["site is down"]`, or for a line that names the stage of the work, such as `when = ["ACTIVE_NODE: 2.3.1"]`;
 - it shares telling words with the message: two or more, or one that is in its title.
+
+Those of the first two kinds should fit the budget together. When they do not, you are warned which one was left out.
+
+An agent keeps what it was given, so a later message only names what applies again. `--use` always gives the text.
 
 An agent that has read the list can also choose for itself, with `prompteng prepend --use ID` or the `ids` of `prepend_prompts`.
 
 Words are a rough guide: they miss a prompt that says the same thing in other words. When that happens, add a `when` phrase.
 
-**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps `when` and `always`, and refuses to overwrite a prompt that was edited by hand. Other Markdown files in the folder are left alone. In CI, `prompteng split FILE --check` fails when the prompts are out of date; give it the same `--max` as the split.
+**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps the settings you made in the prompts, unless the source has its own above its headings, and refuses to overwrite a prompt that was edited by hand. Other Markdown files in the folder are left alone. In CI, `prompteng split FILE --check` fails when the prompts are out of date; give it the same `--max` as the split.
 
 ## Settings
 
@@ -109,7 +117,11 @@ Words are a rough guide: they miss a prompt that says the same thing in other wo
 ```toml
 library = "prompts"     # the folder of prompts, or a list: your own first, then shared ones
 budget = 8000           # characters of prompts per message, at most
-limit = 5               # prompts per message, besides those marked `always`
+limit = 5               # prompts per message that were found by its words
+
+[context]               # names of your own, each with the label of the line that gives it in a message
+stage = "STAGE"
+role = "ROLE"
 
 [verifier]
 command = ["my-verifier"]   # run in this folder, without a shell
@@ -123,20 +135,21 @@ With `"allow"`, a verifier that fails three times in a row is left alone for the
 
 The command is run once per check. It reads one JSON event from standard input and writes one JSON decision to standard output, as agent-verifier's [architecture](https://github.com/Level5Factory/agent-verifier/blob/main/docs/ARCHITECTURE.md) sets out in section 6. The names of the fields are a proposal until that protocol is written.
 
-| Check | `event` | Besides `prompts`, `session` and `time_ns` |
+| Check | `event` | Besides `prompts`, `context`, `session` and `time_ns` |
 | --- | --- | --- |
 | before a response | `message` | `role` is `user`; `text` is the message |
 | before an action | `before-tool` | `tool` has `name` and `input` |
 | after an action | `after-tool` | `tool` also has `output` and `failed` |
 | after a response | `turn-end` | `role` is `agent`; `text` is the response |
 
-`prompts` holds the prompts in force, which are all those the agent has been given in this session, each with `id`, `title`, `source`, `lines`, `digest` and `text`, so a rule can be tied to the instruction it enforces:
+`prompts` holds the prompts in force. These are all that the agent has been given in this session, without those for a context that it has left. Each has `id`, `title`, `source`, `lines`, `digest` and `text`, and where they are set `for`, `kind` and `rule`, so a rule can be tied to the instruction it enforces. `context` is the agent's own, as in `{"stage": ["2.3.1"], "role": ["Builder"]}`:
 
 ```json
 {
   "event": "before-tool",
   "tool": { "name": "Bash", "input": { "command": "git push origin main" } },
   "prompts": [{ "id": "handbook/branches", "source": "handbook.md", "lines": [12, 12], "…": "…" }],
+  "context": {},
   "session": "…",
   "time_ns": 1797932911000000000
 }
@@ -155,7 +168,7 @@ An exit code other than 0, an answer in any other form, or none in time counts a
 
 ## What is stored
 
-For a named session, the prompts in force, a count of the verifier's failures, and the names of the repositories that were there when it began, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
+For a named session, the prompts it was given, its context, a count of the verifier's failures, and the names of the repositories that were there when it began, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
 
 ## Working on it
 

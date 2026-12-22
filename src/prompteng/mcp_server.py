@@ -11,6 +11,7 @@ from mcp.server.mcpserver import MCPServer
 
 from .choose import prepend
 from .config import Config
+from .context import from_pairs
 from .library import load, missing
 from .session import Session
 
@@ -20,25 +21,30 @@ def build(config: Config) -> MCPServer:
     session = Session(config, how="call prepend_prompts again with its id in ids")
 
     @server.tool()
-    def list_prompts() -> list[dict[str, str]]:
+    def list_prompts() -> list[dict[str, Any]]:
         """List every prompt's id and title. Pass the ids that apply to prepend_prompts."""
-        return [{"id": prompt.id, "title": prompt.title} for prompt in load(*config.libraries)]
+        return [{"id": prompt.id, "title": prompt.title, **prompt.purpose} for prompt in load(*config.libraries)]
 
     @server.tool()
-    def prepend_prompts(message: str, ids: list[str] | None = None, start: bool = False) -> dict[str, Any]:
+    def prepend_prompts(
+        message: str, ids: list[str] | None = None, context: dict[str, str] | None = None, start: bool = False
+    ) -> dict[str, Any]:
         """Return the message with the prompts that apply to it in front, checked by the verifier.
 
         Call this before answering a message, and follow the returned text. Without ids the
-        prompts are found by the words of the message; pass ids to choose them yourself. Set start
-        on the first message of a conversation, so that earlier prompts no longer count. When
-        decision is "deny", do not answer the message; when it is "ask", confirm first.
+        prompts are found by the words of the message; pass ids to choose them yourself. Pass what
+        changes in the context you work in, such as {"stage": "2.3.1"}; the rest of it stays. Each prompt
+        is given once. Set start on the first message of a conversation, and after your conversation was
+        shortened, together with the whole context, so that they are given again. When decision is "deny", do not answer the message; when it is "ask", confirm first.
         """
         if start:
             session.forget()
-        chosen, decision = session.before_response(message, use=ids)
+        changes = from_pairs(context or {}, config.contexts)
+        chosen, decision = session.before_response(message, use=ids, context=changes)
         return {
             "text": prepend(chosen, message),
             "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
+            "given_before": [choice.prompt.id for choice in chosen.before],
             "warning": " ".join(filter(None, [chosen.warning, missing(*config.libraries)])),
             **decision.as_dict(),
         }

@@ -1,0 +1,8 @@
+library = "prompts"
+
+# What an agent's place in the work is made of. Each has the label of the line that gives it in a message.
+[context]
+stage = "STAGE"
+role = "ROLE"
+task = "TASK"
+situation = "SITUATION"

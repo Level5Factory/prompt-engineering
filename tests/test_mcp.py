@@ -16,6 +16,9 @@ def test_an_agent_can_list_prepend_and_verify(project):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
+    (project / "handbook.md").open("a").write("\n<!-- prompt: role=night-shift -->\n## At night\n\nWake nobody.\n")
+    with (project / "prompteng.toml").open("a") as file:
+        file.write('[context]\nrole = "ROLE"\n')
     main(["split", "handbook.md", "--max", "400"])
 
     async def talk():
@@ -33,13 +36,15 @@ def test_an_agent_can_list_prepend_and_verify(project):
             found = await call("prepend_prompts", message="push this fix to main")
             named = await call("prepend_prompts", message="The site is down!", ids=["handbook/incidents"])
             held = await call("verify", event="before-action", tool="Bash", input={"command": "rm -rf /"})
+            night = await call("prepend_prompts", message="hello", context={"role": "night-shift"})
             await call("prepend_prompts", message="hello", start=True)
             await call("verify", event="after-response", text="Hello.")
-            return names, found, named, held
+            return names, found, named, held, night
 
-    names, found, named, held = anyio.run(talk)
+    names, found, named, held, night = anyio.run(talk)
     assert names == ["list_prompts", "prepend_prompts", "verify"]
     assert found["prompts"][0]["id"] == "handbook/branches" and found["text"].endswith("push this fix to main")
     assert [prompt["id"] for prompt in named["prompts"]] == ["handbook/incidents"]
+    assert [prompt["id"] for prompt in night["prompts"]] == ["handbook/at-night"]
     assert (held["decision"], held["verified"]) == ("deny", True)
     assert sent(project)["prompts"] == []

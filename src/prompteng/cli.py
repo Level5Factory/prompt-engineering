@@ -11,10 +11,11 @@ from pathlib import Path
 
 from . import __doc__ as about
 from . import config as settings
-from .choose import prepend
-from .library import LibraryError, is_prompt, load, missing
+from .choose import prepend, render
+from .context import Context, ContextError, describe, from_pairs
+from .library import LibraryError, Prompt, is_prompt, load, missing
 from .session import Session
-from .split import apply, front_matter, plan, split_text
+from .split import apply, front_matter, plan, section_settings, split_text
 
 
 def _split(args: argparse.Namespace, config: settings.Config) -> int:
@@ -24,10 +25,11 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
     if not re.fullmatch(r"[\w-]+", name):
         raise LibraryError(f"{name!r} cannot name a folder; pass --name with letters, digits and hyphens")
     text = path.read_text(encoding="utf-8")
-    prompts = split_text(text, name, source, args.max)
+    prompts = split_text(text, name, source, args.max, config.contexts)
     if not prompts:
         raise LibraryError(f"{source} has no instructions to split")
-    changes = plan(prompts, config.library / name, args.always)
+    own = bool(section_settings(text.splitlines(), config.contexts))
+    changes = plan(prompts, config.library / name, args.always, keep=not own)
     if args.check:
         for prompt in changes.write:
             print(f"out of date: {prompt.id}")
@@ -45,11 +47,17 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
     if skipped := front_matter(text.splitlines()):
         print(f"note: lines 1-{skipped} are the file's own settings and were left out")
     for prompt in changes.dropped:
-        print(f"note: {prompt.id} is gone, and with it when = {list(prompt.when)}, always = {prompt.always}")
+        print(f"note: {prompt.id} is gone, and with it {_settings(prompt)}")
     for prompt in prompts:
         if len(prompt.body) > args.max:
             print(f"note: {prompt.id} is one block of {len(prompt.body)} characters and was kept whole")
     return 0
+
+
+def _settings(prompt: Prompt) -> str:
+    said = [describe(prompt.where)] * bool(prompt.where) + ["always"] * prompt.always
+    said += [f"{name}={getattr(prompt, name)}" for name in ("kind", "rule") if getattr(prompt, name)]
+    return " ".join(said + [f'when="{phrase}"' for phrase in prompt.when])
 
 
 def _list(args: argparse.Namespace, config: settings.Config) -> int:
@@ -60,14 +68,31 @@ def _list(args: argparse.Namespace, config: settings.Config) -> int:
     if gap := missing(*config.libraries):
         print(gap, file=sys.stderr)
     if args.json:
-        print(json.dumps([{"id": p.id, "title": p.title, "always": p.always} for p in prompts], ensure_ascii=False))
+        shown = [{"id": p.id, "title": p.title, "always": p.always, "when": p.when, **p.purpose} for p in prompts]
+        print(json.dumps(shown, ensure_ascii=False))
     else:
         for prompt in prompts:
-            print(f"{prompt.id}\t{'always' if prompt.always else ''}\t{prompt.title}")
+            print(f"{prompt.id}\t{_settings(prompt)}\t{prompt.title}")
     return 0
 
 
+def _changes(args: argparse.Namespace, config: settings.Config) -> Context:
+    return from_pairs(dict(pair.partition("=")[::2] for pair in args.context), config.contexts)
+
+
 def _show(args: argparse.Namespace, config: settings.Config) -> int:
+    if args.context:
+        if args.id:
+            raise LibraryError("give ids, or a context with -c, and not both")
+        session = Session(config, args.session)
+        chosen = session.choose("", context=_changes(args, config))
+        session.accept(chosen)
+        if chosen.warning:
+            print(chosen.warning, file=sys.stderr)
+        print(render(chosen) or "Nothing more applies in this context.")
+        return 0
+    if not args.id:
+        raise LibraryError("name a prompt, or a context with -c")
     by_id = {prompt.id: prompt for prompt in load(*config.libraries)}
     if unknown := [name for name in args.id if name not in by_id]:
         raise LibraryError(f"no prompt named {', '.join(unknown)}")
@@ -82,13 +107,16 @@ def _prepend(args: argparse.Namespace, config: settings.Config) -> int:
     session = Session(config, args.session)
     if args.start:
         session.forget()
-    chosen, decision = session.before_response(message, use=args.use)
+    chosen, decision = session.before_response(message, use=args.use, context=_changes(args, config))
     warning = " ".join(filter(None, [chosen.warning, missing(*config.libraries)]))
     if args.json:
         answer = {
             "text": prepend(chosen, message),
             "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
             "left_out": [choice.prompt.id for choice in chosen.left_out],
+            "given_before": [choice.prompt.id for choice in chosen.before],
+            "ended": list(chosen.ended),
+            "context": chosen.context,
             "warning": warning,
         }
         print(json.dumps(answer | decision.as_dict(), ensure_ascii=False))
@@ -146,7 +174,7 @@ def _parser() -> argparse.ArgumentParser:
     listing.add_argument("--json", action="store_true")
 
     show = commands.add_parser("show", help="the text of some prompts")
-    show.add_argument("id", nargs="+")
+    show.add_argument("id", nargs="*")
     show.add_argument("--session", default="", help="count these prompts as given to the agent in this session")
 
     front = commands.add_parser("prepend", help="put the prompts that apply in front of a message, and verify it")
@@ -154,7 +182,16 @@ def _parser() -> argparse.ArgumentParser:
     front.add_argument(
         "--use", action="append", metavar="ID", help="choose this prompt instead of finding them by words; repeatable"
     )
-    front.add_argument("--session", default="", help="remember the prompts in force for later `verify` calls")
+    front.add_argument("--session", default="", help="remember what the agent was given, for later calls")
+    for command, what in (show, "show what applies there, and"), (front, "choose by it, and"):
+        command.add_argument(
+            "-c",
+            "--context",
+            action="append",
+            default=[],
+            metavar="NAME=VALUE",
+            help=f"what changes in the context, such as stage=2.3.1: {what} stay in it; repeatable, and empty ends it",
+        )
     front.add_argument("--start", action="store_true", help="begin the session anew, with no prompt in force")
     front.add_argument("--json", action="store_true")
 
@@ -186,6 +223,6 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         run = {"split": _split, "list": _list, "show": _show, "prepend": _prepend, "verify": _verify}
         return run[args.command](args, config)
-    except (LibraryError, settings.ConfigError, OSError, UnicodeError, re.error) as error:
+    except (ContextError, LibraryError, settings.ConfigError, OSError, UnicodeError, re.error) as error:
         print(f"prompteng: {error}", file=sys.stderr)
         return 2

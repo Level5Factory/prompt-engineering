@@ -31,6 +31,8 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
 
    If a prompt is missing, add words to its `when` list, such as `when = ["ship it"]`. A later split keeps them.
 
+   If a part of the file is only for one stage of the work, one role or one kind of situation, [say so above its heading](context.md).
+
 4. **Tell agents that have no plugin.** Add this to `AGENTS.md`, with your commit:
 
    ```markdown

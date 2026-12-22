@@ -16,9 +16,10 @@ from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .choose import render
+from .choose import Chosen, render
 from .config import DEFAULT_LIBRARY, FILE, ConfigError, named, nearest
-from .library import Prompt, holds_prompts, load, missing
+from .context import known_values
+from .library import holds_prompts, load, missing
 from .session import STOOD_DOWN, Session, clear_unused, state_file
 from .verifier import NOT_CONFIGURED, Decision
 
@@ -26,6 +27,8 @@ from .verifier import NOT_CONFIGURED, Decision
 _PROMPTS = 8500
 _FINDINGS = 1200
 _MOST = 9900
+_VALUES = 400  # for the values of one context in that list
+_CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
 
@@ -37,10 +40,18 @@ def catalogue(session: Session, most: int = _PROMPTS) -> str:
         f"Prompts for {project}. Those that match a message are added to it. "
         f"When another one applies, read it first: {session.how}."
     )
-    prompts = load(*session.config.libraries)
+    everything = load(*session.config.libraries)
+    prompts = [prompt for prompt in everything if not prompt.where and not prompt.always]
+    if contexts := known_values(prompt.where for prompt in everything):
+        head += (
+            f"\nOthers are for a certain {' or '.join(contexts)}, and are added when a message gives it. "
+            f"When yours changes without a message, {session.how_context} first. The values are:"
+        )
+        for name, values in contexts.items():
+            head += f"\n{name}: {_clip(', '.join(values), _VALUES)}"
     room = most - 60 - len(str(library))
     if len(head) > room:
-        return f"The {len(prompts)} prompts for {project} are in {library}."
+        return f"The {len(everything)} prompts for {project} are in {library}."
     lines, size = [head], len(head)
     for index, prompt in enumerate(prompts):
         line = f"- {prompt.id}: {prompt.label}"
@@ -158,7 +169,7 @@ class _Project:
     session: Session | None = None
     deny: bool = False  # its settings close what cannot be verified
     note: str = NOT_CONFIGURED  # why nothing is verified, when no verifier is asked
-    given: list[Prompt] = field(default_factory=list)
+    chosen: Chosen | None = None  # for the message, unless its own verifier holds it back
     reply: dict = field(default_factory=dict)
 
     @property
@@ -195,7 +206,7 @@ class _Project:
             if self.event == "UserPromptSubmit":
                 return len(render(self._open().choose(self.payload.get("prompt", ""), budget=_PROMPTS)))
             if self.event == "SessionStart":
-                return len(catalogue(self._open()))
+                return _PROMPTS if self.payload.get("source") == "compact" else len(catalogue(self._open()))
         return 0
 
     def answer(self, room: int) -> None:
@@ -208,8 +219,8 @@ class _Project:
     def settle(self) -> None:
         """Put the prompts in force, once it is known that the agent gets them."""
         try:
-            if self.session and self.given:
-                self.session.give(self.given)
+            if self.session and self.chosen:
+                self.session.accept(self.chosen)
         except Exception as error:
             self._fail(error)
 
@@ -218,19 +229,27 @@ class _Project:
         tool, arguments = payload.get("tool_name", ""), payload.get("tool_input")
         if event == "SessionStart":
             if payload.get("source") in ("startup", "clear"):
-                session.forget()  # after a resume or a compaction the agent still has its prompts
+                session.forget()  # after a resume the agent still has its prompts
             session.restart()
             gap = missing(*session.config.libraries)
-            reply = _context(event, "\n".join(filter(None, [catalogue(session, room - len(gap)), gap])))
-            notes = [gap, "" if session.config.verifier else self.note]
+            again, notes = "", [gap, "" if session.config.verifier else self.note]
+            if payload.get("source") == "compact":
+                # It may work on for hours before the next message, so what always applies comes back now.
+                session.compacted()
+                self.chosen = session.choose("", budget=room - _CATALOGUE)
+                again = render(self.chosen)
+                notes.insert(0, self.chosen.warning)
+            listed = catalogue(session, room - len(gap) - len(again))
+            reply = _context(event, "\n".join(filter(None, [again, listed, gap])))
             return reply | ({"systemMessage": " ".join(filter(None, notes))} if any(notes) else {})
         if event == "UserPromptSubmit":
             message = payload.get("prompt", "")
             chosen = session.choose(message, budget=room)
             reply = _answer(event, session.check_message(message, chosen), payload, self.share)
             block = render(chosen)
-            if block and reply.get("decision") != "block":
-                self.given = [choice.prompt for choice in chosen.used]
+            if reply.get("decision") != "block":
+                self.chosen = chosen
+            if block and self.chosen:
                 found = reply.get("hookSpecificOutput", {}).get("additionalContext")
                 reply |= _context(event, f"{block}\n\n{found}" if found else block)
             if chosen.warning:

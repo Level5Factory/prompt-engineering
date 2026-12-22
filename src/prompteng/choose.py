@@ -1,9 +1,12 @@
 """Find the prompts that apply to a message, and put them in front of it.
 
-No language model: the same message and library always give the same prompts.
-A prompt comes in because it is marked `always`, because one of its `when`
-phrases is in the message, or because they share telling words: two or more, or
-one that is in the prompt's title.
+No language model: the same message, context and library always give the same prompts.
+A prompt comes in because it is marked `always`, because it is for the context that the
+agent works in, because one of its `when` phrases is in the message, or because they
+share telling words: two or more, or one that is in the prompt's title. One that is for
+another context stays out, and one whose context is not known takes a phrase or `always`.
+
+An agent still has what it was given before, so that is named and not repeated.
 """
 
 from __future__ import annotations
@@ -11,11 +14,12 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from html import escape
 
-from .library import LibraryError, Prompt
+from .context import Context, describe, fits, known_values, unmatched
+from .library import SEPARATOR, LibraryError, Prompt
 
 _STOP = frozenset(
     """a about after all also am an and any are as at be been before but by can could did do does doing
@@ -59,6 +63,7 @@ def _telling(text: str) -> list[str]:
 class Choice:
     prompt: Prompt
     why: str
+    must: bool = False  # applies here whatever the message says
 
 
 @dataclass(frozen=True)
@@ -68,12 +73,21 @@ class Chosen:
     how: str  # how the agent can read one of those
     named: int = 10  # how many of those the block names
     project: str = ""  # whose prompts these are, in a session that holds several projects
+    context: Context = field(default_factory=dict)  # the context they are for
+    before: tuple[Choice, ...] = ()  # apply too, and the agent has them already
+    again: tuple[str, ...] = ()  # ids of those that it could not tell from what it was told before
+    ended: tuple[str, ...] = ()  # ids of what it was given for a context that it has left
+    missed: str = ""  # values of the context that no prompt is for, and those that there are
 
     @property
     def warning(self) -> str:
-        """Said to a person, because `always` promised something that the budget prevents."""
-        missing = [choice.prompt.id for choice in self.left_out if choice.why == _ALWAYS]
-        return f"Marked always, but left out because the budget is too small: {', '.join(missing)}." if missing else ""
+        """Said to a person, because the prompts promise something that does not happen."""
+        said = []
+        if missing := ", ".join(choice.prompt.id for choice in self.left_out if choice.must):
+            said.append(f"Left out because the budget is too small, though they apply here: {missing}.")
+        if self.missed:
+            said.append(f"Not recognised: no prompt is for {self.missed}.")
+        return " ".join(said)
 
 
 def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Choice]:
@@ -126,21 +140,34 @@ def choose(
     use: Iterable[str] | None = None,
     how: str = "run `prompteng show ID`",
     project: str = "",
+    context: Context | None = None,
+    given: Mapping[tuple[str, str], bool] | None = None,
+    ended: Sequence[str] = (),
 ) -> Chosen:
-    """The prompts for a message, the most relevant first after those marked `always`.
+    """The prompts for a message: what always applies, then what is for the context, then the most relevant.
 
     `use` names the prompts by id instead, for an agent that has read the list and
     knows which it wants. `budget` is in characters of the finished block of prompts,
-    and `limit` counts the prompts beyond those marked `always`. `how` tells the agent
+    and `limit` counts the prompts that were found by words. `how` tells the agent
     how to read a prompt that was left out, and `project` whose prompts they are.
+    `given` holds the keys of the prompts that the agent still has in front of it, each with
+    whether it was in force until now, and `ended` the ids of those that no longer apply.
     """
-    picked = [Choice(prompt, _ALWAYS) for prompt in prompts if prompt.always]
-    rest = [prompt for prompt in prompts if not prompt.always]
+    context, given = context or {}, given or {}
+    # One that always applies in some context stays in while that context is not known.
+    fit = {prompt.id: fits(prompt.where, context) for prompt in prompts}
+    picked = [
+        Choice(prompt, f"for {describe(prompt.where)}" if prompt.where else _ALWAYS, must=True)
+        for prompt in sorted(prompts, key=lambda prompt: len(prompt.where))
+        if fit[prompt.id] is not False and (prompt.always or prompt.where and fit[prompt.id])
+    ]
+    taken = {choice.prompt.id for choice in picked}
+    rest = [prompt for prompt in prompts if fit[prompt.id] is not False and prompt.id not in taken]
     if use is not None:
         by_id = {prompt.id: prompt for prompt in prompts}
         if unknown := [name for name in use if name not in by_id]:
             raise LibraryError(f"no prompt named {', '.join(unknown)}")
-        found = [Choice(by_id[name], "asked for") for name in dict.fromkeys(use) if not by_id[name].always]
+        found = [Choice(by_id[name], "asked for") for name in dict.fromkeys(use) if name not in taken]
     else:
         words = _words(message)
         found = []
@@ -149,22 +176,46 @@ def choose(
             if phrase is not None:
                 found.append(Choice(prompt, f'the message says "{phrase}"'))
         by_phrase = {choice.prompt.id for choice in found}
-        found += [choice for choice in _by_words(rest, message, least) if choice.prompt.id not in by_phrase]
+        # Out of its context a prompt can mislead, so there it takes a phrase and not only shared words.
+        anywhere = [prompt for prompt in rest if not prompt.where]
+        found += [choice for choice in _by_words(anywhere, message, least) if choice.prompt.id not in by_phrase]
     used: list[Choice] = []
     left_out: list[Choice] = []
+    before: list[Choice] = []
+    again: list[str] = []
     named = Chosen.named
+    known = known_values(prompt.where for prompt in prompts)
+    missed = unmatched(context, known)
+    slip = f"{describe(missed)}, but for {describe({name: known[name] for name in missed})}" if missed else ""
 
     def result(*more: Choice) -> Chosen:
-        return Chosen((*used, *more), tuple(left_out), how, named, project)
+        return Chosen(
+            (*used, *more),
+            tuple(left_out),
+            how,
+            named,
+            project,
+            context,
+            tuple(before),
+            tuple(again),
+            tuple(ended),
+            slip,
+        )
 
     room = limit if use is None else len(found)
     for choice in picked + found:
-        fits = (choice.why == _ALWAYS or room > 0) and len(render(result(choice))) <= budget
-        (used if fits else left_out).append(choice)
-        room -= fits and choice.why != _ALWAYS
+        if choice.prompt.key in given and (choice.must or use is None):
+            if choice.must or room > 0:
+                before.append(choice)
+                again += [] if choice.must and given[choice.prompt.key] else [choice.prompt.id]
+                room -= not choice.must
+            continue
+        enters = (choice.must or room > 0) and len(render(result(choice))) <= budget
+        (used if enters else left_out).append(choice)
+        room -= enters and not choice.must
     # The names of those left out take room too.
     while len(render(result())) > budget:
-        if used and used[-1].why != _ALWAYS:
+        if used and not used[-1].must:
             left_out.insert(0, used.pop())
         elif named:
             named -= 1
@@ -175,16 +226,28 @@ def choose(
 
 def render(chosen: Chosen) -> str:
     """The block that goes in front of a message; empty when nothing applies."""
-    if not chosen.used and not chosen.left_out:
+    if not any((chosen.used, chosen.left_out, chosen.before, chosen.ended, chosen.missed)):
         return ""
-    parts = [f'<prompts project="{escape(chosen.project)}">' if chosen.project else "<prompts>"]
+
+    def tag(name: str, **attributes: str) -> str:
+        return "<" + " ".join([name, *(f'{key}="{escape(value)}"' for key, value in attributes.items() if value)]) + ">"
+
+    parts = [tag("prompts", project=chosen.project, context=describe(chosen.context))]
     for choice in chosen.used:
         prompt = choice.prompt
-        origin = f"{prompt.source} lines {prompt.lines[0]}-{prompt.lines[1]}"
-        parts.append(
-            f'<prompt id="{escape(prompt.id)}" title="{escape(prompt.title)}" from="{escape(origin)}">\n'
-            f"{prompt.body}\n</prompt>"
-        )
+        # The headings above the text, without the one that it starts with.
+        first = prompt.body.partition("\n")[0]
+        above = [part for part in prompt.title.split(SEPARATOR) if not (first[0] == "#" and first.strip("# ") == part)]
+        opening = tag("prompt", id=prompt.id, kind=prompt.kind, under=SEPARATOR.join(above))
+        parts.append(f"{opening}\n{prompt.body}\n</prompt>")
+    if chosen.missed:
+        parts.append(f"No prompt is for {chosen.missed}. Check it, and ask if you cannot tell.")
+    if len(chosen.before) > len(chosen.again):
+        parts.append("What you were given earlier for every message or for this context still applies.")
+    if chosen.again:
+        parts.append(f"Applies here too, given earlier: {', '.join(chosen.again)}.")
+    if chosen.ended:
+        parts.append(f"No longer applies: {', '.join(chosen.ended)}.")
     if names := ", ".join(choice.prompt.id for choice in chosen.left_out[: chosen.named]):
         parts.append(f"Also relevant, not included: {names}. To read one, {chosen.how}.")
     parts.append("</prompts>")
