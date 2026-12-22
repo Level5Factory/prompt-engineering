@@ -3,6 +3,7 @@
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 
@@ -88,7 +89,7 @@ def test_what_reaches_claude_code_stays_under_its_limit(hook, project):
     (project / "big.md").write_text(text)
     main(["split", "big.md"])
     start = hook("SessionStart", source="startup")["hookSpecificOutput"]["additionalContext"]
-    assert len(start) < 10_000 and "more are in `prompteng list`" in start
+    assert len(start) < 10_000 and f"more are in {project / 'prompts'}" in start
     message = hook("UserPromptSubmit", prompt="maybe do release step 7, 8, 9, 10, 11, 12, 13 and 14")
     assert 5000 < len(message["hookSpecificOutput"]["additionalContext"]) < 10_000
 
@@ -186,6 +187,21 @@ def test_a_fault_of_its_own_is_shown_and_follows_the_settings(hook, project, una
     assert (reply.get("decision") == "block") == (unavailable == "deny")
 
 
+@pytest.mark.parametrize(
+    "change, says",
+    [(("when = []", f"when = {json.dumps(['some words'] * 300)}"), "Push to a branch"), (("digest", "digst"), "digst")],
+)
+def test_a_project_without_settings_is_known_by_its_prompts(hook, tmp_path, change, says):
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "guide.md").write_text("# Guide\n\nPush to a branch.")
+    main(["--config", str(other), "split", str(other / "guide.md")])
+    [path] = (other / "prompts").rglob("*.md")
+    path.write_text(path.read_text().replace(*change))
+    reply = json.dumps(hook("UserPromptSubmit", prompt="push to a branch", cwd=str(other)))
+    assert says in reply
+
+
 def test_a_project_without_prompts_is_left_alone(hook, project, tmp_path):
     other = tmp_path / "other"
     other.mkdir()
@@ -194,3 +210,170 @@ def test_a_project_without_prompts_is_left_alone(hook, project, tmp_path):
     (other / "prompts" / "mine.md").write_text("# My own prompt\n\nPush to main.")
     assert hook("UserPromptSubmit", prompt="push to main", cwd=str(other)) == {}
     assert hook("SessionStart", source="startup", cwd=str(other)) == {}
+
+
+@pytest.fixture
+def workspace(project, tmp_path, monkeypatch):
+    """A folder with two repositories, as a cloud session has it, and one that has no prompts."""
+    folder = tmp_path / "work"
+    for name in ("app", "site"):
+        (folder / name).mkdir(parents=True)
+        (folder / name / "verifier.py").write_text((project / "verifier.py").read_text())
+        settings(folder / name)
+        monkeypatch.chdir(folder / name)
+        (folder / name / "guide.md").write_text(
+            f"# Guide of {name}\n\n## Pushing\n\nPush {name} to a branch, not to main."
+        )
+        main(["split", "guide.md"])
+    (folder / "plain" / "prompts").mkdir(parents=True)
+    (folder / "plain" / "prompts" / "mine.md").write_text("+++\ntitle = 'of another tool'\n+++\nPush to main.")
+    monkeypatch.chdir(folder)
+    monkeypatch.setenv("PROMPTENG_TRUST", str(folder))
+    return folder
+
+
+def test_a_session_above_several_repositories_gets_the_prompts_of_each(hook, workspace):
+    text = hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace))["hookSpecificOutput"][
+        "additionalContext"
+    ]
+    assert '<prompts project="app">' in text and '<prompts project="site">' in text
+    assert "Push app to a branch" in text and "Push site to a branch" in text and "plain" not in text
+    assert [prompt["text"][:14] for prompt in sent(workspace / "app")["prompts"]] == ["# Guide of app"]
+    inside = hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace / "app"))
+    assert "site" not in inside["hookSpecificOutput"]["additionalContext"]
+
+
+def test_the_strictest_of_several_repositories_decides(hook, workspace):
+    settings(workspace / "site", verifier=False)
+    output = hook("PreToolUse", **bash("rm -rf /"), cwd=str(workspace))["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny" and output["permissionDecisionReason"].startswith("app: ")
+    settings(workspace / "site")
+    verifier = workspace / "site" / "verifier.py"
+    verifier.write_text(verifier.read_text().replace('"deploy": "ask"', '"deploy": "deny"'))
+    output = hook("PreToolUse", **bash("deploy"), cwd=str(workspace))["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    reply = hook("UserPromptSubmit", prompt="push to main, then deploy", cwd=str(workspace))
+    assert reply["decision"] == "block" and "hookSpecificOutput" not in reply
+
+
+def test_a_fault_in_one_repository_does_not_silence_the_others(hook, workspace):
+    (workspace / "app" / "prompteng.toml").write_text("budgt = 1")
+    reply = hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace))
+    assert reply["systemMessage"].startswith("app: ") and "budgt" in reply["systemMessage"]
+    assert "Push site to a branch" in reply["hookSpecificOutput"]["additionalContext"]
+    settings(workspace / "app", unavailable="deny")
+    (workspace / "app" / "verifier.py").unlink()
+    assert hook("PreToolUse", **bash("ls"), cwd=str(workspace))["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_what_several_repositories_say_stays_under_the_limit_too(hook, workspace):
+    for name in ("app", "site"):
+        text = "\n\n".join(f"## Release step {n}\n\n" + f"Deploy step {n}. " * 60 for n in range(200))
+        (workspace / name / "big.md").write_text(text)
+        main(["--config", str(workspace / name), "split", str(workspace / name / "big.md")])
+        verifier = workspace / name / "verifier.py"
+        verifier.write_text(verifier.read_text().replace("the word is there", "the word is there " * 200))
+    for event, fields in (
+        ("SessionStart", {"source": "startup"}),
+        ("UserPromptSubmit", {"prompt": "maybe step 7, 8, 9"}),
+    ):
+        text = hook(event, **fields, cwd=str(workspace))["hookSpecificOutput"]["additionalContext"]
+        assert 5000 < len(text) < 10_000 and "app" in text and "site" in text
+
+
+def test_a_prompt_can_be_fetched_from_above_its_repository(hook, workspace, capsys):
+    settings(workspace / "site", verifier=False)
+    (workspace / "site" / "prompteng.toml").unlink()
+    start = hook("SessionStart", source="startup", cwd=str(workspace))
+    text = start["hookSpecificOutput"]["additionalContext"].split("Prompts for site")[1]
+    capsys.readouterr()
+    assert main(shlex.split(text.split("run `prompteng ")[1].split("`")[0].replace("ID", "guide/guide-of-site"))) == 0
+    assert "Push site to a branch" in capsys.readouterr().out
+    assert start["systemMessage"].startswith("site: Not verified")
+
+
+def test_a_file_that_cannot_be_read_leaves_the_other_repositories_verified(hook, workspace):
+    settings(workspace / "app", unavailable="deny")
+    (workspace / "app" / "verifier.py").unlink()
+    (workspace / "plain" / "prompts" / "gone.md").symlink_to("nowhere")
+    (workspace / "plain" / "prompts" / "folder.md").mkdir()
+    reply = hook("PreToolUse", **bash("ls"), cwd=str(workspace))
+    assert reply["hookSpecificOutput"]["permissionDecision"] == "deny" and "plain" not in json.dumps(reply)
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+@pytest.mark.parametrize("alone", [True, False])
+def test_the_verifier_of_a_repository_below_waits_for_approval(hook, workspace, monkeypatch, unavailable, alone):
+    monkeypatch.setenv("PROMPTENG_TRUST", str(workspace / "site"))
+    if alone:
+        shutil.rmtree(workspace / "site")
+    settings(workspace / "app", unavailable=unavailable)
+    start = hook("SessionStart", source="startup", cwd=str(workspace))
+    action = hook("PreToolUse", **bash("ls"), cwd=str(workspace))
+    assert not (workspace / "app" / "event.json").exists()
+    assert "PROMPTENG_TRUST" in json.dumps(start)
+    held = action.get("hookSpecificOutput", {}).get("permissionDecision")
+    assert held == ("deny" if unavailable == "deny" else None)
+    hook("PreToolUse", **bash("ls"), cwd=str(workspace / "app"))  # the person began the session in that one
+    assert sent(workspace / "app")["event"] == "before-tool"
+
+
+def test_a_repository_that_the_agent_fetched_later_gives_no_prompts(hook, workspace, monkeypatch):
+    ask = {"prompt": "push to main", "cwd": str(workspace)}
+    monkeypatch.delenv("PROMPTENG_TRUST")
+    hook("SessionStart", source="startup", cwd=str(workspace))
+    shutil.copytree(workspace / "app", workspace / "fetched")
+    hook("SessionStart", source="compact", cwd=str(workspace))
+    text = hook("UserPromptSubmit", **ask)["hookSpecificOutput"]["additionalContext"]
+    assert "app" in text and "fetched" not in text
+    monkeypatch.setenv("PROMPTENG_TRUST", str(workspace / "fetched"))
+    assert "fetched" in hook("UserPromptSubmit", **ask)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_the_room_that_one_repository_leaves_goes_to_the_others(hook, workspace, monkeypatch):
+    for name in ("app", "site", "third", "fourth", "fifth"):
+        (workspace / name).mkdir(exist_ok=True)
+        (workspace / name / "big.md").write_text(f"# Paint of {name}\n\n" + "Paint it. " * 185)
+        main(["--config", str(workspace / name), "split", str(workspace / name / "big.md")])
+    text = hook("UserPromptSubmit", prompt="paint it", cwd=str(workspace))["hookSpecificOutput"]["additionalContext"]
+    assert text.count("Paint it. Paint it.") > 4 * 90 and len(text) < 10_000
+    (workspace / "app" / "big.md").write_text("# Glaze\n\n" + "Glaze it. " * 185)
+    main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "big.md")])
+    text = hook("UserPromptSubmit", prompt="glaze", cwd=str(workspace))["hookSpecificOutput"]["additionalContext"]
+    assert "Glaze it." in text
+
+
+def test_a_message_that_one_repository_blocks_puts_no_prompts_in_force(hook, workspace):
+    settings(workspace / "app", verifier=True)
+    (workspace / "app" / "verifier.py").write_text(
+        (workspace / "app" / "verifier.py").read_text().replace('"rm -rf": "deny", ', "")
+    )
+    assert hook("UserPromptSubmit", prompt="push to main, rm -rf", cwd=str(workspace))["decision"] == "block"
+    hook("PreToolUse", **bash("ls"), cwd=str(workspace))
+    assert sent(workspace / "app")["event"] == "before-tool" and sent(workspace / "app")["prompts"] == []
+    hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace))
+    hook("PreToolUse", **bash("ls"), cwd=str(workspace))
+    assert len(sent(workspace / "app")["prompts"]) == 1
+
+
+def test_the_list_of_many_repositories_stays_under_the_limit(hook, workspace):
+    for n in range(40):
+        shutil.copytree(workspace / "app", workspace / f"repository-with-a-long-name-{n}")
+    text = hook("SessionStart", source="startup", cwd=str(workspace))["hookSpecificOutput"]["additionalContext"]
+    assert 5000 < len(text) < 10_000 and "repository-with-a-long-name-39" in text
+
+
+def test_the_home_folder_is_not_searched_for_repositories(hook, workspace, monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(workspace))
+    assert hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace)) == {}
+    (tmp_path / "link").symlink_to(workspace)
+    monkeypatch.setenv("HOME", str(tmp_path / "link"))
+    assert hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace)) == {}
+
+
+def test_a_shared_folder_without_prompts_is_told_at_the_start(hook, project):
+    path = project / "prompteng.toml"
+    path.write_text(path.read_text().replace('"prompts"', '["prompts", "shared/prompts"]'))
+    start = hook("SessionStart", source="startup")
+    assert "shared/prompts" in start["systemMessage"]
+    assert "shared/prompts" in start["hookSpecificOutput"]["additionalContext"]

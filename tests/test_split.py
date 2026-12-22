@@ -23,6 +23,10 @@ def generated(seed):
     pick = random.Random(seed)
     blocks = ["# Head {n}", "## Part {n}", "### Detail {n}", "Plain words {n}.", "**Label {n}.** Do it.", "Do these:"]
     blocks += ["- item {n}\n  more of it\n- next {n}", "1. first {n}\n2. second", "| a | b |\n|---|---|\n| {n} | 2 |"]
+    blocks += [
+        "- **Topic {n}.** Do it.\n  - **Inner {n}:** more\n  - **Next {n}** again\n\n  Rest of it.\n- **Two {n}.** x"
+    ]
+    blocks += ["- **Only {n}.** Do it.\n  1. **step** one\n  2. **step** two\n\n  ```\n  - **no item**\n  ```\n- plain"]
     blocks += ["```sh\n# not a heading {n}\n\n- not an item\n```", "~~~\n```\n# inside {n}\n~~~", "\n\n"]
     return "\n\n".join(pick.choice(blocks).format(n=n) for n in range(pick.randint(1, 40)))
 
@@ -53,6 +57,80 @@ def test_a_section_stays_whole_while_it_fits_and_is_divided_by_topic_when_it_doe
     small = [prompt.title.split(" > ")[-1] for prompt in split_text(text, "h", "handbook.md", 400)]
     assert "Git" in whole and "Branches" not in whole
     assert "Git" not in small and {"Branches", "Commits", "Pull requests"} <= set(small)
+
+
+LONG = " Words that fill the item." * 6
+
+
+def titles(text, limit):
+    return [prompt.title for prompt in split_text(text, "x", "x.md", limit)]
+
+
+def test_labelled_list_items_become_prompts_with_their_own_titles():
+    text = f"## Rules\n\nRead these.\n\n- **Claims.**{LONG}\n- **Reviews,** always.{LONG}\n\nThat is all."
+    assert titles(text, 300) == ["Rules", "Rules > Claims", "Rules > Reviews", "Rules"]
+    inner = f"- **Privacy.** In short:\n  - **Names**{LONG}\n  - **Places**{LONG}\n\n  Ask when in doubt.\n- **Tone.**{LONG}"
+    assert titles(inner, 200) == [
+        "Privacy",
+        "Privacy > In short: > Names",
+        "Privacy > In short: > Places",
+        "Privacy",
+        "Tone",
+    ]
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        "\n".join(f"- **name{n}**: a word" for n in range(40)),
+        f"- **One.**{LONG}\n- no label{LONG}\n- **Three.**{LONG}",
+        f"- The steps\n  1. **First**{LONG}\n  2. **Second**{LONG}",
+    ],
+    ids=["a list of names", "not all have a label", "steps inside an item"],
+)
+def test_a_list_that_is_read_together_is_not_divided_by_label(items):
+    assert set(titles(f"## Fields\n\n{items}", 350)) == {"Fields"}
+
+
+def test_a_list_item_too_large_for_a_prompt_is_divided_at_the_items_inside_it():
+    text = "## Rules\n\n- Do these:\n" + "\n".join(f"  - part {n}{LONG}" for n in range(20))
+    prompts = split_text(text, "x", "x.md", 500)
+    assert len(prompts) > 5 and max(len(prompt.body) for prompt in prompts) <= 500
+    assert not lost(text, prompts)
+
+
+@pytest.mark.parametrize("label", ["**Way {}.**", "Way {}"], ids=["labelled", "plain"])
+def test_the_words_that_introduce_a_list_go_with_every_part_of_it(label):
+    items = "\n".join(f"- {label.format(n)}{LONG}" for n in range(4))
+    text = f"## Git\n\nBe calm.\n\nWhatever happens,\nnever do these:\n\n{items}\n\nAsk in doubt."
+    prompts = split_text(text, "x", "x.md", 260)
+    parts = [prompt for prompt in prompts if "Words that fill" in prompt.body]
+    assert len(parts) == 4
+    for prompt in parts:
+        assert "Whatever happens, never do these:" in prompt.title or "never do these:" in prompt.body
+    assert "never" not in prompts[-1].title and prompts[-1].body == "Ask in doubt."
+
+
+def test_the_words_around_a_list_inside_a_list_go_with_its_parts_too():
+    text = "Never do these:\n\n- Without asking:\n" + "\n".join(f"  - part {n}{LONG}" for n in range(3))
+    assert titles(text, 200)[-1] == "Never do these: > Without asking:"
+
+
+def test_a_long_introduction_gives_its_last_sentences():
+    story = f"It was so{' and so' * 40}."
+    text = f"{story} See [the guide](https://a.example/b.html). Never:\n\n- **One.**{LONG}\n- **Two.**{LONG}"
+    assert titles(text, 200)[-1] == "See the guide. Never: > Two"
+
+
+def test_text_after_a_divided_list_stays_together():
+    code = "```sh\none\n\ntwo\n\nthree\n```"
+    text = f"## Git\n\n- **One.**{LONG}\n- **Two.**{LONG}\n\nRun this:\n\n{code}\n\nThen wait.\n\nThen ask."
+    prompts = split_text(text, "x", "x.md", 250)
+    assert [prompt.body for prompt in prompts[2:]] == [f"Run this:\n\n{code}\n\nThen wait.\n\nThen ask."]
+
+
+def test_a_small_file_is_called_by_its_heading():
+    assert titles("# House rules\n\n## Pushing\n\nNever push to main.", 2000) == ["House rules"]
 
 
 def test_text_between_two_rules_is_no_front_matter():

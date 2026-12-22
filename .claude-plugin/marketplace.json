@@ -1,0 +1,12 @@
+{
+  "name": "prompteng",
+  "description": "The prompteng plugin for Claude Code",
+  "owner": { "name": "Level5Factory" },
+  "plugins": [
+    {
+      "name": "prompteng",
+      "source": "./",
+      "description": "Adds the instructions that apply to each message, and has a verifier check each response and action."
+    }
+  ]
+}

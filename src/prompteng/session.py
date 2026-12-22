@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import shlex
+import sys
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -30,11 +31,22 @@ def _state_folder() -> Path:
     return Path(base) / "prompteng"
 
 
+def state_file(name: str, place: str) -> Path:
+    """Where a session keeps what it knows of one place. `restart` clears it away when it is long unused."""
+    digest = hashlib.sha256(f"{name}\n{place}".encode("utf-8", "replace")).hexdigest()[:32]
+    return _state_folder() / f"{digest}.jsonl"
+
+
 def _how(config: Config, name: str) -> str:
     """How the agent reads a prompt by its id, so that the verifier hears of it too."""
     settings = f" --config {shlex.quote(config.given)}" if config.given else ""
     session = f" --session {shlex.quote(name)}" if name else ""
-    return f"run `prompteng{settings} show ID{session}`"
+    start, program = Path(sys.argv[0]), "prompteng"
+    if (start / "__main__.py").is_file():  # started from a copy of the repository, as `python3 .../src`
+        program = f"python3 {shlex.quote(str(start.resolve()))}"
+    elif os.environ.get("UV") and start.is_file() and start.stem == "prompteng":  # by `uvx`, which installs nothing
+        program = shlex.quote(str(start.absolute()))
+    return f"run `{program}{settings} show ID{session}`"
 
 
 class Session:
@@ -53,8 +65,8 @@ class Session:
         self.how = how or _how(config, name)
         self.in_force: list[dict] = []
         self.failures = 0
-        digest = hashlib.sha256(name.encode("utf-8", "replace")).hexdigest()[:32]
-        self._file = _state_folder() / f"{digest}.jsonl" if name else None
+        # One session can hold several projects, each with its own prompts and verifier.
+        self._file = state_file(name, str(config.root)) if name else None
         if self._file and self._file.is_file():
             for line in self._file.read_text(encoding="utf-8").splitlines():
                 try:
@@ -112,23 +124,29 @@ class Session:
         if self._file:
             self._file.unlink(missing_ok=True)
 
-    def before_response(
-        self, message: str, *, use: Iterable[str] | None = None, budget: int | None = None
-    ) -> tuple[Chosen, Decision]:
-        """Choose the prompts for a message, put them in force, and check both."""
+    def choose(self, message: str, *, use: Iterable[str] | None = None, budget: int | None = None) -> Chosen:
+        """The prompts for a message, within the project's settings and, if given, a smaller budget."""
         config = self.config
-        chosen = choose(
-            load(config.library),
+        return choose(
+            load(*config.libraries),
             message,
-            budget=budget or config.budget,
+            budget=config.budget if budget is None else min(budget, config.budget),
             limit=config.limit,
             use=use,
             how=self.how,
+            project=config.project,
         )
-        prompts = [choice.prompt for choice in chosen.used]
-        decision = self._ask("message", self._new(prompts), role="user", text=message)
+
+    def check_message(self, message: str, chosen: Chosen) -> Decision:
+        """Check a message with its prompts, which are not in force before the agent is given them."""
+        return self._ask("message", self._new(choice.prompt for choice in chosen.used), role="user", text=message)
+
+    def before_response(self, message: str, *, use: Iterable[str] | None = None) -> tuple[Chosen, Decision]:
+        """Choose the prompts for a message, check both, and put the prompts in force."""
+        chosen = self.choose(message, use=use)
+        decision = self.check_message(message, chosen)
         if decision.action != "deny":  # else the agent never sees them
-            self.give(prompts)
+            self.give(choice.prompt for choice in chosen.used)
         return chosen, decision
 
     def after_response(self, text: str) -> Decision:

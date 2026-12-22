@@ -7,13 +7,12 @@ import json
 import os
 import re
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 from . import __doc__ as about
 from . import config as settings
 from .choose import prepend
-from .library import LibraryError, is_prompt, load
+from .library import LibraryError, is_prompt, load, missing
 from .session import Session
 from .split import apply, front_matter, plan, split_text
 
@@ -54,10 +53,12 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
 
 
 def _list(args: argparse.Namespace, config: settings.Config) -> int:
-    prompts = load(config.library)
+    prompts = load(*config.libraries)
     for path in sorted(config.library.rglob("*.md")):
         if not is_prompt(path):
             print(f"note: {path} has no front matter, so it is not a prompt", file=sys.stderr)
+    if gap := missing(*config.libraries):
+        print(gap, file=sys.stderr)
     if args.json:
         print(json.dumps([{"id": p.id, "title": p.title, "always": p.always} for p in prompts], ensure_ascii=False))
     else:
@@ -67,7 +68,7 @@ def _list(args: argparse.Namespace, config: settings.Config) -> int:
 
 
 def _show(args: argparse.Namespace, config: settings.Config) -> int:
-    by_id = {prompt.id: prompt for prompt in load(config.library)}
+    by_id = {prompt.id: prompt for prompt in load(*config.libraries)}
     if unknown := [name for name in args.id if name not in by_id]:
         raise LibraryError(f"no prompt named {', '.join(unknown)}")
     if args.session:
@@ -82,17 +83,18 @@ def _prepend(args: argparse.Namespace, config: settings.Config) -> int:
     if args.start:
         session.forget()
     chosen, decision = session.before_response(message, use=args.use)
+    warning = " ".join(filter(None, [chosen.warning, missing(*config.libraries)]))
     if args.json:
         answer = {
             "text": prepend(chosen, message),
             "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
             "left_out": [choice.prompt.id for choice in chosen.left_out],
-            "warning": chosen.warning,
+            "warning": warning,
         }
         print(json.dumps(answer | decision.as_dict(), ensure_ascii=False))
     else:
-        if chosen.warning:
-            print(chosen.warning, file=sys.stderr)
+        if warning:
+            print(warning, file=sys.stderr)
         if decision.action != "allow" or decision.note:
             print(decision.explain(), file=sys.stderr)
         if decision.action != "deny":
@@ -129,7 +131,7 @@ def _hook(settings_file: Path | None) -> int:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="prompteng", description=about)
-    parser.add_argument("--config", type=Path, help="prompteng.toml to use, instead of the nearest one upwards")
+    parser.add_argument("--config", type=Path, help="prompteng.toml or project folder, instead of the nearest upwards")
     commands = parser.add_subparsers(dest="command", required=True)
 
     split = commands.add_parser("split", help="break an instruction file into prompts, or bring them up to date")
@@ -171,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
         return _hook(args.config)
     try:
         if args.config:
-            config = replace(settings.read(args.config), given=str(args.config.resolve()))
+            config = settings.named(args.config)
         else:
             config = settings.find(Path.cwd())
         if args.command == "mcp":

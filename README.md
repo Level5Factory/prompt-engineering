@@ -2,7 +2,7 @@
 
 A lightweight tool that an AI agent uses to get the right instructions at the right moment, and to have its work checked against them.
 
-1. **Split.** It breaks a large instruction file into small prompts, without rewording or losing a line.
+1. **Split.** It breaks a large Markdown file of instructions into small prompts, without rewording or losing a line.
 2. **Prepend.** For each message it finds the prompts that apply and puts them in front.
 3. **Verify.** It asks a verifier about the message before the response, about each action before and after it runs, and about the response at the end.
 
@@ -38,31 +38,31 @@ push this fix to main
 
 It also notes on standard error that nothing was verified, because no verifier is configured.
 
+## Use it in your repository
+
+Commit a folder of prompts, and shorten the file that your agents read in full. [The guide](docs/adopting.md) takes you through it, and shows how several repositories share prompts.
+
 ## Use it from an agent
 
 ### Claude Code
 
-Add one command to the hooks in `.claude/settings.json`:
+Install the plugin once. It works in every project that has prompts, and does nothing in the others:
 
-```json
-{
-  "hooks": {
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
-    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
-    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
-    "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }]
-  }
-}
+```text
+/plugin install prompteng --marketplace Level5Factory/prompt-engineering
 ```
 
-The first two add prompts, and the rest are only needed with a verifier. Each call takes about 0.1 s, most of it starting Python.
+For cloud sessions and [Projects](https://code.claude.com/docs/en/claude-projects), add it to your claude.ai account instead: open [Customize > Plugins](https://claude.ai/customize/plugins), choose **Add**, **Add marketplace** and **Add from a repository**, enter `Level5Factory/prompt-engineering`, and turn prompteng on. New sessions then have it.
+
+The plugin runs `python3`, which has to be 3.11 or later, and takes about 0.1 s for each message and around each action.
 
 - A hook cannot change what was typed, so Claude Code receives the prompts beside the message rather than inside it.
 - At the start of a session the agent gets the list of all prompts, so that it can read one that the words of a message did not bring in.
+- A session can run in a folder above several repositories, as cloud sessions do. Then each one that was there when the session began gives its prompts, and the strictest verifier decides. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. Until then its `unavailable` setting applies, as for one that gives no answer.
 - An allowed action still goes through your usual permissions. The verifier can hold an action back, and never approves one for you.
 - A response that the verifier denies goes back to the agent once. If it is denied again, the turn ends and you see why.
+
+Without the plugin, put the events of [`hooks/hooks.json`](hooks/hooks.json) in `.claude/settings.json`, with `prompteng hook` as the command. Use one of the two, or every prompt comes twice.
 
 ### Any agent that speaks MCP
 
@@ -107,7 +107,7 @@ Words are a rough guide: they miss a prompt that says the same thing in other wo
 `prompteng.toml`, in the project's folder. All of it is optional:
 
 ```toml
-library = "prompts"     # the folder of prompts
+library = "prompts"     # the folder of prompts, or a list: your own first, then shared ones
 budget = 8000           # characters of prompts per message, at most
 limit = 5               # prompts per message, besides those marked `always`
 

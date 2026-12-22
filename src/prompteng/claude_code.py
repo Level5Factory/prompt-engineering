@@ -2,60 +2,73 @@
 
 A hook cannot rewrite what a person typed. Claude Code places the prompts beside
 the message as context, which is as near to prepending as it allows.
+
+A session can also run in a folder that holds several repositories, as cloud sessions
+do. Each one that uses prompteng then answers for itself, and the strictest answer holds.
+Nobody chose to run what those repositories name, so their verifiers wait for approval.
 """
 
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import replace
+from contextlib import suppress
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .choose import render
-from .config import Config, ConfigError, find, read
-from .library import load
-from .session import STOOD_DOWN, Session
+from .config import DEFAULT_LIBRARY, FILE, ConfigError, named, nearest
+from .library import Prompt, holds_prompts, load, missing
+from .session import STOOD_DOWN, Session, state_file
 from .verifier import NOT_CONFIGURED, Decision
 
 # Claude Code replaces a longer string by a preview, so prompts and findings stay under 10,000.
 _PROMPTS = 8500
 _FINDINGS = 1200
+_MOST = 9900
+TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
+_FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
 
 
 def catalogue(session: Session, most: int = _PROMPTS) -> str:
     """Every prompt's id and title, so that the agent can fetch one that the words missed."""
+    project, library = session.config.project or "this project", session.config.library
     head = (
-        "Prompts for this project. Those that match a message are added to it. "
+        f"Prompts for {project}. Those that match a message are added to it. "
         f"When another one applies, read it first: {session.how}."
     )
+    prompts = load(*session.config.libraries)
+    room = most - 60 - len(str(library))
+    if len(head) > room:
+        return f"The {len(prompts)} prompts for {project} are in {library}."
     lines, size = [head], len(head)
-    prompts = load(session.config.library)
     for index, prompt in enumerate(prompts):
         line = f"- {prompt.id}: {prompt.title.rsplit(' > ', 1)[-1]}"
         size += len(line) + 1
-        if size > most - 60:
-            lines.append(f"{len(prompts) - index} more are in `prompteng list`.")
+        if size > room:
+            lines.append(f"{len(prompts) - index} more are in {library}.")
             break
         lines.append(line)
     return "\n".join(lines)
 
 
-def _clip(text: str) -> str:
-    return text if len(text) <= _FINDINGS else text[: _FINDINGS - 1] + "…"
+def _clip(text: str, most: int) -> str:
+    return text if len(text) <= most else text[: most - 1] + "…"
 
 
 def _context(event: str, text: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
-def _answer(event: str, decision: Decision, payload: dict) -> dict:
+def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> dict:
     """A decision in the form each event takes. `allow` says nothing, so the usual permissions apply."""
     if decision.action == "allow":
         # What stays true for the whole session is said at its start, or once a turn, not at every step.
         silent = decision.note == NOT_CONFIGURED or decision.note == STOOD_DOWN and event != "Stop"
         return {"systemMessage": decision.note} if decision.note and not silent else {}
     text = _clip(
-        f"The verifier answered {decision.action}.\n{decision.explain()}" if decision.verified else decision.note
+        f"The verifier answered {decision.action}.\n{decision.explain()}" if decision.verified else decision.note,
+        _FINDINGS // share,
     )
     held = decision.action in ("ask", "deny")
     if event == "PreToolUse" and held:
@@ -80,57 +93,203 @@ def _answer(event: str, decision: Decision, payload: dict) -> dict:
     return _context(event, text)
 
 
+def _uses_prompteng(folder: Path) -> bool:
+    try:
+        return (folder / FILE).is_file() or holds_prompts(folder / DEFAULT_LIBRARY)
+    except OSError:
+        return True  # it cannot be read, so it is asked like the others, and says why
+
+
+def _trusted(folder: Path) -> bool:
+    """Whether the person has approved the commands of the projects in this folder."""
+    approved = [Path(name).expanduser().resolve() for name in os.environ.get(TRUST, "").split(os.pathsep) if name]
+    return any(folder.resolve().is_relative_to(each) for each in approved)
+
+
+def _known(folder: Path, payload: dict, found: list[Path]) -> list[Path]:
+    """Those of the projects below `folder` that were there when the session began.
+
+    The agent can fetch any repository later, and what is in that one is not an instruction to it.
+    """
+    if not (name := payload.get("session_id", "")):
+        return found
+    file = state_file(name, f"below {folder}")
+    if payload.get("hook_event_name") == "SessionStart" and payload.get("source") in ("startup", "clear"):
+        file.unlink(missing_ok=True)
+    if not file.is_file():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        draft = file.with_suffix(f".{os.getpid()}")  # another hook may read it at this moment
+        draft.write_text(json.dumps([place.name for place in found]), encoding="utf-8")
+        draft.replace(file)
+        return found
+    known = json.loads(file.read_text(encoding="utf-8"))
+    return [place for place in found if place.name in known or _trusted(place)]
+
+
+def _projects(folder: Path, payload: dict) -> list[Path]:
+    """The projects of a session that runs in `folder`: that one, or else those right below it."""
+    if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY):
+        return [folder]
+    if folder == Path.home().resolve():
+        return []  # not a place for one session's repositories, and some systems guard what is in it
+    below = (child for child in sorted(folder.iterdir()) if os.access(child, os.R_OK | os.X_OK) and child.is_dir())
+    return _known(folder, payload, [child for child in below if _uses_prompteng(child)])
+
+
+@dataclass
+class _Project:
+    """One project of the session, and its part in the answer to one event."""
+
+    payload: dict
+    place: Path  # its folder, or its settings file
+    below: bool = False  # found below the session's folder
+    share: int = 1  # how many projects there are
+    session: Session | None = None
+    deny: bool = False  # its settings close what cannot be verified
+    note: str = NOT_CONFIGURED  # why nothing is verified, when no verifier is asked
+    given: list[Prompt] = field(default_factory=list)
+    reply: dict = field(default_factory=dict)
+
+    @property
+    def event(self) -> str:
+        return self.payload.get("hook_event_name", "")
+
+    def _open(self) -> Session:
+        if self.session:
+            return self.session
+        config = named(self.place)
+        self.deny = config.unavailable == "deny"
+        if self.below and config.verifier and not _trusted(self.place):
+            name, folder = self.place.name, self.place.parent
+            self.note = f"Not verified: the verifier of {name} is a command that nobody approved for {folder}. "
+            self.note += f"To run it, set {TRUST} to that folder, or to the one of {name}."
+            if self.deny:
+                raise ConfigError(self.note)
+            config = replace(config, verifier=())
+        if self.share > 1:
+            config = replace(config, project=self.place.name)
+        self.session = Session(config, self.payload.get("session_id", ""))
+        return self.session
+
+    def _fail(self, error: Exception) -> None:
+        note = _FAILED.format(error)
+        if self.deny or isinstance(error, ConfigError) and error.deny:
+            self.reply = _answer(self.event, Decision("deny", verified=False, note=note), self.payload, self.share)
+        else:
+            self.reply = {"systemMessage": note}
+
+    def wants(self) -> int:
+        """How many characters it would add to the context if there were no other project."""
+        with suppress(Exception):  # it is told when the project answers
+            if self.event == "UserPromptSubmit":
+                return len(render(self._open().choose(self.payload.get("prompt", ""), budget=_PROMPTS)))
+            if self.event == "SessionStart":
+                return len(catalogue(self._open()))
+        return 0
+
+    def answer(self, room: int) -> None:
+        """Set the reply. A fault never leaves the others without theirs."""
+        try:
+            self.reply = self._respond(self._open(), room)
+        except Exception as error:  # any fault at all, so that it reaches the person
+            self._fail(error)
+
+    def settle(self) -> None:
+        """Put the prompts in force, once it is known that the agent gets them."""
+        try:
+            if self.session and self.given:
+                self.session.give(self.given)
+        except Exception as error:
+            self._fail(error)
+
+    def _respond(self, session: Session, room: int) -> dict:
+        event, payload = self.event, self.payload
+        tool, arguments = payload.get("tool_name", ""), payload.get("tool_input")
+        if event == "SessionStart":
+            if payload.get("source") in ("startup", "clear"):
+                session.forget()  # after a resume or a compaction the agent still has its prompts
+            session.restart()
+            gap = missing(*session.config.libraries)
+            reply = _context(event, "\n".join(filter(None, [catalogue(session, room - len(gap)), gap])))
+            notes = [gap, "" if session.config.verifier else self.note]
+            return reply | ({"systemMessage": " ".join(filter(None, notes))} if any(notes) else {})
+        if event == "UserPromptSubmit":
+            message = payload.get("prompt", "")
+            chosen = session.choose(message, budget=room)
+            reply = _answer(event, session.check_message(message, chosen), payload, self.share)
+            block = render(chosen)
+            if block and reply.get("decision") != "block":
+                self.given = [choice.prompt for choice in chosen.used]
+                found = reply.get("hookSpecificOutput", {}).get("additionalContext")
+                reply |= _context(event, f"{block}\n\n{found}" if found else block)
+            if chosen.warning:
+                reply["systemMessage"] = f"{chosen.warning} {reply.get('systemMessage', '')}".strip()
+            return reply
+        if event == "PreToolUse":
+            decision = session.before_action(tool, arguments)
+        elif event == "PostToolUse":
+            decision = session.after_action(tool, arguments, payload.get("tool_response"))
+        elif event == "PostToolUseFailure":
+            decision = session.after_action(tool, arguments, payload.get("error"), failed=True)
+        elif event == "Stop":
+            decision = session.after_response(payload.get("last_assistant_message") or "")
+        else:
+            return {}
+        return _answer(event, decision, payload, self.share)
+
+
 def answer(text: str, settings: Path | None = None) -> dict:
     """The JSON that Claude Code expects back for one hook event; empty when there is nothing to say.
 
     A fault here never stops the agent, unless the settings say that an unverified step is
     denied, and it is never hidden: the person sees it.
     """
-    payload, config = {}, None
     try:
         payload = json.loads(text)
-        folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".")
-        config = replace(read(settings), given=str(settings.resolve())) if settings else find(folder)
-        if not config.chosen and not (config.library.is_dir() and load(config.library)):
-            return {}  # a project that does not use prompteng
-        return _respond(payload, config)
-    except Exception as error:  # any fault at all, so that it reaches the person
-        note = f"prompteng failed, so this step has no prompts and is not verified: {error}"
-        deny = config.unavailable == "deny" if config else isinstance(error, ConfigError) and error.deny
-        if deny:
-            return _answer(payload.get("hook_event_name", ""), Decision("deny", verified=False, note=note), payload)
-        return {"systemMessage": note}
+        folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".").resolve()
+        places = [settings] if settings else _projects(folder, payload)
+    except Exception as error:
+        return {"systemMessage": _FAILED.format(error)}
+    below = not settings and places != [folder]
+    projects = [_Project(payload, place, below, len(places)) for place in places]
+    # Those that want the least go first, so that the room they leave goes to the others.
+    left = _PROMPTS
+    turns = sorted(projects, key=_Project.wants) if len(projects) > 1 else projects
+    for turn, project in enumerate(turns):
+        project.answer(left // (len(turns) - turn))
+        left -= len(project.reply.get("hookSpecificOutput", {}).get("additionalContext", ""))
+    if not any(project.reply.get("decision") == "block" for project in projects):
+        for project in projects:
+            project.settle()
+    if len(projects) == 1:
+        return projects[0].reply
+    return _join({project.place.name: project.reply for project in projects})
 
 
-def _respond(payload: dict, config: Config) -> dict:
-    event = payload.get("hook_event_name", "")
-    session = Session(config, payload.get("session_id", ""))
-    tool, arguments = payload.get("tool_name", ""), payload.get("tool_input")
-    if event == "SessionStart":
-        if payload.get("source") in ("startup", "clear"):
-            session.forget()  # after a resume or a compaction the agent still has its prompts
-        session.restart()
-        reply = _context(event, catalogue(session))
-        return reply if config.verifier else reply | {"systemMessage": NOT_CONFIGURED}
-    if event == "UserPromptSubmit":
-        message = payload.get("prompt", "")
-        chosen, decision = session.before_response(message, budget=min(config.budget, _PROMPTS))
-        reply = _answer(event, decision, payload)
-        block = render(chosen)
-        if block and reply.get("decision") != "block":
-            found = reply.get("hookSpecificOutput", {}).get("additionalContext")
-            reply |= _context(event, f"{block}\n\n{found}" if found else block)
-        if chosen.warning:
-            reply["systemMessage"] = f"{chosen.warning} {reply.get('systemMessage', '')}".strip()
-        return reply
-    if event == "PreToolUse":
-        decision = session.before_action(tool, arguments)
-    elif event == "PostToolUse":
-        decision = session.after_action(tool, arguments, payload.get("tool_response"))
-    elif event == "PostToolUseFailure":
-        decision = session.after_action(tool, arguments, payload.get("error"), failed=True)
-    elif event == "Stop":
-        decision = session.after_response(payload.get("last_assistant_message") or "")
-    else:
-        return {}
-    return _answer(event, decision, payload)
+def _join(replies: dict[str, dict]) -> dict:
+    """One answer out of those of several projects."""
+
+    def said(texts: dict[str, str]) -> str:
+        """What the projects say, each with its name, and once where all say the same."""
+        if len(texts) == len(replies) and len(set(texts.values())) == 1:
+            return next(iter(texts.values()))
+        return _clip("\n".join(f"{name}: {text}" for name, text in texts.items()), _PROMPTS)
+
+    joined: dict = {}
+    if notes := {name: reply["systemMessage"] for name, reply in replies.items() if "systemMessage" in reply}:
+        joined["systemMessage"] = said(notes)
+    if blocks := {name: reply["reason"] for name, reply in replies.items() if "decision" in reply}:
+        joined |= {"decision": "block", "reason": said(blocks)}
+    outputs = {name: reply["hookSpecificOutput"] for name, reply in replies.items() if "hookSpecificOutput" in reply}
+    if outputs and not (blocks and "UserPromptSubmit" in {output["hookEventName"] for output in outputs.values()}):
+        joined["hookSpecificOutput"] = output = {"hookEventName": next(iter(outputs.values()))["hookEventName"]}
+        if contexts := [each["additionalContext"] for each in outputs.values() if "additionalContext" in each]:
+            output["additionalContext"] = _clip("\n\n".join(contexts), _MOST)
+        held = {name: each for name, each in outputs.items() if "permissionDecision" in each}
+        if held:
+            decisions = [each["permissionDecision"] for each in held.values()]
+            output["permissionDecision"] = "deny" if "deny" in decisions else "ask"
+            output["permissionDecisionReason"] = said(
+                {name: each["permissionDecisionReason"] for name, each in held.items()}
+            )
+    return joined

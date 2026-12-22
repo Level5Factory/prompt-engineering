@@ -1,8 +1,8 @@
 """Break one large instruction file into small prompts, losing no line of it.
 
 The text is never reworded. A heading's section stays whole while it fits, and
-is otherwise divided at its subheadings, then at paragraphs that open with a
-bold label, then between paragraphs and list items.
+is otherwise divided at its subheadings, then at paragraphs and list items that
+open with a bold label, then between paragraphs and list items.
 """
 
 from __future__ import annotations
@@ -14,12 +14,16 @@ from pathlib import Path
 from .library import LibraryError, Prompt, dump, is_prompt, load_file
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
-_LABEL = re.compile(r"^(\*\*|__)(?=\S)(.+?)[.:]?\1")  # a paragraph's opening "**Name.**"
+_LABEL = re.compile(r"^(\*\*|__)(?=\S)(.+?)[.:,;]?\1")  # a paragraph's opening "**Name.**"
 _LABEL_LEVEL = 7  # below every real heading
+_ITEM_LEVEL = 8  # a list item with a label; its indent is added
 _FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}(?!.*`)|~{3,})")
 _KEY = re.compile(r"""^["']?[\w.-]+["']?\s*:(\s|$)""")
 _SETTING = re.compile(r"""^["']?(name|description|title|globs|paths|applyTo|alwaysApply)["']?\s*:(\s|$)""")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
+_LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
+_LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
+_TOPIC = 10  # list items are topics of their own from this part of the limit on
 
 
 @dataclass
@@ -29,6 +33,7 @@ class _Section:
     start: int  # indexes into the list of lines, end excluded
     end: int = 0
     children: list[_Section] = field(default_factory=list)
+    resumed: bool = False  # the text of the section around a list, going on after it
 
     @property
     def own_end(self) -> int:
@@ -65,24 +70,68 @@ def front_matter(lines: list[str]) -> int:
     return end + 1 if block and _KEY.match(block[0]) and any(_SETTING.match(line) for line in block) else 0
 
 
-def _tree(lines: list[str], fenced: list[bool], start: int, name: str) -> _Section:
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _topics(lines: list[str], fenced: list[bool], start: int, least: int) -> dict[int, str]:
+    """The label of each list item that is a topic of its own, by its line.
+
+    That is so in a list where every item opens with a bold label and has, on average, `least`
+    characters or more. A list of names with a few words each is better kept together, and so
+    are the numbered steps inside an item.
+    """
+    found: dict[int, str] = {}
+    lists: list[list[int]] = []  # the lists we are in, from the outermost, as their items' lines
+
+    def close(end: int, indent: int) -> None:
+        while lists and _indent(lines[lists[-1][0]]) >= indent:
+            items = lists.pop()
+            labels = [_LABEL.match(_ITEM.sub("", lines[item])) for item in items]
+            steps = lines[items[0]][:1].isspace() and lines[items[0]].lstrip()[0].isdigit()
+            if not steps and _size(lines, items[0], end) >= least * len(items):
+                found.update({item: label[2] for item, label in zip(items, labels) if label and all(labels)})
+
+    for index in range(start, len(lines)):
+        line = lines[index]
+        if not line.strip() or fenced[index] and index > start and fenced[index - 1]:
+            continue
+        if not fenced[index] and _ITEM.match(line):
+            close(index, _indent(line) + 1)
+            if lists and _indent(lines[lists[-1][0]]) == _indent(line):
+                lists[-1].append(index)
+            else:
+                lists.append([index])
+        elif index > start and not lines[index - 1].strip() or _HEADING.match(line):
+            close(index, _indent(line))
+    close(len(lines), 0)
+    return found
+
+
+def _tree(lines: list[str], fenced: list[bool], start: int, name: str, least: int) -> _Section:
     root = _Section(name, 0, start, len(lines))
     stack = [root]
+    topics = _topics(lines, fenced, start, least)
     for index in range(start, len(lines)):
-        if fenced[index]:
-            continue
-        if match := _HEADING.match(lines[index]):
-            level = len(match[1])
-        elif match := _LABEL.match(lines[index]):
-            before = lines[index - 1] if index > start else ""
+        line, before = lines[index], lines[index - 1] if index > start else ""
+        title, resumed = "", False
+        if not fenced[index] and (match := _HEADING.match(line)):
+            level, title = len(match[1]), match[2]
+        elif not fenced[index] and (match := _LABEL.match(line)):
             if before.strip() and not _LABEL.match(before):
                 continue  # bold words in the middle of a paragraph
-            level = _LABEL_LEVEL
+            level, title = _LABEL_LEVEL, match[2]
+        elif index in topics:
+            level, title = _ITEM_LEVEL + _indent(line), topics[index]
+        elif line.strip() and not before.strip() and not (fenced[index] and fenced[index - 1]):
+            level, resumed = _ITEM_LEVEL + _indent(line), True
+            if level + stack[-1].resumed > stack[-1].level:
+                continue  # it belongs to the item or to the text that we are in
         else:
             continue
         while stack[-1].level >= level:
             stack.pop().end = index
-        section = _Section(match[2] or "Untitled", level, index, len(lines))
+        section = _Section(title or "Untitled", level, index, len(lines), resumed=resumed)
         stack[-1].children.append(section)
         stack.append(section)
     return root
@@ -119,28 +168,82 @@ def _blocks(lines: list[str], fenced: list[bool], start: int, end: int) -> list[
     return joined
 
 
+def _fitting(lines: list[str], fenced: list[bool], start: int, end: int, limit: int) -> list[tuple[int, int]]:
+    """The blocks of a stretch. A list item that is too large is divided at the items inside it."""
+    result = []
+    for first, last in _blocks(lines, fenced, start, end):
+        inner = 0
+        if _size(lines, first, last) > limit:
+            deeper = (
+                index
+                for index in range(first + 1, last)
+                if not fenced[index] and _ITEM.match(lines[index]) and _indent(lines[index]) > _indent(lines[first])
+            )
+            inner = next(deeper, 0)
+        result += [(first, inner), *_fitting(lines, fenced, inner, last, limit)] if inner else [(first, last)]
+    return result
+
+
 def _size(lines: list[str], start: int, end: int) -> int:
     return len("\n".join(lines[start:end]).strip("\n"))
+
+
+def _leads(lines: list[str], fenced: list[bool], start: int, block: int) -> tuple[str, ...]:
+    """The words after `start` that introduce the lists this block is in, from the outermost on.
+
+    "Never do these:" has to go with each item that is divided from it, or the item says the opposite.
+    """
+    margin, index = _indent(lines[block]), block - 1
+    while index >= start and (
+        fenced[index]
+        or not lines[index].strip()
+        or _indent(lines[index]) > margin
+        or _indent(lines[index]) == margin
+        and _ITEM.match(lines[index])
+    ):
+        index -= 1
+    if index < start or _HEADING.match(lines[index]):
+        return ()
+    first = index
+    while first > start and not _ITEM.match(lines[first]) and lines[first - 1].strip():
+        if fenced[first - 1] or _HEADING.match(lines[first - 1]):
+            break
+        first -= 1
+    text = " ".join(line.strip() for line in lines[first : index + 1])
+    outer = _leads(lines, fenced, start, first) if _ITEM.match(lines[first]) else ()
+    text = _LABEL.sub("", _ITEM.sub("", text)).strip()
+    if not text.endswith(":") or not _ITEM.match(lines[block]):
+        return outer
+    sentences = re.split(r"(?<=[.!?])\s+", _LINK.sub(r"\1", text))
+    while len(sentences) > 1 and len(" ".join(sentences)) > _LEAD:
+        sentences.pop(0)
+    return (*outer, " ".join(sentences))
 
 
 def _pieces(
     lines: list[str], fenced: list[bool], section: _Section, path: tuple[str, ...], limit: int
 ) -> list[tuple[tuple[str, ...], int, int]]:
-    if _size(lines, section.start, section.end) <= limit:
-        return [(path, section.start, section.end)]
-    result = []
     # A heading alone is no piece: its words are in the titles below it. A label's line has text.
     own = section.start + (0 < section.level < _LABEL_LEVEL)
-    if not section.children or any(line.strip() for line in lines[own : section.own_end]):
-        packed: list[tuple[int, int]] = []
-        for start, end in _blocks(lines, fenced, section.start, section.own_end):
-            if packed and _size(lines, packed[-1][0], end) <= limit:
-                packed[-1] = (packed[-1][0], end)
+    has_text = not section.children or any(line.strip() for line in lines[own : section.own_end])
+    under_one_title = section.level == 0 and len(section.children) == 1 and not has_text
+    if _size(lines, section.start, section.end) <= limit and not under_one_title:
+        return [(path, section.start, section.end)]
+    result = []
+    if has_text:
+        packed: list[tuple[tuple[str, ...], int, int]] = []
+        for start, end in _fitting(lines, fenced, section.start, section.own_end, limit):
+            leads = _leads(lines, fenced, section.start, start)
+            above, first, _ = packed[-1] if packed else ((), start, end)
+            # What a list's words do not introduce is not put under them.
+            if packed and _size(lines, first, end) <= limit and leads[: len(above)] == above:
+                packed[-1] = (above, first, end)
             else:
-                packed.append((start, end))
-        result += [(path, start, end) for start, end in packed]
+                packed.append((leads, start, end))
+        result += [((*path, *leads), start, end) for leads, start, end in packed]
     for child in section.children:
-        result += _pieces(lines, fenced, child, (*path, child.title), limit)
+        leads = _leads(lines, fenced, section.start, child.start) if child.level >= _ITEM_LEVEL else ()
+        result += _pieces(lines, fenced, child, path if child.resumed else (*path, *leads, child.title), limit)
     return result
 
 
@@ -152,7 +255,7 @@ def split_text(text: str, name: str, source: str, limit: int = 2000) -> list[Pro
     """The prompts of one file. `name` starts each id; `source` is recorded in each prompt."""
     lines = text.splitlines()
     fenced = _fenced(lines)
-    root = _tree(lines, fenced, front_matter(lines), name)
+    root = _tree(lines, fenced, front_matter(lines), name, limit // _TOPIC)
     used: set[str] = set()
     prompts = []
     pieces = _pieces(lines, fenced, root, (name,), limit)

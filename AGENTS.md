@@ -6,4 +6,5 @@
 - **No checks of our own.** What is allowed is the verifier's business. A rule about content belongs in an agent-verifier pack.
 - **One place for the exchange.** What is sent to the verifier and read back stays in `src/prompteng/verifier.py` and `Session._ask`, so that it can follow agent-verifier's protocol when that is written.
 - **Tests plant a fault.** Each test must be able to fail. Run `python -m pytest -q` before a merge.
-- **Nothing confidential.** Examples are invented.
+- **For any repository.** Nothing has to be installed or changed here to use the tool elsewhere. What a new user must know goes in `docs/adopting.md`.
+- **Nothing confidential.** Examples are invented. Nothing from another repository that uses the tool appears here.
