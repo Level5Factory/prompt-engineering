@@ -33,3 +33,7 @@ content.append({"type": "text", "text": parts["message"]})
 ## What still costs
 
 **Each prompt that an agent fetches is one more request**, which reads the whole conversation again, if only from the cache. So let the prompts come with the message: give the [context](context.md) in it, and add a [`when` phrase](../README.md#the-prompts) to a prompt that the words miss.
+
+## How it stays that way
+
+[`tests/efficiency.json`](../tests/efficiency.json) holds how many characters the tool adds to some invented sessions, and how many of them the next request does not repeat. A test fails when a change makes one of these numbers worse, or when an agent then misses a prompt that it needs. The numbers of a real model are not in it: characters are only an estimate of its tokens.
