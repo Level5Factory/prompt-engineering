@@ -259,7 +259,7 @@ def render(chosen: Chosen) -> str:
         # The headings above the text, without the one that it starts with.
         first = prompt.body.partition("\n")[0]
         own = first.strip("# ").rstrip(": ") if first.startswith("#") else ""
-        above = [part for part in prompt.title.split(SEPARATOR) if part != own]
+        above = [part for part in prompt.title.split(SEPARATOR) if part.rstrip(": ") != own]
         opening = tag("prompt", id=prompt.id, kind=prompt.kind, under=SEPARATOR.join(above))
         parts.append(f"{opening}\n{prompt.body}\n</prompt>")
     if chosen.missed:

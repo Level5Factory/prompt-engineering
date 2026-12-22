@@ -419,7 +419,10 @@ def test_what_a_context_needs_is_never_left_out_quietly(session):
 def test_the_headings_above_a_prompt_do_not_repeat_its_own(playbook):
     source = "# Guide\n\n<!-- prompt: always -->\n## Never do these: ##\n\nOne.\n\n## Other\n\nTwo.\n"
     split(playbook, source)
-    assert '<prompt id="guide/never-do-these" under="Guide">\n' in render(Session(find(playbook)).choose(""))
+    file = playbook / "prompts" / "guide" / "never-do-these.md"
+    for title in "Guide > Never do these", "Guide > Never do these:":  # the second one by hand
+        file.write_text(re.sub("title = .*", f'title = "{title}"', file.read_text()))
+        assert '<prompt id="guide/never-do-these" under="Guide">\n' in render(Session(find(playbook)).choose(""))
 
 
 def test_what_did_not_fit_can_be_read_by_its_id():
@@ -492,6 +495,17 @@ def test_a_slip_in_an_option_ends_nothing(playbook, capsys, pair, says):
     main(["show", "-c", "role=builder", "--session", "s1"])
     assert main(["show", "-c", pair, "--session", "s1"]) == 2 and says in capsys.readouterr().err
     assert open_session(playbook).context == {"role": ("builder",)}
+
+
+def test_with_empty_labels_no_message_changes_the_context(playbook, hook, capsys):  # noqa: F811
+    (playbook / "prompteng.toml").write_text('[context]\nstage = ""\nrole = ""\n')
+    main(["show", "-c", "role=builder", "--session", "s1"])
+    for line in "ROLE: reviewer", "role: reviewer", "STAGE: build", ": reviewer", "ROLE:", ":":
+        hook("UserPromptSubmit", prompt=f"{line}\n\nhello")
+        main(["prepend", f"{line}\n\nhello", "--session", "s1"])
+        assert open_session(playbook).context == {"role": ("builder",)}
+    main(["prepend", "hello", "-c", "role=reviewer", "--session", "s1"])
+    assert open_session(playbook).context == {"role": ("reviewer",)}
 
 
 def test_an_option_that_is_repeated_adds_a_value(playbook):
