@@ -225,8 +225,10 @@ class _Project:
             chosen = session.choose(message, budget=_PROMPTS if self.aside else room)
             if self.aside:
                 self.chosen = chosen
-                chosen = replace(chosen, used=(), before=(), left_out=(), ended=(), again=(), missed="", unnamed="")
-                return _answer(event, session.check_message(message, chosen), payload, self.share)
+                # What the person has to know of the settings is said with the first message, whatever that is about.
+                chosen = replace(chosen, used=(), before=(), left_out=(), ended=(), again=(), missed="")
+                reply = _answer(event, session.check_message(message, chosen), payload, self.share)
+                return _with_prompts(event, reply, chosen, given=False)
             reply = _answer(event, session.check_message(message, chosen), payload, self.share)
             if reply.get("decision") != "block":
                 self.chosen = chosen

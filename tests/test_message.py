@@ -107,6 +107,12 @@ def test_markup_counts_wherever_the_message_has_it(said):
     assert said(message) == (["guide/driving"], ("driver",))
 
 
+@pytest.mark.parametrize("before", ["You have mail.\n", "<!-- mail -->\n", '<?xml version="1.0"?>\n', "<br/>"])
+def test_tags_are_no_words_whatever_comes_before_them(said, before):
+    message = before + '<mail about="refunds"><text>Where is the van?</text></mail>'
+    assert said(message) == ([], None)
+
+
 def test_a_typed_message_is_heard_as_before(said):
     assert said("ROLE: packer\n\nThe refunds of today")[1] == ("packer",)
     assert said("a < b and <b>refunds</b> stay as they are")[0] == ["guide/refunds"]

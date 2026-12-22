@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,12 +53,17 @@ class Unavailable(Exception):
     """The verifier gave no usable answer."""
 
 
-def _held(text: str) -> object:
-    """The first JSON value of an answer that is not JSON as a whole."""
-    try:
-        return json.JSONDecoder().raw_decode(text.lstrip())[0]
-    except ValueError:
-        return None
+def _held(text: str) -> dict | None:
+    """An answer that holds a step back, among other text such as the lines of a log."""
+    at = text.find("{")
+    while at >= 0:
+        end = at + 1
+        with suppress(ValueError):
+            value, end = json.JSONDecoder().raw_decode(text, at)
+            if value.get("decision") in ("ask", "deny"):
+                return value
+        at = text.find("{", end)
+    return None
 
 
 def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> Decision:

@@ -92,7 +92,7 @@ def read(message: str, words: tuple[Way, ...] = (), context: tuple[Way, ...] = (
         return tuple(html.unescape(text) for each in ways for text in _at(message, each))
 
     asked, tops = "\n\n".join(texts(words)), texts(context)
-    begins = len(message) - len(message.lstrip())
-    if not asked and not tops and not any(each.start == begins for each in _elements(message)[0]):
-        return Said(message, (message,))
-    return Said(asked or html.unescape(_TAG.sub(" ", message)), tops)
+    found, begins = _elements(message)[0], len(message) - len(message.lstrip())
+    if not asked and not tops and not any(each.start == begins for each in found):
+        tops = (message,)  # typed, perhaps with some markup in it
+    return Said(asked or (html.unescape(_TAG.sub(" ", message)) if found else message), tops)

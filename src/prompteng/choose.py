@@ -222,10 +222,9 @@ def choose(
         if name in asked:
             continue
         if name in given:
-            if choice.must or room > 0:
-                before.append(choice)
-                again += [] if choice.must and given[name] else [name]
-                room -= not choice.must
+            before.append(choice)  # also beyond the limit, as it takes only its name
+            again += [] if choice.must and given[name] else [name]
+            room -= not choice.must
             continue
         enters = (choice.must or room > 0) and len(render(result(choice))) <= budget
         (used if enters else left_out).append(choice)

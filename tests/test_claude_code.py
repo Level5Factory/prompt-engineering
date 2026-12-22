@@ -12,6 +12,7 @@ import pytest
 from conftest import sent, settings
 
 from prompteng.cli import main
+from prompteng.session import state_file
 from prompteng.workspace import touched
 
 
@@ -490,6 +491,38 @@ def test_after_a_compaction_only_the_repository_at_work_gives_its_prompts_again(
     assert given("SessionStart", source="compact") == ["app"]
     assert given("PostToolUse", **bash("ls app"), tool_response="") == []
     assert given("PostToolUse", **bash("ls site"), tool_response="") == ["site"]
+
+
+@pytest.mark.parametrize(
+    "state", ['["app", "site"]', "", '["app", "site"]\n{"at": "si', '["app", "site"]\n{"of a later version": 1}\n']
+)
+def test_what_a_session_kept_never_silences_it(hook, workspace, state):
+    """As an earlier version wrote it, with the disk full, and cut short."""
+    hook("SessionStart", source="startup", cwd=str(workspace))
+    file = state_file("s1", f"below {workspace}")
+    assert json.loads(file.read_text()) == ["app", "site"]
+    file.write_text(state)
+    for _ in range(2):
+        reply = hook("PreToolUse", **bash("rm -rf /"), cwd=str(workspace))
+        assert reply["hookSpecificOutput"]["permissionDecision"] == "deny"
+        hook("PostToolUse", **bash("ls site"), tool_response="", cwd=str(workspace))
+        reply = hook("UserPromptSubmit", prompt="push to main", cwd=str(workspace))
+        assert "app" not in str(reply) and "guide/guide-of-site" in str(reply)
+
+
+def test_a_tool_is_used_in_its_folder_as_well_as_in_what_it_names(told, workspace, monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(workspace))
+    assert told("UserPromptSubmit", prompt="push the site to main") == ["site"]
+    assert told("PostToolUse", **bash("grep -r site ."), cwd=str(workspace / "app"), tool_response="") == ["app"]
+
+
+def test_the_person_is_told_of_the_settings_of_a_repository_that_waits(hook, workspace):
+    (workspace / "app" / "steps.md").write_text("<!-- prompt: stage=build -->\n# Building\n\nBuild it.")
+    (workspace / "app" / "prompteng.toml").write_text('[context]\nstage = "STAGE"\n')
+    main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "steps.md")])
+    (workspace / "app" / "prompteng.toml").write_text("")
+    first, second = (hook("UserPromptSubmit", prompt="push the site", cwd=str(workspace)) for _ in range(2))
+    assert "stage" in first["systemMessage"] and "systemMessage" not in second
 
 
 def test_what_the_verifier_finds_and_the_prompts_that_waited_arrive_together(hook, workspace):

@@ -1,4 +1,5 @@
 import random
+import shutil
 
 import pytest
 
@@ -333,6 +334,27 @@ def test_two_sources_do_not_share_a_folder(project, capsys):
     assert main(["split", "docs/handbook.md", "--name", "docs"]) == 0
 
 
+WORDS = "word " * 60
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"## Data\n**Never** do these:\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nNever do these:\n\n- **Push.** Here {WORDS}\n  - **Inner.** a {WORDS}\n  - **More.** b {WORDS}"
+        f"\n\n  and so on {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nNever do these:\n\n- Drop {WORDS}\n- Hand on:\n\n  - **One.** a {WORDS}\n  - **Two.** b {WORDS}"
+        "\n\n  or a word word of it",
+        f"## Data\n\n**Work.** Never do these:\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+    ],
+)
+def test_no_item_loses_the_words_that_forbid_it(text):
+    prompts = split_text(f"# Rules\n\n{text}\n\n## Other\n\nDo them.", "x", "x.md", 400)
+    held = [prompt for prompt in prompts if "word word" in prompt.body]
+    assert len(held) > 2 and all("Never do these:" in prompt.title or "do these:" in prompt.body for prompt in held)
+    assert not any("Work. Never" in prompt.title or "Never" in prompt.title and "Other" in prompt.title for prompt in prompts)
+
+
 def test_a_source_that_was_moved_keeps_its_prompts(project, capsys):
     main(["split", "handbook.md"])
     prompt = next((project / "prompts" / "handbook").glob("*.md"))
@@ -353,6 +375,19 @@ def test_another_source_takes_over_only_by_force(project):
     (project / "docs" / "handbook.md").write_text("# Other\n\nText.")
     assert main(["split", "docs/handbook.md"]) == 2 and main(["split", "docs/handbook.md", "--force"]) == 0
     assert [prompt.source for prompt in load(project / "prompts")] == ["docs/handbook.md"]
+
+
+def test_a_damaged_prompt_stops_only_what_needs_it(project, capsys):
+    main(["split", "handbook.md"])
+    (project / "team.md").write_text("# Team\n\nText.")
+    next((project / "prompts" / "handbook").glob("*.md")).write_text("+++\ndamaged")
+    assert main(["split", "team.md"]) == 0
+    assert main(["split", "--check"]) == 2 and "no front matter" in capsys.readouterr().err
+    # Also where no other prompt tells which file it was split from.
+    assert main(["split", "handbook.md", "--force"]) == 2
+    shutil.rmtree(project / "prompts" / "handbook")
+    (project / "prompts" / "team" / "team.md").write_text("+++\ndamaged")
+    assert main(["split", "--check"]) == 2 and "no front matter" in capsys.readouterr().err
 
 
 def test_a_readme_that_explains_the_format_is_no_prompt(project):

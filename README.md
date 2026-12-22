@@ -109,7 +109,7 @@ An agent that has read the list can also choose for itself, with `prompteng prep
 
 Words are a rough guide: they miss a prompt that says the same thing in other words. When that happens, add a `when` phrase.
 
-**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps the settings you made in the prompts, unless the source has its own above its headings, and refuses to overwrite a prompt that was edited by hand. If the file was moved and kept its name, its prompts pass to the new place. Other Markdown files in the folder are left alone. In CI, `prompteng split --check` fails when any of the prompts are out of date. Without a file name, `split` goes through every file that was split before, each with the size it was given.
+**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps the settings you made in the prompts, unless the source has its own above its headings, and refuses to overwrite a prompt that was edited by hand. If the file was moved and kept its name, its prompts pass to the new place. Other Markdown files in the folder are left alone. In CI, `prompteng split --check` fails when any of the prompts are out of date. Without a file name, `split` goes through every file that was split before, each with the size it was given. Prompts that version 0.1.0.dev0 split with `--max` do not have that size in them, so split those once more with it.
 
 ## Settings
 

@@ -67,13 +67,15 @@ def test_with_no_verifier_nothing_is_called_verified(project, session):
         "; sys.stderr.buffer.write(bytes([255]))",
         "; sys.stderr.buffer.write(bytes([255])); sys.exit(1)",
         "; print('and a line of its log')",
+        "; print({'its': 'log'}, '{', chr(123))",
     ],
 )
 def test_what_goes_wrong_after_a_denial_does_not_undo_it(project, session, more):
     settings(project, timeout=1)
     for action in ("deny", "allow"):
         answer = json.dumps({"decision": action, "findings": [{"rule": "planted"}]})
-        (project / "verifier.py").write_text(f"import sys, time; print({answer!r}){more}")
+        before = "print('a line of {its} log'); " if "log" in more else ""
+        (project / "verifier.py").write_text(f"import sys, time; {before}print({answer!r}){more}")
         decision = Session(find(project), "s1").after_response("x")
         # An answer that is not whole is no pass, but the noise of another channel does not count.
         whole = action == "deny" or "stderr" in more and "exit" not in more

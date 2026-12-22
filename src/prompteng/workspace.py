@@ -101,16 +101,19 @@ class Workspace:
         self._keep({"message": list(named)})
 
     def works_in(self, payload: dict) -> list[str]:
-        """The names of those that a tool was just used in: that it was given the name of, or else the folder it ran in."""
+        """The names of those that a tool was just used in: that it was given the name of, or the folder it ran in."""
         given = payload.get("tool_input")
         fields = given.items() if isinstance(given, dict) else ()
         # A text of several lines is most likely what a file is to hold, unless it is a command.
         said = " ".join(
             text for name, text in fields if isinstance(text, str) and ("\n" not in text or name == "command")
         )
-        names = [place.name for place in self.projects if touched(place, said)]
         folder = Path(payload.get("cwd") or self.folder).resolve()
-        names = names or [place.name for place in self.projects if folder.is_relative_to(place.resolve())]
+        names = [
+            place.name
+            for place in self.projects
+            if touched(place, said) or folder.is_relative_to(place.resolve())
+        ]
         for name in names:
             if name not in self._now:
                 self._keep({"at": name})
