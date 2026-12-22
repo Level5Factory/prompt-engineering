@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5d2c0b07d2c82a3e50c1596c660de514c0149efc702c7feec3d307aaf13fcf3a",
+  "pageVersion": "sha256:c4c30f6f7dfb00899a8209791c66342aff41230b006662e3278dd8d1b6951493",
   "claims": [
     {
-      "id": "claim_04bd9c4c15ab4612a36f98fa40c00d80",
+      "id": "claim_82666b184728419eac256aa38111d0e9",
       "statement": "A section starts at a heading, at a paragraph that opens with a bold label, at a list item that is a topic of its own, and at the text that goes on after a divided list.",
       "evidence": [
         {
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "claim_8b9ce9a6b3a44c74bad079507fcd1d40",
+      "id": "claim_58cfe40049a74bd88c3491af16aa1fb4",
       "statement": "A list item is a topic of its own only if every item of the list opens with a bold label and they are long enough on average.",
       "evidence": [
         {
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_06050e1ddf0b4956a489deed4b3c88bf",
+      "id": "claim_844b173504d3429a838d14cf77749ebe",
       "statement": "A section that does not become one prompt has its own text packed into pieces up to the limit, and each section below it is treated in the same way.",
       "evidence": [
         {
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "claim_402d4c7290574c068fde264ab9c9e2d7",
+      "id": "claim_e697373f14724f27a97e0a9bffaef388",
       "statement": "Blocks are paragraphs, list items, tables and code fences. A heading, a label alone and words that end with a colon stay with the block after them.",
       "evidence": [
         {
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "claim_dcf9746f768644869040855ff54d082e",
+      "id": "claim_7a99063087164523a0f67ccd5f88044c",
       "statement": "Only a list item that is too long is divided further, at an item inside it. Another block over the limit is kept whole.",
       "evidence": [
         {
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "claim_31dfe820a9c0493596e7b0999708d322",
+      "id": "claim_1b8c82ac35a546e89a200a5904eb9f7a",
       "statement": "A block between two --- lines at the top is left out only if it holds a setting that skill or rule files use.",
       "evidence": [
         {
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "claim_7bb959c5d0ec47098ea8de325de23528",
+      "id": "claim_6eaf5f9ec7ee40d399a8915bd615c451",
       "statement": "An id is the name of the split and a slug of the nearest heading or label, with a number if it is taken.",
       "evidence": [
         {
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "claim_a431609832d043a8880ea8a38585ce2b",
+      "id": "claim_35cc5b205ac04726abe89359f93c49c6",
       "statement": "The words that introduce a list go into the title of the parts that are cut off from them, but not of what goes on after a divided list.",
       "evidence": [
         {
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "claim_b33b8a7b418d450f8e7bbafdc58a459b",
+      "id": "claim_cf6f7a9af4284bb5b5351f636c80cca6",
       "statement": "A line that begins as a comment with settings is refused with its number if it is not on one line, not right above a heading, or cannot be read.",
       "evidence": [
         {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "id": "claim_07f604b4c57f4d158733b2258e6d6d6a",
+      "id": "claim_44ac936e37f149f5a278f324436103fb",
       "statement": "Settings of a section replace those of the one above it name by name, and always stays once it is set above.",
       "evidence": [
         {
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "id": "claim_9be66fa96095476fb79f611a08d16ad4",
+      "id": "claim_f632bff16d6944119fc9a1a9991f260b",
       "statement": "What was set by hand in a prompt is not taken over if its source has settings.",
       "evidence": [
         {
@@ -113,7 +113,7 @@
       ]
     },
     {
-      "id": "claim_396cdc8264a74b15ae25447d07bec5c4",
+      "id": "claim_24682f34a5da4c4f9fd78ae062af46da",
       "statement": "Settings made by hand go to the same text under the same id, then to the same text under another id, then to the same id if the old text is nowhere in the source.",
       "evidence": [
         {
@@ -123,7 +123,7 @@
       ]
     },
     {
-      "id": "claim_3fb449a955514c75ae4194e9f64aad9b",
+      "id": "claim_5e438f64fde846799a82e3af027adbb3",
       "statement": "If a text was edited in the file of a prompt, the split is refused before anything is written, unless --force is given.",
       "evidence": [
         {
@@ -133,7 +133,7 @@
       ]
     },
     {
-      "id": "claim_ce557061cc9746f2961672c4c612de7a",
+      "id": "claim_f66e08bb51f54b2abe426eea59aa6d69",
       "statement": "A folder that holds the prompts of another source is refused.",
       "evidence": [
         {
@@ -143,7 +143,7 @@
       ]
     },
     {
-      "id": "claim_e067fd050eb84b35b1bc54661ae09362",
+      "id": "claim_13749dedee98427da5861d1be0797495",
       "statement": "A file is meant as a prompt if it starts with +++ or has a digest line near its top. A folder belongs to prompteng if a file in it has two of its own fields.",
       "evidence": [
         {
@@ -155,6 +155,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:47:58.842Z"
+    "at": "2026-12-22T14:55:22.155Z"
   }
 }

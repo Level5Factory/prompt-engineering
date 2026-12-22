@@ -17,13 +17,13 @@ links:
     to: processes-tests-and-merging
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:47:58.842Z
+    at: 2026-12-22T14:55:22.155Z
 sources:
   - id: openwiki-source-0f561ca7c1792953aa94924f
     resource: repo://src/prompteng/choose.py
   - id: openwiki-source-0473cb8370452d0a66546267
     resource: repo://src/prompteng/session.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:55:22.155Z" }
 ---
 
 # Quickstart

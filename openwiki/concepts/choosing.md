@@ -9,13 +9,13 @@ links:
     to: processes-splitting
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:47:58.842Z
+    at: 2026-12-22T14:55:22.155Z
 sources:
   - id: openwiki-source-0f561ca7c1792953aa94924f
     resource: repo://src/prompteng/choose.py
   - id: openwiki-source-6a337467c611e1c588a6d4bb
     resource: repo://src/prompteng/context.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:55:22.155Z" }
 ---
 
 # How prompts are chosen

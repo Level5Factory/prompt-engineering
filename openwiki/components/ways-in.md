@@ -9,7 +9,7 @@ links:
     to: concepts-sessions-and-checks
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:47:58.842Z
+    at: 2026-12-22T14:55:22.155Z
 sources:
   - id: openwiki-source-59054acd3a7eb26a27ec7487
     resource: repo://hooks/hooks.json
@@ -23,7 +23,7 @@ sources:
     resource: repo://src/prompteng/config.py
   - id: openwiki-source-69eba376af75057717f60ec8
     resource: repo://src/prompteng/mcp_server.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:55:22.155Z" }
 ---
 
 # The ways in
@@ -50,16 +50,16 @@ All three use the same [`Session`](../concepts/sessions-and-checks.md). They dif
 
 **Size.** Claude Code replaces a text of more than 10,000 characters by a preview. So the hook gives at most 8,500 characters of prompts and 1,200 of findings, even if `budget` is larger. After a compaction, up to 1,500 of the 8,500 are kept for the list of prompts. So a prompt can be left out there that fits with a message.
 
-**Faults.** An error in the hook is shown to the person, and the agent goes on. With `unavailable = "deny"` the step is held back instead, as if the verifier had denied it. That also works if `prompteng.toml` has a mistake: `config.py` then looks for that setting in the plain text, so that a mistake in another line does not turn `deny` into `allow`. A mistake in that line itself can. A `prompteng.toml` that cannot be opened does, and so does a fault before the projects are found. These are known faults.
+**Faults.** An error in the hook is shown to the person, and the agent goes on. With `unavailable = "deny"` the step is held back instead, as if the verifier had denied it. At `SessionStart` nothing can be held back, and then only the agent is told of the error. That also works if `prompteng.toml` has a mistake: `config.py` then looks for that setting in the plain text, so that a mistake in another line does not turn `deny` into `allow`. A mistake in that line itself can. A `prompteng.toml` that cannot be opened does, and so does a fault before the projects are found. These are known faults.
 
 **Above several projects.** A folder is a project if it has a `prompteng.toml`, or a `prompts/` folder that `split` wrote. Cloud sessions often start in a folder above several repositories. If that folder is no project itself, and none above it has a `prompteng.toml`, each project right below it answers for itself. The home folder is not searched.
 
 - The projects that want the least room are served first, and what they leave goes to the others.
 - No project knows whether a step concerns it, so each answers, and the strictest answer holds. If one blocks a message, none counts its prompts as given.
-- Only the projects that were found when the session began take part, by the names of their folders. A repository that the agent fetches later could hold instructions that nobody chose. It takes part once `PROMPTENG_TRUST` names its own folder. To name the folder above is not enough for that. The list is a file beside those of the sessions, and `/clear` makes it anew with what is there by then. If it cannot be written, all that are found take part.
+- Only the projects that were found when the session began take part, by the names of their folders. A repository that the agent fetches later could hold instructions that nobody chose. It takes part once `PROMPTENG_TRUST` names its own folder. To name the folder above is not enough for that. The list is a file beside those of the sessions, and `/clear` makes it anew with what is there by then. If it cannot be written, none is left out. But then the sessions can seldom be kept either, so each project fails at every `SessionStart` and every message, and gives no prompts.
 - A verifier is a command from a repository. So here it runs only if `PROMPTENG_TRUST` names the project's folder or one above it. Until then the project verifies nothing. If its settings say `unavailable = "deny"`, every step of the session is denied.
 
-**The plugin.** The plugin is a copy of this repository and runs its folder `src/`, without installing anything. `src/__main__.py` is the only file that has to run on a Python older than 3.11. There it says at each `SessionStart` that nothing is added or verified, and it is silent at every other event. Nothing is held back there, even with `unavailable = "deny"`. When the agent is told how to read a prompt, it gets the command that fits how the tool was started: from a copy, by `uvx` or installed.
+**The plugin.** The plugin is a copy of this repository and runs its folder `src/`, without installing anything. `src/__main__.py` is the only file that has to run on a Python older than 3.11. There it says at each `SessionStart` that nothing is added or verified, and it is silent at every other event. Nothing is held back there, even with `unavailable = "deny"`, because the settings are read with `tomllib`, which came with 3.11. When the agent is told how to read a prompt, it gets the command that fits how the tool was started: from a copy, by `uvx` or installed.
 
 ## MCP
 

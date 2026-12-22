@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:49d8eb37ee83f2e736b853e5c806852da89d1d43f7e4c6ca2fa9d1d77c265b4c",
+  "pageVersion": "sha256:e997697364a9dc54165369bfd0d0dfc514fd51264c776c5627ed8d7345975902",
   "claims": [
     {
-      "id": "claim_339530b2ad964d71a52d17af8cecf14d",
+      "id": "claim_e9445624aafe4a0cbc84e1dd7525f7a1",
       "statement": "The plugin runs one command for six events of Claude Code.",
       "evidence": [
         {
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "claim_5d3a426f828d47359760eb4e6f7375ba",
+      "id": "claim_cf49a8e7d4b54bb49c89e4022c542826",
       "statement": "An allow makes no decision for Claude Code. A held action gets the decision ask or deny, and a denied message is blocked.",
       "evidence": [
         {
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_edf1a6540da8489b82b8c5e4fe7785d0",
+      "id": "claim_cf6605dd65aa4623b7d33d564c1fd1e3",
       "statement": "A held response goes back to the agent once. If the next one is held too, the turn ends and the person is told.",
       "evidence": [
         {
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "claim_8882585e75fa41c1914c8223ff67e677",
+      "id": "claim_8fe758c53737442eab9b1ad0d6d56741",
       "statement": "The hook keeps prompts to 8,500 characters and findings to 1,200, because Claude Code replaces a longer text by a preview.",
       "evidence": [
         {
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "claim_9e6b00f1ab794c4c82a197b78ce21f58",
+      "id": "claim_8d233a53b4534127af9ff3a627529af5",
       "statement": "An error in the hook is shown to the person and does not stop the agent, unless the settings deny what cannot be verified.",
       "evidence": [
         {
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "claim_0b6108577a504b01889248a1b6067939",
+      "id": "claim_12bfeaba6bdd410bb096d2303a805dfd",
       "statement": "If the settings have a mistake, their text is searched for unavailable = \"deny\", so that a slip in another line does not turn deny into allow.",
       "evidence": [
         {
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "claim_fd98dccbf6674db586f5729ee456ca03",
+      "id": "claim_89dca84982fc47e69c6f6cb854d5f634",
       "statement": "In a folder that is no project and has no settings file above it, the projects right below it are used, except in the home folder.",
       "evidence": [
         {
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "claim_9a3b1b338d524a32b2e2c6cc97c679ee",
+      "id": "claim_388da5b047c447fca5a928d1f97a64f4",
       "statement": "Of several answers about an action the strictest holds.",
       "evidence": [
         {
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "claim_ae57fab7c67d422eae0f81fa131f93fb",
+      "id": "claim_f4e2ea0f793c43c8901ec1c08387ace2",
       "statement": "Projects that were not found when the session began are left out, by the names of their folders, unless PROMPTENG_TRUST names their own folder.",
       "evidence": [
         {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "id": "claim_437365696d974c85b8e6ee337520c9cd",
+      "id": "claim_0cc75cc15b03477a998233240c53d0f9",
       "statement": "Below the folder of the session, a verifier that nobody approved is not run. If the settings of its project deny what cannot be verified, that is an error.",
       "evidence": [
         {
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "id": "claim_6698246f2a2a466cad70cb25a255509d",
+      "id": "claim_1d87dc51c9964eb4988953c096ec7a8e",
       "statement": "On a Python older than 3.11 the plugin says at each SessionStart that nothing is added or verified, and nothing at other events.",
       "evidence": [
         {
@@ -113,7 +113,7 @@
       ]
     },
     {
-      "id": "claim_b650da80960241469a217d5ae214aa2d",
+      "id": "claim_b0ed0a29021543da99df7c156cc73024",
       "statement": "Over MCP the texts are given again with each call unless the agent passes kept, and an unknown context name is refused before anything is forgotten.",
       "evidence": [
         {
@@ -123,7 +123,7 @@
       ]
     },
     {
-      "id": "claim_95a3bd5ed7df4103a8f9cdf02460f43b",
+      "id": "claim_dfd59c8f71254c0cb3f77401660234f7",
       "statement": "The hook ends with 0, whatever its answer says.",
       "evidence": [
         {
@@ -133,7 +133,7 @@
       ]
     },
     {
-      "id": "claim_cb0fefdd844c42029183313b9bcc5b6a",
+      "id": "claim_be38b493396e48dc85ba7508b40fd604",
       "statement": "show with a context moves a named session there and asks no verifier.",
       "evidence": [
         {
@@ -145,6 +145,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:47:58.842Z"
+    "at": "2026-12-22T14:55:22.155Z"
   }
 }

@@ -6,7 +6,7 @@ description: Where split cuts a file, what it leaves out, how titles and ids com
 tags: [split, library]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:47:58.842Z
+    at: 2026-12-22T14:55:22.155Z
 sources:
   - id: openwiki-source-fc592d0a73fc791f08d87038
     resource: repo://src/prompteng/cli.py
@@ -16,7 +16,7 @@ sources:
     resource: repo://src/prompteng/library.py
   - id: openwiki-source-fce9125fd5f95e9127559bd7
     resource: repo://src/prompteng/split.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:55:22.155Z" }
 ---
 
 # Splitting a file into prompts

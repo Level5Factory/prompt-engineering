@@ -11,7 +11,7 @@ links:
     to: level5factory-agent-verifier/concepts-design
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:47:58.842Z
+    at: 2026-12-22T14:55:22.155Z
 sources:
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py
@@ -21,7 +21,7 @@ sources:
     resource: repo://src/prompteng/session.py
   - id: openwiki-source-f7be2a3d4c543839e57a160d
     resource: repo://src/prompteng/verifier.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:55:22.155Z" }
 ---
 
 # Sessions and checks

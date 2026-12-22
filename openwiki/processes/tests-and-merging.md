@@ -9,7 +9,7 @@ links:
     to: components-ways-in
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:47:58.842Z
+    at: 2026-12-22T14:55:22.155Z
 sources:
   - id: openwiki-source-4da3293eda4b985c138127a5
     resource: repo://.github/workflows/review-and-merge.yml
@@ -29,7 +29,7 @@ sources:
     resource: repo://tests/test_context.py
   - id: openwiki-source-0db3414bef63808b90af2fcb
     resource: repo://tests/test_split.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:55:22.155Z" }
 ---
 
 # Tests and merging
