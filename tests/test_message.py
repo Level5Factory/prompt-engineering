@@ -113,6 +113,8 @@ def test_what_the_owner_quotes_does_not_count_as_the_top(said):
 
 def test_markup_counts_wherever_the_message_has_it(said):
     assert read("<report>1 &lt; 2 &amp; <b>3</b></report>", (way("report"),)).words == "1 < 2 & <b>3</b>"
+    for empty in ("<report></report>", "<report/>", '<report by="Ada" />'):
+        assert read(empty + "<log>refunds</log>", (way("report"),)).words == ""
     message = "A delivery about refunds has come in.\n" + wrapped("ROLE: driver\n\nGo.")
     assert said(message) == (["guide/driving"], ("driver",))
 
