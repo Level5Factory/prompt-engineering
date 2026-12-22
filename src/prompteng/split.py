@@ -17,7 +17,8 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _LABEL = re.compile(r"^(\*\*|__)(?=\S)(.+?)[.:]?\1")  # a paragraph's opening "**Name.**"
 _LABEL_LEVEL = 7  # below every real heading
 _FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}(?!.*`)|~{3,})")
-_KEY = re.compile(r"^[\w-]+:(\s|$)")
+_KEY = re.compile(r"""^["']?[\w.-]+["']?\s*:(\s|$)""")
+_SETTING = re.compile(r"""^["']?(name|description|title|globs|paths|applyTo|alwaysApply)["']?\s*:(\s|$)""")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 
 
@@ -53,18 +54,15 @@ def _fenced(lines: list[str]) -> list[bool]:
 
 
 def front_matter(lines: list[str]) -> int:
-    """How many lines at the top are a skill file's settings, which are no instructions.
+    """How many lines at the top are a skill or rule file's own settings, which are no instructions.
 
-    Text between two rules is not mistaken for them: settings are YAML, `key: value`.
+    Text between two rules looks alike, so only a block with a setting we know is taken for one.
     """
     if not lines or lines[0].strip() != "---":
         return 0
-    for index, line in enumerate(lines[1:], 1):
-        if line.strip() == "---":
-            return index + 1 if index > 1 and _KEY.match(lines[1]) else 0
-        if line.strip() and not line.startswith((" ", "\t", "#", "- ")) and not _KEY.match(line):
-            return 0
-    return 0
+    end = next((index for index, line in enumerate(lines[1:], 1) if line.strip() == "---"), 0)
+    block = [line for line in lines[1:end] if line.strip() and not line.startswith("#")]
+    return end + 1 if block and _KEY.match(block[0]) and any(_SETTING.match(line) for line in block) else 0
 
 
 def _tree(lines: list[str], fenced: list[bool], start: int, name: str) -> _Section:
@@ -209,22 +207,24 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
         if source is not None and prompt.source != source:
             raise LibraryError(f"{folder} already holds {prompt.source}; pass --name to keep {source} apart")
 
-    # The same text is the same prompt, even where its id moved on by one. Only then go by id.
-    with_settings = {prompt.id: prompt for prompt, _ in old.values() if prompt.when or prompt.always}
-    settings: dict[str, Prompt] = {}
-    for prompt in prompts:
-        same = [before for before in with_settings.values() if before.body == prompt.body]
-        if same:
-            before = next((before for before in same if before.id == prompt.id), same[0])
-            settings[prompt.id] = with_settings.pop(before.id)
+    # Settings go with the same text under the same id, then with the same text wherever its
+    # id moved to, and only then with the id, where that text was changed and not moved.
     texts = {prompt.body for prompt in prompts}
-    for prompt in prompts:
-        moved = prompt.id in old and old[prompt.id][0].body in texts and old[prompt.id][0].body != prompt.body
-        if prompt.id in with_settings and prompt.id not in settings and not moved:
-            settings[prompt.id] = with_settings.pop(prompt.id)
+    unclaimed = {prompt.id: prompt for prompt, _ in old.values() if prompt.when or prompt.always}
+    settings: dict[str, Prompt] = {}
+    for same in (
+        lambda new, before: new.id == before.id and new.body == before.body,
+        lambda new, before: new.body == before.body,
+        lambda new, before: new.id == before.id and before.body not in texts,
+    ):
+        for prompt in prompts:
+            if prompt.id not in settings:
+                before = next((before for before in unclaimed.values() if same(prompt, before)), None)
+                if before:
+                    settings[prompt.id] = unclaimed.pop(before.id)
 
     pattern = re.compile(always, re.IGNORECASE) if always else None
-    result = Changes([], [], [], [], list(with_settings.values()))
+    result = Changes([], [], [], [], list(unclaimed.values()))
     for prompt in prompts:
         before, edited = old.pop(prompt.id, (None, False))
         kept = settings.get(prompt.id)
@@ -237,7 +237,7 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
         result.prompts.append(prompt)
         if before != prompt or edited:
             result.write.append(prompt)
-        if before and edited and before.body != prompt.body:
+        if before and edited and before.body not in texts:
             result.edited.append(before)
     for before, edited in old.values():
         result.remove.append(before)

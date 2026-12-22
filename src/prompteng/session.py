@@ -21,6 +21,7 @@ from .library import Prompt, load
 from .verifier import Decision
 
 _STAND_DOWN = 3  # failures in a row before the verifier is left alone for the session
+_UNUSED = 30 * 24 * 3600  # seconds after which a session's file is cleared away
 STOOD_DOWN = f"Not verified: the verifier failed {_STAND_DOWN} times in a row and is not asked again in this session."
 
 
@@ -29,49 +30,63 @@ def _state_folder() -> Path:
     return Path(base) / "prompteng"
 
 
+def _how(config: Config, name: str) -> str:
+    """How the agent reads a prompt by its id, so that the verifier hears of it too."""
+    settings = f" --config {shlex.quote(config.given)}" if config.given else ""
+    session = f" --session {shlex.quote(name)}" if name else ""
+    return f"run `prompteng{settings} show ID{session}`"
+
+
 class Session:
     """Without a name nothing is kept between processes, which suits a long-lived one.
 
     A prompt stays in force for the whole session, because the agent still has it in front
     of it: "yes, go ahead" must not lift the rule that made the agent ask.
+
+    What is kept is a file of JSON lines that is only ever added to, so that hooks running
+    side by side cannot undo each other.
     """
 
-    def __init__(self, config: Config, name: str = "") -> None:
+    def __init__(self, config: Config, name: str = "", how: str = "") -> None:
         self.config = config
         self.name = name
+        self.how = how or _how(config, name)
         self.in_force: list[dict] = []
         self.failures = 0
-        digest = hashlib.sha256(name.encode()).hexdigest()[:32]
-        self._file = _state_folder() / f"{digest}.json" if name else None
+        digest = hashlib.sha256(name.encode("utf-8", "replace")).hexdigest()[:32]
+        self._file = _state_folder() / f"{digest}.jsonl" if name else None
         if self._file and self._file.is_file():
-            try:
-                state = json.loads(self._file.read_text(encoding="utf-8"))
-                self.in_force, self.failures = state["prompts"], state["failures"]
-            except (ValueError, KeyError, TypeError):
-                pass  # a damaged file only means that no prompt is known to be in force
+            for line in self._file.read_text(encoding="utf-8").splitlines():
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue  # a line cut short
+                if "failures" in entry:
+                    self.failures = entry["failures"]
+                else:
+                    self.in_force.append(entry)
 
-    def _save(self) -> None:
-        if not self._file:
-            return
-        self._file.parent.mkdir(parents=True, exist_ok=True)
-        draft = self._file.with_suffix(f".{os.getpid()}")
-        draft.write_text(json.dumps({"prompts": self.in_force, "failures": self.failures}), encoding="utf-8")
-        draft.replace(self._file)
+    def _keep(self, *entries: dict) -> None:
+        if self._file and entries:
+            self._file.parent.mkdir(parents=True, exist_ok=True)
+            with self._file.open("a", encoding="utf-8") as file:
+                file.write("".join(json.dumps(entry) + "\n" for entry in entries))
 
-    @property
-    def how(self) -> str:
-        """How the agent reads a prompt by its id, so that the verifier hears of it too."""
-        return f"run `prompteng show ID --session {shlex.quote(self.name)}`" if self.name else "run `prompteng show ID`"
+    def _count(self, failures: int) -> None:
+        if failures != self.failures:
+            self.failures = failures
+            self._keep({"failures": failures})
 
     def give(self, prompts: Iterable[Prompt]) -> None:
         """Put prompts in force: the agent has been given them."""
-        self._give(prompts)
-        self._save()
+        new = self._new(prompts)
+        self.in_force += new
+        self._keep(*new)
 
-    def _give(self, prompts: Iterable[Prompt]) -> None:
-        by_id = {entry["id"]: entry for entry in self.in_force}
-        for prompt in prompts:
-            by_id[prompt.id] = {
+    def _new(self, prompts: Iterable[Prompt]) -> list[dict]:
+        known = {(entry["id"], entry["digest"]) for entry in self.in_force}
+        return [
+            {
                 "id": prompt.id,
                 "title": prompt.title,
                 "source": prompt.source,
@@ -79,14 +94,20 @@ class Session:
                 "digest": prompt.digest,
                 "text": prompt.body,
             }
-        self.in_force = list(by_id.values())
+            for prompt in prompts
+            if (prompt.id, prompt.digest) not in known
+        ]
 
     def restart(self) -> None:
-        """Give a verifier that stood down another chance."""
+        """Give a verifier that stood down another chance, and clear away what is long unused."""
         self.failures = 0
-        self._save()
+        self._keep({"failures": 0})
+        for file in _state_folder().glob("*.jsonl"):
+            if file.stat().st_mtime < time.time() - _UNUSED:
+                file.unlink(missing_ok=True)
 
     def forget(self) -> None:
+        """Begin anew: the agent no longer has any prompt in front of it."""
         self.in_force, self.failures = [], 0
         if self._file:
             self._file.unlink(missing_ok=True)
@@ -104,12 +125,10 @@ class Session:
             use=use,
             how=self.how,
         )
-        before = self.in_force
-        self._give(choice.prompt for choice in chosen.used)
-        decision = self._ask("message", role="user", text=message)
-        if decision.action == "deny":
-            self.in_force = before  # the agent never sees this message
-        self._save()
+        prompts = [choice.prompt for choice in chosen.used]
+        decision = self._ask("message", self._new(prompts), role="user", text=message)
+        if decision.action != "deny":  # else the agent never sees them
+            self.give(prompts)
         return chosen, decision
 
     def after_response(self, text: str) -> Decision:
@@ -121,7 +140,7 @@ class Session:
     def after_action(self, tool: str, arguments: object, output: object, failed: bool = False) -> Decision:
         return self._ask("after-tool", tool={"name": tool, "input": arguments, "output": output, "failed": failed})
 
-    def _ask(self, event: str, **details: object) -> Decision:
+    def _ask(self, event: str, new: Iterable[dict] = (), /, **details: object) -> Decision:
         config = self.config
         if not config.verifier:
             return Decision("allow", verified=False, note=verifier.NOT_CONFIGURED)
@@ -132,15 +151,15 @@ class Session:
             **details,
             "time_ns": time.time_ns(),
             "session": self.name,
-            "prompts": self.in_force,
+            "prompts": [*self.in_force, *new],
         }
         try:
             decision = verifier.ask(config.verifier, question, timeout=config.timeout, cwd=config.root)
         except verifier.Unavailable as error:
-            self.failures += 1
-            self._save()
-            return Decision(config.unavailable, verified=False, note=f"Not verified: {error}.")
-        if self.failures:
-            self.failures = 0
-            self._save()
+            self._count(self.failures + 1)
+            note = f"Not verified: {error}."
+            if config.unavailable == "allow" and self.failures >= _STAND_DOWN:
+                note += f" After {_STAND_DOWN} failures in a row it is not asked again in this session."
+            return Decision(config.unavailable, verified=False, note=note)
+        self._count(0)
         return decision

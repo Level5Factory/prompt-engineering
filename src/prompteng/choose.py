@@ -28,7 +28,7 @@ _STOP = frozenset(
 )
 _TITLE_WEIGHT = 3  # a word in a title counts as this many in the body
 _K1, _B = 1.2, 0.75  # the usual BM25 settings
-_NAMED = 10  # how many of those left out are named
+_ALWAYS = "always"
 _NEAR_BEST = 0.5  # a prompt must score this share of the best one
 
 
@@ -36,7 +36,7 @@ def _stem(word: str) -> str:
     """Bring "deletes", "deleted" and "deleting" together. Rough, and the same on both sides."""
     if len(word) > 4 and word.endswith(("ies", "ied")):
         return word[:-3] + "y"
-    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
         word = word[:-1]
     for ending in ("ing", "ed"):
         if word.endswith(ending) and len(word) - len(ending) >= 3:
@@ -66,6 +66,13 @@ class Chosen:
     used: tuple[Choice, ...]
     left_out: tuple[Choice, ...]  # relevant, but over the budget or the limit
     how: str  # how the agent can read one of those
+    named: int = 10  # how many of those the block names
+
+    @property
+    def warning(self) -> str:
+        """Said to a person, because `always` promised something that the budget prevents."""
+        missing = [choice.prompt.id for choice in self.left_out if choice.why == _ALWAYS]
+        return f"Marked always, but left out because the budget is too small: {', '.join(missing)}." if missing else ""
 
 
 def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Choice]:
@@ -125,10 +132,7 @@ def choose(
     and `limit` counts the prompts beyond those marked `always`. `how` tells the agent
     how to read a prompt that was left out.
     """
-    picked = [Choice(prompt, "always") for prompt in prompts if prompt.always]
-    if (size := len(render(Chosen(tuple(picked), (), how)))) > budget:
-        # Leaving one out would break what `always` promises.
-        raise LibraryError(f"the prompts marked always take {size} characters, over the budget of {budget}")
+    picked = [Choice(prompt, _ALWAYS) for prompt in prompts if prompt.always]
     rest = [prompt for prompt in prompts if not prompt.always]
     if use is not None:
         by_id = {prompt.id: prompt for prompt in prompts}
@@ -144,16 +148,27 @@ def choose(
                 found.append(Choice(prompt, f'the message says "{phrase}"'))
         named = {choice.prompt.id for choice in found}
         found += [choice for choice in _by_words(rest, message, least) if choice.prompt.id not in named]
-    used = list(picked)
+    used: list[Choice] = []
     left_out: list[Choice] = []
-    most = len(picked) + (limit if use is None else len(found))
-    for choice in found:
-        fits = len(used) < most and len(render(Chosen((*used, choice), tuple(left_out), how))) <= budget
+    named = Chosen.named
+
+    def result(*more: Choice) -> Chosen:
+        return Chosen((*used, *more), tuple(left_out), how, named)
+
+    room = limit if use is None else len(found)
+    for choice in picked + found:
+        fits = (choice.why == _ALWAYS or room > 0) and len(render(result(choice))) <= budget
         (used if fits else left_out).append(choice)
+        room -= fits and choice.why != _ALWAYS
     # The names of those left out take room too.
-    while len(used) > len(picked) and len(render(Chosen(tuple(used), tuple(left_out), how))) > budget:
-        left_out.insert(0, used.pop())
-    return Chosen(tuple(used), tuple(left_out), how)
+    while len(render(result())) > budget:
+        if used and used[-1].why != _ALWAYS:
+            left_out.insert(0, used.pop())
+        elif named:
+            named -= 1
+        else:
+            break
+    return result()
 
 
 def render(chosen: Chosen) -> str:
@@ -168,8 +183,7 @@ def render(chosen: Chosen) -> str:
             f'<prompt id="{escape(prompt.id)}" title="{escape(prompt.title)}" from="{escape(origin)}">\n'
             f"{prompt.body}\n</prompt>"
         )
-    if chosen.left_out:
-        names = ", ".join(choice.prompt.id for choice in chosen.left_out[:_NAMED])
+    if names := ", ".join(choice.prompt.id for choice in chosen.left_out[: chosen.named]):
         parts.append(f"Also relevant, not included: {names}. To read one, {chosen.how}.")
     parts.append("</prompts>")
     return "\n".join(parts)

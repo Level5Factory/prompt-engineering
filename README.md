@@ -52,8 +52,7 @@ Add one command to the hooks in `.claude/settings.json`:
     "PreToolUse": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
     "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }],
-    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "prompteng hook" }] }]
   }
 }
 ```
@@ -71,7 +70,7 @@ The first two add prompts, and the rest are only needed with a verifier. Each ca
 
 ### Anything else
 
-`prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and the verifier is told which prompts were in force. `prompteng --help` lists the rest.
+`prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and the verifier is told which prompts were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
 
 ## The prompts
 
@@ -93,7 +92,7 @@ digest = "…"
 
 A prompt goes in front of a message when one of these holds:
 
-- it is marked `always`. Together these must fit the budget, or `prepend` says so and stops;
+- it is marked `always`. Together these should fit the budget; when they do not, you are warned which one was left out;
 - one of its `when` phrases is in the message. Use this for words the prompt itself does not contain, such as `when = ["site is down"]`, or for a line that names the stage of the work, such as `when = ["ACTIVE_NODE: 2.3.1"]`;
 - it shares telling words with the message: two or more, or one that is in its title.
 
@@ -156,7 +155,7 @@ An exit code other than 0, an answer in any other form, or none in time counts a
 
 ## What is stored
 
-For a named session, the prompts in force and a count of the verifier's failures, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. Claude Code's file goes when its session ends.
+For a named session, the prompts in force and a count of the verifier's failures, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
 
 ## Working on it
 

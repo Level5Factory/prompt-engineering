@@ -17,7 +17,7 @@ from .session import Session
 
 def build(config: Config) -> MCPServer:
     server = MCPServer("prompteng")
-    session = Session(config)
+    session = Session(config, how="call prepend_prompts again with its id in ids")
 
     @server.tool()
     def list_prompts() -> list[dict[str, str]]:
@@ -25,17 +25,21 @@ def build(config: Config) -> MCPServer:
         return [{"id": prompt.id, "title": prompt.title} for prompt in load(config.library)]
 
     @server.tool()
-    def prepend_prompts(message: str, ids: list[str] | None = None) -> dict[str, Any]:
+    def prepend_prompts(message: str, ids: list[str] | None = None, start: bool = False) -> dict[str, Any]:
         """Return the message with the prompts that apply to it in front, checked by the verifier.
 
         Call this before answering a message, and follow the returned text. Without ids the
-        prompts are found by the words of the message; pass ids to choose them yourself. When
+        prompts are found by the words of the message; pass ids to choose them yourself. Set start
+        on the first message of a conversation, so that earlier prompts no longer count. When
         decision is "deny", do not answer the message; when it is "ask", confirm first.
         """
+        if start:
+            session.forget()
         chosen, decision = session.before_response(message, use=ids)
         return {
             "text": prepend(chosen, message),
             "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
+            "warning": chosen.warning,
             **decision.as_dict(),
         }
 

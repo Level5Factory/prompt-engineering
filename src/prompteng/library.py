@@ -60,14 +60,15 @@ def dump(prompt: Prompt) -> str:
 
 
 def is_prompt(path: Path) -> bool:
-    """A README, or any other Markdown file beside the prompts, is left alone."""
-    with path.open(encoding="utf-8", errors="replace") as file:
-        return file.readline() == "+++\n"
+    """Whether a file is meant as a prompt, even a damaged one. A README beside them is not."""
+    with path.open(encoding="utf-8-sig", errors="replace") as file:
+        start = file.read(2000)
+    return start.lstrip().startswith("+++") or "\ndigest = " in start
 
 
 def load_file(path: Path) -> tuple[Prompt, bool]:
     """Read one prompt, and whether its body was edited since it was split."""
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8-sig")
     if not text.startswith("+++\n") or "\n+++\n" not in text[3:]:
         raise LibraryError(f"{path}: no front matter between +++ lines")
     head, body = text[4:].split("\n+++\n", 1)

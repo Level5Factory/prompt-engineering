@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 
 from .choose import render
@@ -89,7 +90,7 @@ def answer(text: str, settings: Path | None = None) -> dict:
     try:
         payload = json.loads(text)
         folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".")
-        config = read(settings) if settings else find(folder)
+        config = replace(read(settings), given=str(settings.resolve())) if settings else find(folder)
         if not config.chosen and not (config.library.is_dir() and load(config.library)):
             return {}  # a project that does not use prompteng
         return _respond(payload, config)
@@ -107,13 +108,10 @@ def _respond(payload: dict, config: Config) -> dict:
     tool, arguments = payload.get("tool_name", ""), payload.get("tool_input")
     if event == "SessionStart":
         if payload.get("source") in ("startup", "clear"):
-            session.forget()
+            session.forget()  # after a resume or a compaction the agent still has its prompts
         session.restart()
         reply = _context(event, catalogue(session))
         return reply if config.verifier else reply | {"systemMessage": NOT_CONFIGURED}
-    if event == "SessionEnd":
-        session.forget()
-        return {}
     if event == "UserPromptSubmit":
         message = payload.get("prompt", "")
         chosen, decision = session.before_response(message, budget=min(config.budget, _PROMPTS))
@@ -122,6 +120,8 @@ def _respond(payload: dict, config: Config) -> dict:
         if block and reply.get("decision") != "block":
             found = reply.get("hookSpecificOutput", {}).get("additionalContext")
             reply |= _context(event, f"{block}\n\n{found}" if found else block)
+        if chosen.warning:
+            reply["systemMessage"] = f"{chosen.warning} {reply.get('systemMessage', '')}".strip()
         return reply
     if event == "PreToolUse":
         decision = session.before_action(tool, arguments)

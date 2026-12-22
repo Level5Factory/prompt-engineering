@@ -56,7 +56,7 @@ def test_a_section_stays_whole_while_it_fits_and_is_divided_by_topic_when_it_doe
 
 
 def test_text_between_two_rules_is_no_front_matter():
-    for top in ("Never push.", "\nNever push.\n", "Note: never push.\nAnd never pull."):
+    for top in ("Never push.", "\nNever push.\n", "Important: never push.", "Note: a\ntitle of it: b"):
         text = f"---\n{top}\n---\n\n# A\n\nb"
         assert not lost(text, split_text(text, "x", "x.md", 5)), top
 
@@ -66,8 +66,18 @@ def test_a_line_that_starts_with_inline_code_opens_no_code_block():
     assert [prompt.title for prompt in split_text(text, "x", "x.md", 12)] == ["A", "B", "C"]
 
 
-def test_front_matter_of_a_skill_file_is_not_an_instruction():
-    prompts = split_text("---\nname: x\n# a comment\n---\n# Title\n\nDo it.", "x", "x.md")
+@pytest.mark.parametrize(
+    "top",
+    [
+        "name: x\n# a comment",
+        "# managed\nname: x",
+        '\n"name": x',
+        "globs: [\na,\n]",
+        "x.y: 1\ndescription: >\n  a\n\n  b",
+    ],
+)
+def test_front_matter_of_a_skill_file_is_not_an_instruction(top):
+    prompts = split_text(f"---\n{top}\n---\n# Title\n\nDo it.", "x", "x.md")
     assert [prompt.body for prompt in prompts] == ["# Title\n\nDo it."]
 
 
@@ -143,6 +153,37 @@ def test_settings_follow_their_text_when_ids_move_on(project, capsys):
     source.write_text("# A\n\n## Rules\n\nStyle.\n")
     main(["split", "rules.md", "--max", "10"])
     assert "rules/rules-3 is gone, and with it when = [], always = True" in capsys.readouterr().out
+
+
+def test_twins_keep_their_own_settings_and_nothing_moves_without_a_change(project):
+    source = project / "x.md"
+    source.write_text("# A\n\n## Tests\n\nRun them.\n\n# B\n\n## Tests\n\nRun them.\n")
+    main(["split", "x.md", "--max", "10"])
+    second = project / "prompts" / "x" / "tests-2.md"
+    second.write_text(second.read_text().replace("always = false", "always = true"))
+    assert main(["split", "x.md", "--max", "10", "--check"]) == 0
+
+
+def test_a_hand_edit_that_moved_to_the_source_and_to_another_id_is_settled(project):
+    source = project / "x.md"
+    source.write_text("# A\n\n## Rules\n\nStyle.\n\n# B\n\n## Rules\n\nSafety.\n")
+    main(["split", "x.md", "--max", "10"])
+    second = project / "prompts" / "x" / "rules-2.md"
+    second.write_text(second.read_text().replace("Safety.", "Safer."))
+    source.write_text("# A\n\n## Rules\n\nStyle.\n\n# N\n\n## Rules\n\nTaste.\n\n# B\n\n## Rules\n\nSafer.\n")
+    assert main(["split", "x.md", "--max", "10"]) == 0
+
+
+def test_a_slip_in_the_first_line_of_a_prompt_does_not_hide_it(project):
+    main(["split", "handbook.md", "--max", "400"])
+    tone = project / "prompts" / "handbook" / "tone.md"
+    text = tone.read_text()
+    tone.write_text("\ufeff" + text, encoding="utf-8")
+    assert len(load(project / "prompts")) == 13
+    for broken in ("+++ \n" + text[4:], text[4:]):
+        tone.write_text(broken)
+        with pytest.raises(LibraryError, match="tone.md"):
+            load(project / "prompts")
 
 
 def test_other_markdown_beside_the_prompts_is_left_alone(project, capsys):

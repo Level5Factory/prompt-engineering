@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from . import __doc__ as about
@@ -77,15 +78,21 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
 
 def _prepend(args: argparse.Namespace, config: settings.Config) -> int:
     message = sys.stdin.read() if args.message == "-" else args.message
-    chosen, decision = Session(config, args.session).before_response(message, use=args.use)
+    session = Session(config, args.session)
+    if args.start:
+        session.forget()
+    chosen, decision = session.before_response(message, use=args.use)
     if args.json:
         answer = {
             "text": prepend(chosen, message),
             "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
             "left_out": [choice.prompt.id for choice in chosen.left_out],
+            "warning": chosen.warning,
         }
         print(json.dumps(answer | decision.as_dict(), ensure_ascii=False))
     else:
+        if chosen.warning:
+            print(chosen.warning, file=sys.stderr)
         if decision.action != "allow" or decision.note:
             print(decision.explain(), file=sys.stderr)
         if decision.action != "deny":
@@ -146,6 +153,7 @@ def _parser() -> argparse.ArgumentParser:
         "--use", action="append", metavar="ID", help="choose this prompt instead of finding them by words; repeatable"
     )
     front.add_argument("--session", default="", help="remember the prompts in force for later `verify` calls")
+    front.add_argument("--start", action="store_true", help="begin the session anew, with no prompt in force")
     front.add_argument("--json", action="store_true")
 
     verify = commands.add_parser("verify", help="check a response or an action, read from standard input")
@@ -162,7 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "hook":
         return _hook(args.config)
     try:
-        config = settings.read(args.config) if args.config else settings.find(Path.cwd())
+        if args.config:
+            config = replace(settings.read(args.config), given=str(args.config.resolve()))
+        else:
+            config = settings.find(Path.cwd())
         if args.command == "mcp":
             try:
                 from .mcp_server import build

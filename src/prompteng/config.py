@@ -26,6 +26,7 @@ class Config:
     timeout: float = 2.0
     unavailable: str = "allow"  # what a verifier that gives no answer means: "allow" or "deny"
     chosen: bool = False  # read from a file, and not just the defaults
+    given: str = ""  # that file, when it was named on the command line and not found
 
 
 def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object, where: str) -> object:
@@ -36,19 +37,20 @@ def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object
 
 
 def read(path: Path) -> Config:
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8", errors="surrogateescape")
     try:
         return _parse(path, text)
     except ConfigError as error:
-        # A slip elsewhere in the file must not turn "deny" into "allow".
-        error.deny = bool(re.search(r"""^\s*unavailable\s*=\s*["']deny["']""", text, re.MULTILINE))
+        # A slip anywhere in the file must not turn "deny" into "allow".
+        error.deny = bool(re.search(r"""unavailable["']?\s*=\s*["']+deny""", text))
         raise
 
 
 def _parse(path: Path, text: str) -> Config:
     try:
+        text.encode()
         table = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
+    except (UnicodeEncodeError, tomllib.TOMLDecodeError) as error:
         raise ConfigError(f"{path}: {error}") from error
     where = str(path)
     library = _take(table, "library", str, "prompts", where)

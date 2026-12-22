@@ -1,10 +1,12 @@
 import json
+import os
 
 import pytest
 from conftest import sent, settings
 
 from prompteng.cli import main
 from prompteng.config import ConfigError, find
+from prompteng.library import Prompt, load
 from prompteng.session import Session
 
 
@@ -67,7 +69,7 @@ def test_a_verifier_that_fails_is_reported_and_counts_as_the_settings_say(projec
 
 def test_after_three_failures_in_a_row_it_stands_down_and_never_hides_it(project, session):
     notes = [Session(find(project), "s1").after_response("crash").note for _ in range(5)]
-    assert ["not asked again" in note for note in notes] == [False, False, False, True, True]
+    assert ["not asked again" in note for note in notes] == [False, False, True, True, True]
     assert "planted crash" in notes[0]
     assert "planted crash" in Session(find(project), "another").after_response("crash").note
     session.restart()
@@ -102,10 +104,54 @@ def test_when_it_must_be_verified_it_never_stands_down(project, session):
 
 def test_the_message_itself_is_not_stored(project, session, tmp_path):
     session.before_response("push my secret to main")
-    stored = "".join(path.read_text() for path in (tmp_path / "state").rglob("*.json"))
+    stored = "".join(path.read_text() for path in (tmp_path / "state").rglob("*.jsonl"))
     assert "handbook/branches" in stored and "secret" not in stored
     session.forget()
-    assert not list((tmp_path / "state").rglob("*.json"))
+    assert not list((tmp_path / "state").rglob("*.jsonl"))
+
+
+def test_what_is_long_unused_is_cleared_away(project, session, tmp_path):
+    session.before_response("push this fix to main")
+    Session(find(project), "new").before_response("push this fix to main")
+    old, new = Session(find(project), "s1")._file, Session(find(project), "new")._file
+    os.utime(old, (0, 0))
+    Session(find(project), "third").restart()
+    assert not old.exists() and new.exists()
+
+
+def test_hooks_side_by_side_do_not_undo_each_other(project, session):
+    prompts = {prompt.id: prompt for prompt in load(project / "prompts")}
+    session.after_response("crash")
+    slow = Session(find(project), "s1")  # has read the file, and is waiting for the verifier
+    Session(find(project), "s1").give([prompts["handbook/deleting-data"]])
+    slow.after_response("fine")
+    slow.give([prompts["handbook/branches"]])
+    after = Session(find(project), "s1")
+    assert {entry["id"] for entry in after.in_force} == {"handbook/deleting-data", "handbook/branches"}
+    assert after.failures == 0
+
+
+def test_a_rule_that_was_given_stays_when_its_id_passes_to_another(project, session):
+    session.give([Prompt("x/rules-2", "Rules", "x.md", (1, 1), "Safety.")])
+    session.give([Prompt("x/rules-2", "Rules", "x.md", (1, 1), "Taste.")])
+    assert [entry["text"] for entry in session.in_force] == ["Safety.", "Taste."]
+
+
+@pytest.mark.parametrize(
+    "text, deny",
+    [
+        ('budgt = 1\nverifier = { command = ["v"], unavailable = "deny" }', True),
+        ('budgt = 1\nverifier.unavailable = "deny"', True),
+        ("budget = \n[verifier]\n'unavailable' = 'deny'", True),
+        ('# caf\udce9\n[verifier]\ncommand = ["v"]\nunavailable = "deny"', True),
+        ('budgt = 1\n[verifier]\nunavailable = "allow"  # or "deny"', False),
+    ],
+)
+def test_a_wrong_settings_file_still_says_whether_to_deny(project, text, deny):
+    (project / "prompteng.toml").write_text(text, encoding="utf-8", errors="surrogateescape")
+    with pytest.raises(ConfigError) as raised:
+        find(project)
+    assert raised.value.deny is deny
 
 
 @pytest.mark.parametrize(
@@ -146,6 +192,10 @@ def test_the_command_line_remembers_the_session(project, session, capsys, monkey
     named = json.loads(capsys.readouterr().out)
     assert [prompt["id"] for prompt in named["prompts"]] == ["handbook/tone", "handbook/tests"]
     assert named["text"].endswith("\n\nhello")
+
+    assert main(["prepend", "write the commit message", "--session", "cli", "--start"]) == 0
+    assert [prompt["id"] for prompt in sent(project)["prompts"]] == ["handbook/commits"]
+    capsys.readouterr()
 
     assert main(["prepend", "rm -rf the build"]) == 1
     captured = capsys.readouterr()

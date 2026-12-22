@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 
@@ -97,9 +98,10 @@ def test_a_reply_to_a_question_does_not_lift_the_rule_behind_it(hook, project):
     hook("UserPromptSubmit", prompt="yes, go ahead")
     hook("PreToolUse", **bash("git push origin main"))
     assert "handbook/branches" in [prompt["id"] for prompt in sent(project)["prompts"]]
-    hook("SessionStart", source="compact")
-    hook("PreToolUse", **bash("git push origin main"))
-    assert "handbook/branches" in [prompt["id"] for prompt in sent(project)["prompts"]]
+    for source in ("compact", "resume"):
+        hook("SessionStart", source=source)
+        hook("PreToolUse", **bash("git push origin main"))
+        assert "handbook/branches" in [prompt["id"] for prompt in sent(project)["prompts"]]
     hook("SessionStart", source="clear")
     hook("PreToolUse", **bash("git push origin main"))
     assert sent(project)["prompts"] == []
@@ -114,8 +116,8 @@ def test_a_prompt_the_agent_fetches_is_in_force_too(hook, project):
 
 
 def test_a_verifier_that_stood_down_is_mentioned_once_a_turn(hook):
-    for _ in range(3):
-        assert "Not verified" in hook("PreToolUse", **bash("crash"))["systemMessage"]
+    notes = [hook("PreToolUse", **bash("crash"))["systemMessage"] for _ in range(3)]
+    assert ["not asked again" in note for note in notes] == [False, False, True]
     assert hook("PreToolUse", **bash("ls")) == {}
     assert "not asked again" in hook("Stop", last_assistant_message="Done.")["systemMessage"]
 
@@ -150,13 +152,29 @@ def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, una
         assert "not verified" in reply["systemMessage"]
 
 
-def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path):
+def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path, monkeypatch):
     other = tmp_path / "other"
     other.mkdir()
     payload = {"hook_event_name": "PreToolUse", "session_id": "s1", "cwd": str(other), **bash("rm -rf /")}
     command = [sys.executable, "-m", "prompteng", "--config", str(project / "prompteng.toml"), "hook"]
     done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True)
     assert json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+    payload = {"hook_event_name": "SessionStart", "source": "startup", "session_id": "s1", "cwd": str(other)}
+    done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True)
+    text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+    monkeypatch.chdir(other)
+    fetch = text.split("run `prompteng ")[1].split("`")[0].replace("ID", "handbook/tone")
+    assert main(shlex.split(fetch)) == 0
+
+
+def test_a_missing_always_prompt_is_told_to_the_person_and_the_rest_still_works(hook, project):
+    (project / "big.md").write_text("# Safety\n\n" + "Never do that. " * 700)
+    main(["split", "big.md", "--always", "safety"])
+    reply = hook("UserPromptSubmit", prompt="push this fix to main")
+    assert "big/safety" in reply["systemMessage"]
+    assert 'id="handbook/branches"' in reply["hookSpecificOutput"]["additionalContext"]
+    assert sent(project)["event"] == "message"
 
 
 @pytest.mark.parametrize("unavailable", ["allow", "deny"])

@@ -58,14 +58,32 @@ def test_a_prompt_marked_always_goes_first_with_every_message(prompts):
 
 def test_prompts_marked_always_are_never_left_out_quietly():
     big = Prompt("x/safety", "Safety", "x.md", (1, 1), "Never. " * 400, always=True)
-    with pytest.raises(LibraryError, match="marked always take"):
-        choose([big], "hi", budget=2000)
+    small = Prompt("x/tone", "Tone", "x.md", (2, 2), "Be brief.", always=True)
+    chosen = choose([big, small], "hi", budget=2000)
+    assert ids(chosen) == ["tone"] and "x/safety" in chosen.warning and "x/safety" in render(chosen)
+    assert not choose([big, small], "hi", budget=9000).warning
+
+
+def test_the_names_of_what_is_left_out_never_push_the_block_over_the_budget():
+    first = Prompt("x/safety", "Safety", "x.md", (1, 1), "Never. " * 260, always=True)
+    many = [Prompt(f"y/{'long-' * 12}{n}", f"Deploy {n}", "y.md", (1, 1), "Deploy it. " * 90) for n in range(12)]
+    for budget in range(1950, 2800, 50):
+        assert len(render(choose([first, *many], "deploy", budget=budget))) <= budget
 
 
 @pytest.mark.parametrize(
     "one, other",
     [("setting", "settings"), ("booking", "bookings"), ("string", "strings"), ("add", "added"), ("run", "running")]
-    + [("delete", "deleting"), ("change", "changes"), ("box", "boxes"), ("policy", "policies"), ("plan", "planned")],
+    + [
+        ("delete", "deleting"),
+        ("change", "changes"),
+        ("box", "boxes"),
+        ("policy", "policies"),
+        ("plan", "planned"),
+        ("API", "APIs"),
+        ("menu", "menus"),
+        ("status", "Status"),
+    ],
 )
 def test_forms_of_one_word_match(one, other):
     prompt = Prompt("x/a", "Title", "x.md", (1, 1), "Text.", when=(one,))
