@@ -11,7 +11,7 @@ links:
     to: concepts-several-projects
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T21:57:32.462Z
+    at: 2026-12-22T23:51:16.183Z
 sources:
   - id: openwiki-source-59054acd3a7eb26a27ec7487
     resource: repo://hooks/hooks.json
@@ -27,6 +27,8 @@ sources:
     resource: repo://src/prompteng/mcp_server.py
   - id: openwiki-source-0473cb8370452d0a66546267
     resource: repo://src/prompteng/session.py
+  - id: openwiki-source-4b949de210c3d3bf75b535d6
+    resource: repo://src/prompteng/workspace.py
 generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T21:39:45.405Z" }
 ---
 
@@ -62,18 +64,18 @@ An error in the hook is shown to the person, and the agent goes on. What the ver
 
 Two more cases are treated in the same way:
 
-- **`prompteng.toml` has a mistake.** If it said `unavailable = "deny"` when it could last be read in this session, and its verifier was allowed to run, that still holds. Otherwise `config.py` looks in its plain text for a line that sets something to `deny`, or that gives `unavailable` a value whose first word is not exactly `allow`. So a slip does not turn `deny` into `allow`.
-- **The verifier goes missing**, for example because another branch has no `prompteng.toml`. `Workspace` keeps which projects had one in this session, and with which `unavailable`. With `"deny"` every step is held back. With `"allow"` the person is told with each message and at the end of each turn, and the agent is asked to pass it on. Both end when the settings are back, or when the session is ended and resumed, which is told then. A `/clear` ends them too, and nobody is told that there was a verifier.
+- **`prompteng.toml` has a mistake.** If it said `unavailable = "deny"` when it could last be read in this session, that still holds. Otherwise `config.py` looks in its plain text for a line that sets something to `deny`, or that gives `unavailable` another value than `allow`. So a slip does not turn `deny` into `allow`.
+- **The verifier goes missing**, for example because another branch has no `prompteng.toml`. `Workspace` keeps which projects had one in this session, and with which `unavailable`. That goes for a verifier that nobody approved too, if its settings say `"deny"`. With `"deny"` every step is held back. With `"allow"` the person is told with each message and at the end of each turn, and the agent is asked to pass it on. Both end when the settings are back, or when the session is ended and resumed, which is told then. A `/clear` ends them too, and nobody is told that there was a verifier.
 
 Above several projects, a verifier that nobody approved is [a third case](../concepts/several-projects.md#whose-verifier-runs).
 
-In these cases `unavailable = "deny"` does not hold. They are known faults:
+In these cases `unavailable = "deny"` does not hold. The first three are known faults:
 
 - `prompteng.toml` is there, but could not be opened since the session began. The person is told at every step, and the agent goes on.
 - The error comes before the projects are found, for example because the event is not JSON. The same happens then.
 - `python3` is older than 3.11, see [The plugin](#the-plugin). The person is told only when the session starts.
-- `prompteng.toml` disappears, and either nobody had approved the verifier in it, or it had a mistake since the session began. The hold then ends with the file, and nobody is told.
-- `prompteng.toml` disappears while the file of the `Workspace` cannot be written. Nothing then says that there was a verifier.
+- `prompteng.toml` had a mistake since the session began, and disappears. The hold then ends with the file, and nobody is told. That is on purpose: the mistake holds back every action, so only a person can take the file away.
+- `prompteng.toml` disappears, and the file of the `Workspace` could not be written since the verifier was first seen. Nothing then says that there was one, because that is noted only in this file.
 
 ### The plugin
 
@@ -97,4 +99,4 @@ It ends with 0 if all is well, with 1 for `ask` or `deny` and for prompts that a
 
 ## Settings
 
-The command line and MCP use the nearest `prompteng.toml` from the current folder upwards. The hook begins at `CLAUDE_PROJECT_DIR`, or else at the `cwd` of the event. `--config` names another file or folder. Without a file the defaults hold, and `prompts/` in the folder is the library. A folder with prompts of its own and no settings is a project of its own if `--config` names it, or if the hook finds it below the session's folder. A `prompteng.toml` further up then counts only if its `library` names these prompts, but a mistake in it still stops this project. With `--config` before `hook` that is not so, which is a known fault: there the file further up counts. The hook reads the settings at each event, and the MCP server only once, when it starts. An unknown setting is an error, and so is `unavailable = "deny"` without a command. The settings under `[message]` say [which words of a message count](../concepts/choosing.md#which-words-count).
+The command line and MCP use the nearest `prompteng.toml` from the current folder upwards. The hook begins at `CLAUDE_PROJECT_DIR`, or else at the `cwd` of the event. `--config` names another file or folder. Without a file the defaults hold, and `prompts/` in the folder is the library. A folder with prompts of its own and no settings is a project of its own if `--config` names it, or if the hook finds it below the session's folder. A `prompteng.toml` further up then counts only if its `library` names these prompts, but a mistake in it still stops this project. The hook reads the settings at each event, and the MCP server only once, when it starts. An unknown setting is an error, and so is `unavailable = "deny"` without a command. The settings under `[message]` say [which words of a message count](../concepts/choosing.md#which-words-count).

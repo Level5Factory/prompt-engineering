@@ -11,7 +11,7 @@ links:
     to: level5factory-agent-verifier/concepts-design
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T22:02:24.723Z
+    at: 2026-12-22T23:51:16.183Z
 sources:
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py
@@ -77,13 +77,13 @@ There are four checks: before a response, before and after an action, and after 
 The answer is read in this order:
 
 1. An `ask` or a `deny` holds, whatever else is wrong: an exit code other than 0, findings in a wrong form, a log around the JSON, or a verifier that writes it out and then hangs. If there are several among other text, a `deny` goes before an `ask`.
-2. A verifier that has no decision can say so, if it ends in time and its output is nothing but one JSON object. With the outcome `nothing` and the exit code 0 or 4, no check is set up for this step. It is allowed and counts as not verified. With the outcome `unchecked`, it could not judge the step. Then `unavailable` decides, as if there were no answer.
+2. A verifier that has no decision can say so, if it ends in time and its output is nothing but one JSON object. With the outcome `nothing` and the exit code 0 or 4, no check is set up for this step. The step is allowed and counts as not verified. But if the answer names checks that broke, there was a check after all, and this counts as no answer. With the outcome `unchecked`, the verifier could not judge the step. Then `unavailable` decides, as if there were no answer.
 3. No answer is also: a verifier that does not start or does not end in time, any other exit code than 0, an output that is not one JSON object with one of the four decisions, an `allow` or a `warn` with findings in a wrong form, and an `allow` beside checks that broke, because one of these might have held the step back.
 4. An `allow` for which no check ran (`"ran": 0`) is treated like `nothing`.
 5. What is left is an `allow` or a `warn` that counts as verified.
 
 If there is no answer, the setting `unavailable` decides between `allow` and `deny`, and the result says that it was not verified and why. Without a verifier the step is allowed, and the result says the same. In Claude Code, `"deny"` can [hold it back all the same](../components/ways-in.md#when-deny-holds). An `ask` or a `warn` can name checks that broke too, in `errors`. They are told after the findings, as far as there is room, and with `"deny"` the step is denied.
 
-With `unavailable = "allow"`, a verifier that gives no answer three times in a row is left alone until the next message. It is asked about that one, and if it fails again, it is left alone again. Anything else sets the count back, also `nothing`, `unchecked` and an `allow` beside checks that broke, because a verifier that says so is at work. So does each `SessionStart` of Claude Code, also after a compaction. With `"deny"` it is asked every time.
+With `unavailable = "allow"`, a verifier that gives no answer three times in a row is left alone until the next message. It is asked about that one, and if it fails again, it is left alone again. Anything else sets the count back, also `unchecked`, and `nothing` or an `allow` even beside checks that broke, because a verifier that says so is at work. So does each `SessionStart` of Claude Code, also after a compaction. With `"deny"` it is asked every time.
 
 In Claude Code, a failure is told at the step where it happened. When the checks stop, the agent is asked to pass that on, because not every place where Claude Code runs shows its messages to the person. Only at the end of a turn it is not. What lasts is not repeated at every step: that there is no verifier is said when the session starts, and that it is left alone is said at the end of each turn. That no check is set up is said with the first step of each kind, and then not again before the session begins anew or is resumed (`first`). Above several projects the verifier of each project below also needs [approval](several-projects.md#whose-verifier-runs).

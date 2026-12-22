@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e946ca0e5af6b696cddd770b07a9f1fa66c67d4a46b77acdbdef5e38a7a52fc3",
+  "pageVersion": "sha256:565aa645c232fd6880ed9990544579c620a90cf36bbc708864af10499d6a5c3f",
   "claims": [
     {
       "id": "claim_5906f1d142014552ae30a90520328881",
@@ -27,7 +27,7 @@
       "statement": "Below the folder of the session, a verifier that nobody approved is not run. If the settings of its project deny what cannot be verified, that is an error.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L173-L181",
+          "resource": "repo://src/prompteng/claude_code.py#L176-L184",
           "version": "repo-lines-v1:sha256:5dc7d17d01702d7dc2082ef82539b26549f6568e05f5e38171491f52e2a4f463:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRjYTk5ZjVkOTVmOGJmNjE2M2MwMWU3NmY0MTIwNzVjMWJlNTAzMjJhMmYxZjk1ZTE0YWI4NTg3MmJjZmIzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDMxMjg4YTYzYjYyMTZkNzYwMzczOWI4NTcxOWM4YzQxODlkMDAwNDlkMTUzMmMxZTYwYWFiNWFhODA5MzhmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTM1ZWJlYzkzOTc0MjZjYTJiMzljZmVkODc0MGU1MjU0NjBkNWNmYzFmMTAyYmFlM2I5OGEwNGUzOTIxMmI1MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWNmY2YwMjk1NmJlNDliZWFjZTU0NDg5OTVhZmMwMDE4Y2U1ZWRiZTNlYjM1OTk5NGRjN2Q1OWRlOWIzZWQ0MyJ9"
         }
       ]
@@ -37,7 +37,7 @@
       "statement": "A message is about the projects that it names, or else about those that the agent works in. If neither is known, it is about all of them.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L329-L337",
+          "resource": "repo://src/prompteng/claude_code.py#L334-L342",
           "version": "repo-lines-v1:sha256:403981f3ab664c1eac3b94b06c30098bfb871aa55385ead1b0c152a1255f33e8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzUxMmJjY2M4ZGYxNDg3NmI0ZjRmODE0MWIzODU0NTljOWQyZWVlNWNlMzU5MjIwNjYzN2QxNjkxYmY0ZTRjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDUxY2M0Yzk0MDBlMWZhM2QxMDU0YmQ2NDgyN2NlZjI1NzI0MDdlZGY5NGExOWI2YTBkMGU0YTQxY2QwODc5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ2ZWUzYTUzZDAwYTFjZTk5MjcyZTQ2OWQ1YzA0ZDM3NDE2Njc2ZjNiY2FhY2JkY2ViMWE5NTM0NDQ1NzMzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWY0ZGQxNmI1YzczZGFhZDhjYjVkMTFmYjMzZDc5NzY3ZTIwNjZiMjJmMTIyOWM0ODg2MzNlM2RiNmUyYWVjOSJ9"
         }
       ]
@@ -77,7 +77,7 @@
       "statement": "Of several answers about an action the strictest holds.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L420-L423",
+          "resource": "repo://src/prompteng/claude_code.py#L426-L429",
           "version": "repo-lines-v1:sha256:b69d2ff7d9186f3e3ec44d59f4262556e3027a6dac9479526b53bc71e2e425fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDNhZmU4N2Q5YTI0ZWI3YmY0MTdhYTg4ZDk1YjEyYjA0YjAyOWM0YmU2MGZlMjgyMzZlZGU3OWIzODBlYTg2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY1Y2RhOWQ0M2E0ZGFjM2U2NWQxM2M2Y2IxMjYyMTlkMGI3M2MxMTAzOTNmOGI3MWNlZGFhYWFmMTYwYTAzOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWMwOTVlYzE2NWY5ZjE0NTY1NDBhMWQxZmZmZGU1NDU2MDE0YzdlZGQ4Zjg0NWFiYWIwMDk5NGI0NDA0ZDFjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDU0YTc0MDJjZGNmNGYxNTJhYzMzM2JkN2MxOGMyZDExOGVhNTk3YTJlZTM1Y2Q1NzI2MzcyMjY3MzhhZGVjOSJ9"
         }
       ]
@@ -95,6 +95,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T21:57:32.462Z"
+    "at": "2026-12-22T23:51:16.183Z"
   }
 }
