@@ -1,3 +1,5 @@
+import random
+
 import pytest
 
 from prompteng.choose import choose, prepend, render
@@ -72,6 +74,25 @@ def test_what_a_long_prompt_leaves_goes_to_one_that_did_not_fit_beside_it():
     for budget in range(1700, 2100, 20):
         chosen = choose([first, long, short], "hi", budget=budget)
         assert len(chosen.used) == 2 and len(render(chosen)) <= budget
+
+
+def test_the_budget_holds_whatever_the_lengths_of_ids_and_bodies():
+    chance = random.Random(1)
+    for _ in range(150):
+        prompts = [
+            Prompt(
+                f"x/{'n' * chance.choice((1, 5, 60, 200))}{n}",
+                f"Deploy {n}",
+                "x.md",
+                (n, n),
+                "Deploy it. " * chance.choice((1, 20, 60, 150)),
+                always=chance.random() < 0.5,
+            )
+            for n in range(chance.choice((2, 4, 14)))
+        ]
+        for budget in range(300, 3000, 90):
+            chosen = choose(prompts, "deploy", budget=budget)
+            assert len(render(chosen)) <= budget or not (chosen.used or chosen.named)
 
 
 def test_the_names_of_what_is_left_out_never_push_the_block_over_the_budget():

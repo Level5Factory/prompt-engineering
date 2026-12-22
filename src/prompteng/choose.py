@@ -208,10 +208,16 @@ def choose(
     there_are = clip(describe({name: known[name] for name in missed}), _KNOWN)
     slip = f"{describe(missed)}, but for {there_are}" if missed else ""
 
+    place = {choice.prompt.id: index for index, choice in enumerate(picked + found)}
+
+    def ordered(choices: Iterable[Choice]) -> tuple[Choice, ...]:
+        """What always applies first. The names in the block depend on the order, and so does its length."""
+        return tuple(sorted(choices, key=lambda choice: place[choice.prompt.id]))
+
     def result(*more: Choice) -> Chosen:
         return Chosen(
-            (*used, *more),
-            tuple(left_out),
+            ordered((*used, *more)),
+            ordered(left_out),
             how,
             named,
             project,
@@ -245,16 +251,15 @@ def choose(
     while len(render(result())) > budget:
         went = went or len(used) > len(asked)
         if len(used) > len(asked) and not used[-1].must:
-            left_out.insert(0, used.pop())
+            left_out.append(used.pop())
         elif named:
             named -= 1
         elif len(used) > len(asked):
-            left_out.insert(0, used.pop())
+            left_out.append(used.pop())
             named = Chosen.named  # there is room again
         else:
             break
-    place = {choice.prompt.id: index for index, choice in enumerate(picked + found)}
-    for choice in sorted(left_out, key=lambda choice: place[choice.prompt.id]) if went else ():
+    for choice in ordered(left_out) if went else ():
         # What a long one took is free now, also for one that did not fit beside it.
         if choice.must or sum(not each.must for each in (*used, *before) if each.prompt.id not in asked) < limit:
             used.append(choice)
@@ -262,8 +267,6 @@ def choose(
             if len(render(result())) > budget:
                 used.pop()
                 left_out.append(choice)
-    left_out.sort(key=lambda choice: place[choice.prompt.id])
-    used.sort(key=lambda choice: place[choice.prompt.id])  # what always applies first, also if others were asked for
     return result()
 
 
