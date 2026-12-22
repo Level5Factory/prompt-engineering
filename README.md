@@ -159,4 +159,4 @@ For a named session, the prompts in force and a count of the verifier's failures
 
 ## Working on it
 
-`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). What this repository held before is in [`archive/`](archive/README.md).
+`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). What this repository held before is in its history, at commit [`61382a2`](https://github.com/Level5Factory/prompt-engineering/tree/61382a2a3a49ba1843a9fceaa2e49df2f3f620a2).
