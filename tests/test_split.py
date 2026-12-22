@@ -531,6 +531,23 @@ def test_a_prompt_whose_file_somebody_moved_goes_back_with_its_settings(project,
     assert main(["split", "handbook.md"]) == 2
 
 
+@pytest.mark.parametrize("place", ["shared/handbook/tone.md", "handbook/old/tone.md"])
+def test_a_prompt_in_another_folder_with_another_text_is_never_replaced(project, capsys, place):
+    main(["split", "handbook.md", "--max", "400"])
+    path, shared = project / "prompts" / "handbook" / "tone.md", project / "prompts" / place
+    shared.parent.mkdir(parents=True)
+    path.rename(shared)
+    (project / "handbook.md").write_text((project / "handbook.md").read_text().replace("**Tone.**", "**Tone.** Be brief."))
+    held = shared.read_text()
+    for command in (["split", "handbook.md"], ["split", "handbook.md", "--force"], ["split", "--check"]):
+        assert main(command) == 2 and shared.read_text() == held and not path.exists()
+        said = capsys.readouterr().err
+        assert f"{shared} is handbook/tone" in said and str(path) in said and "--name" in said
+    assert main(["split", "handbook.md", "--name", "ours"]) == 0 and shared.read_text() == held
+    shared.rename(path)
+    assert main(["split", "handbook.md"]) == 0 and "Be brief." in path.read_text()
+
+
 @pytest.mark.parametrize("place, waits", [("mine.md", 0), ("tone.md", 2)])
 def test_a_prompt_among_those_of_another_source_goes_back_with_its_own(project, capsys, place, waits):
     main(["split", "handbook.md", "--max", "400"])

@@ -23,11 +23,20 @@ _LOOKED_AT = 20_000  # characters of a command: this runs at every action
 _FIELDS = 200  # texts of one tool's input, for the same reason
 
 
-def _uses_prompteng(folder: Path) -> bool:
+def _uses_prompteng(folder: Path, above: bool = False) -> bool:
+    """Whether a folder has settings, also `above` it, or prompts."""
     try:
-        return (folder / FILE).is_file() or holds_prompts(folder / DEFAULT_LIBRARY)
+        return bool(nearest(folder) if above else (folder / FILE).is_file()) or holds_prompts(folder / DEFAULT_LIBRARY)
     except OSError:
         return True  # it cannot be read, so it is asked like the others, and says why
+
+
+def _only_prompts_of(folder: Path, taken: set[Path]) -> bool:
+    """Whether it has no settings, and its prompts are among those that another project has `taken` already."""
+    try:
+        return not (folder / FILE).is_file() and (folder / DEFAULT_LIBRARY).resolve() in taken
+    except (OSError, RuntimeError):  # closed to us, or a link that leads to itself
+        return False
 
 
 def _approved() -> list[Path]:
@@ -122,7 +131,7 @@ class Workspace:
 
     def _find(self) -> list[Path]:
         folder = self.folder
-        own = [folder] if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY) else []
+        own = [folder] if _uses_prompteng(folder, above=True) else []
         if own and self._known is None:
             self._known = _OWN
             self._keep(self._known)
@@ -141,13 +150,13 @@ class Workspace:
             self._keep(self._known)
         taken: set[Path] = set()  # prompts below that the folder's own settings bring in already
         if own:
-            with suppress(ConfigError, OSError):  # it says so when it answers
+            with suppress(ConfigError, OSError, RuntimeError):  # it says so when it answers
                 taken = {library.resolve() for library in find(folder).libraries}
         return own + [
             place
             for place in found
             if (place.name in self._known or place.resolve() in _approved())
-            and ((place / FILE).is_file() or (place / DEFAULT_LIBRARY).resolve() not in taken)
+            and not _only_prompts_of(place, taken)
         ]
 
     def _below(self) -> list[Path]:

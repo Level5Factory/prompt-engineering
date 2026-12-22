@@ -568,6 +568,25 @@ def test_a_file_that_can_only_be_read_leaves_out_no_project(hook, workspace, mon
     assert [place.name for place in Workspace(workspace, payload).projects] == ["work", "app"]
 
 
+@pytest.mark.parametrize("above", [False, True])
+@pytest.mark.parametrize("closed", ["app", "."])
+def test_settings_that_cannot_be_looked_at_leave_the_other_projects_checked(hook, workspace, closed, above):
+    where = {"cwd": str(workspace)}
+    settings(workspace / "site", unavailable="deny")
+    (workspace / "site" / "verifier.py").unlink()
+    hook("SessionStart", source="startup", **where)
+    if above:
+        settings(workspace, verifier=False)
+    file = workspace / closed / "prompteng.toml"
+    file.unlink(missing_ok=True)
+    file.symlink_to("x" * 1000)  # to look at it is an error, as for a link into a folder that is closed to us
+    for _ in range(2):
+        output = hook("PreToolUse", **bash("ls"), **where)["hookSpecificOutput"]
+        assert output["permissionDecision"] == "deny" and output["permissionDecisionReason"].startswith("site: ")
+    told = hook("SessionStart", source="resume", **where)["systemMessage"]
+    assert f"{(workspace / closed).name}: " in told or sys.version_info >= (3, 14)  # that one takes it for no file
+
+
 def test_prompts_of_the_folder_above_the_repositories_come_with_every_message(hook, workspace):
     def given(prompt):
         text = str(hook("UserPromptSubmit", prompt=prompt, **where))

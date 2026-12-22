@@ -568,6 +568,7 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
         raise LibraryError("--always has no place here: this source has settings, so write always above the headings")
     paths = {prompt.id: folder / (prompt.id.split("/", 1)[1] + ".md") for prompt in prompts}
     sources = {prompt.source for prompt in prompts}
+    texts = {prompt.body for prompt in prompts}
     old: dict[str, tuple[Prompt, bool]] = {}
     stray: list[Prompt] = []
     for path in sorted(folder.parent.rglob("*.md")):  # somebody may have put one elsewhere
@@ -588,6 +589,11 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
                 if prompt.id.split("/", 1)[0] == folder.name:
                     stray.append(prompt)
                 continue
+            if prompt.body not in texts:  # of a shared repository, as its source can have the same name, or out of date
+                raise LibraryError(
+                    f"{path} is {prompt.id} as well, with a text that {prompt.source} does not have. If you moved it, "
+                    f"move it back to {paths[prompt.id]}. If it is not from that file, pass --name to keep yours apart"
+                )
         elif prompt.id.split("/", 1)[0] != folder.name and prompt.source not in sources:
             if path in paths.values():
                 raise LibraryError(f"{path} is in the way: it is {prompt.id}. Split {prompt.source} first")
@@ -598,7 +604,6 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
 
     # Settings go with the same text under the same id, then with the same text wherever its
     # id moved to, and only then with the id, where that text was changed and not moved.
-    texts = {prompt.body for prompt in prompts}
     moved = [prompt for prompt, _ in old.values() if prompt.id in paths and prompt.path != str(paths[prompt.id])]
     unclaimed = {prompt.id: prompt for prompt, _ in old.values() if _set_by_hand(prompt)}
     settings: dict[str, Prompt] = {}
