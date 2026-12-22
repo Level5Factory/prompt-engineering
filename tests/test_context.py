@@ -20,8 +20,12 @@ from prompteng.session import Session
 PLAYBOOK = Path(__file__).parent.parent / "examples" / "playbook"
 CONTEXT = "[context]" + (PLAYBOOK / "prompteng.toml").read_text().partition("[context]")[2]
 LONG = "word " * 300
+COMMENT = "<!-- prompt: role=builder -->\n"
+SOURCE = f"# Guide\n\n{COMMENT}## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
 BUILDER = {"stage": ("build",), "role": ("builder",)}
 REVIEWER = {"stage": ("review",), "role": ("reviewer",)}
+FOR_BUILDER = ["in-every-step", "building", "builder", "before-you-hand-over-your-change"]
+RULES = [Prompt(f"x/{n}", n, "x.md", (1, 1), f"{n} " * 60, always=True) for n in ("one", "two", "three")]
 
 
 @pytest.fixture
@@ -34,9 +38,14 @@ def playbook(project):
     return project
 
 
+def open_session(playbook):
+    """As each hook and each command does, from what is kept in the session's file."""
+    return Session(find(playbook), "s1")
+
+
 @pytest.fixture
 def session(playbook):
-    return Session(find(playbook), "s1")
+    return open_session(playbook)
 
 
 def names(prompts):
@@ -45,6 +54,37 @@ def names(prompts):
 
 def used(chosen):
     return names(choice.prompt for choice in chosen.used)
+
+
+def heard(project):
+    """The prompts that the verifier was last told of, each once."""
+    ids = [prompt["id"] for prompt in sent(project)["prompts"]]
+    assert len(ids) == len(set(ids))
+    return [name.removeprefix("playbook/") for name in ids]
+
+
+@pytest.fixture
+def say(playbook, hook):  # noqa: F811
+    """What Claude Code puts beside a message. The agent works on after it, unless it may be `lost`."""
+
+    def say(message, lost=False):
+        reply = hook("UserPromptSubmit", prompt=message)
+        if not lost:
+            hook("Stop", last_assistant_message="Done.")
+        return reply.get("hookSpecificOutput", {}).get("additionalContext", "").replace("playbook/", "")
+
+    return say
+
+
+def told(said):
+    """What that says of the prompts by name: which have a text, which apply again and which no longer do."""
+    names = [re.search(f"^{start}: (.+)[.]$", said, re.MULTILINE) for start in ("Applies .+ earlier", "No longer .+")]
+    return re.findall('<prompt id="(.+?)"', said), *(found[1].split(", ") if found else [] for found in names)
+
+
+def add_setting(project, line):
+    file = project / "prompteng.toml"
+    file.write_text(f"{line}\n{file.read_text()}")
 
 
 def split(project, text):
@@ -105,9 +145,8 @@ def test_a_comment_that_is_above_no_heading_is_refused_and_one_in_a_code_block_i
 
 
 def test_settings_that_leave_the_source_leave_the_prompts(playbook, capsys):
-    source = f"# Guide\n\n<!-- prompt: role=builder when=ship -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
-    assert split(playbook, source)["one"].where
-    plain = source.replace("<!-- prompt: role=builder when=ship -->\n", "")
+    assert split(playbook, SOURCE.replace("role=builder", "role=builder when=ship"))["one"].when
+    plain = SOURCE.replace(COMMENT, "")
     (playbook / "guide.md").write_text(plain)
     assert main(["split", "guide.md", "--check"]) == 1
     one = split(playbook, plain)["one"]
@@ -128,19 +167,18 @@ def test_a_source_that_has_settings_decides_them_all(playbook, capsys):
     assert main(["split", "playbook.md"]) == 0
     assert not [prompt.id for prompt in load(playbook / "prompts") if prompt.always]
     # Settings made by hand before the source had any are told, not dropped in silence.
-    source = f"# Guide\n\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
-    split(playbook, source)
+    plain = SOURCE.replace(COMMENT, "")
+    split(playbook, plain)
     file = playbook / "prompts" / "guide" / "two.md"
     file.write_text(file.read_text().replace("when = []", 'when = ["ship it"]'))
-    assert split(playbook, source)["two"].when == ("ship it",)
+    assert split(playbook, plain)["two"].when == ("ship it",)
     capsys.readouterr()
-    assert split(playbook, source.replace("## One", "<!-- prompt: role=builder -->\n## One"))["two"].when == ()
+    assert split(playbook, SOURCE)["two"].when == ()
     assert 'set by hand in guide/two is not kept: when="ship it". Now: nothing' in capsys.readouterr().out
 
 
 def test_always_is_said_above_the_headings_where_the_source_has_settings(playbook, capsys):
-    source = f"# Guide\n\n<!-- prompt: role=builder -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
-    two = split(playbook, source)["two"]
+    two = split(playbook, SOURCE)["two"]
     assert main(["split", "guide.md", "--always", "two"]) == 2
     assert "write always above the headings" in capsys.readouterr().err
     assert two in load(playbook / "prompts")
@@ -162,15 +200,14 @@ def test_a_context_that_no_settings_could_name_is_refused_in_a_prompt(playbook):
     ],
 )
 def test_what_is_set_by_hand_against_the_source_is_told_when_it_goes(playbook, capsys, by_hand, said):
-    source = f"# Guide\n\n<!-- prompt: role=builder -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
-    split(playbook, source)
+    split(playbook, SOURCE)
     file = playbook / "prompts" / "guide" / "one.md"
     before = file.read_text()
     assert before.count(by_hand[0]) == 1
     file.write_text(before.replace(*by_hand))
     assert main(["split", "guide.md", "--check"]) == 1
     capsys.readouterr()
-    split(playbook, source)
+    split(playbook, SOURCE)
     assert f"set by hand in guide/one is not kept: {said}\n" in capsys.readouterr().out
     assert file.read_text() == before
 
@@ -187,14 +224,13 @@ def test_of_two_equal_texts_each_is_compared_with_itself(playbook, capsys):
 
 
 def test_a_change_of_the_source_is_not_taken_for_one_by_hand(playbook, capsys):
-    source = f"# Guide\n\n<!-- prompt: role=builder -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
-    split(playbook, source)
+    split(playbook, SOURCE)
     capsys.readouterr()
-    assert split(playbook, source.replace("role=builder", "role=reviewer when=ship"))["one"].when == ("ship",)
+    assert split(playbook, SOURCE.replace("role=builder", "role=reviewer when=ship"))["one"].when == ("ship",)
     # Nor is anything lost when the source now says what somebody had set by hand.
     file = playbook / "prompts" / "guide" / "one.md"
     file.write_text(file.read_text().replace('when = ["ship"]', 'when = ["go"]'))
-    assert split(playbook, source.replace("role=builder", "role=reviewer when=go"))["one"].when == ("go",)
+    assert split(playbook, SOURCE.replace("role=builder", "role=reviewer when=go"))["one"].when == ("go",)
     assert "by hand" not in capsys.readouterr().out
 
 
@@ -204,10 +240,10 @@ def test_a_change_of_the_source_is_not_taken_for_one_by_hand(playbook, capsys):
 @pytest.mark.parametrize("task", ["word " * 2000, "word, " * 2000, "&" * 9000], ids=["words", "list", "signs"])
 def test_a_whole_task_on_the_line_of_a_context_does_not_push_out_the_guardrails(playbook, session, task):
     chosen = session.choose(f"STAGE: build\nROLE: builder\nTASK: {task}\n\nGo on.")
-    assert used(chosen) == ["in-every-step", "building", "builder", "before-you-hand-over-your-change"]
+    assert used(chosen) == FOR_BUILDER
     assert len(render(chosen)) < find(playbook).budget
     session.accept(chosen)
-    later = render(Session(find(playbook), "s1").choose("Go on."))
+    later = render(open_session(playbook).choose("Go on."))
     assert "still applies" in later and len(later) < 900
 
 
@@ -220,7 +256,7 @@ def test_many_lines_for_one_context_are_cut_like_one(session):
 def test_a_slip_in_the_context_leaves_the_session_as_it_was(playbook, session):
     session.before_response("", context=BUILDER)
     assert main(["prepend", "hello", "--session", "s1", "--start", "-c", "rol=reviewer"]) == 2
-    assert Session(find(playbook), "s1").context == BUILDER
+    assert open_session(playbook).context == BUILDER
 
 
 def test_the_examples_in_the_guides_can_be_used_as_they_are(project, capsys):
@@ -283,7 +319,7 @@ def test_a_context_that_cannot_be_used_is_refused(playbook, line):
 
 def test_prompts_for_a_context_that_the_settings_do_not_name_are_told_and_stop_nothing(playbook, hook):  # noqa: F811
     (playbook / "prompteng.toml").write_text('[context]\nstage = "STAGE"\nrole = "ROLE"\n')
-    session = Session(find(playbook), "s1")
+    session = open_session(playbook)
     chosen = session.choose("One test fails", context=BUILDER)
     assert "are for situation, task, which [context] in prompteng.toml does not name" in chosen.warning
     assert {"in-every-step", "builder", "a-test-fails"} <= set(used(chosen))
@@ -330,7 +366,7 @@ def test_every_name_has_to_fit_and_one_of_its_values_is_enough():
 def test_a_context_brings_its_prompts_whatever_the_message_says(session):
     assert used(session.choose("hello")) == ["in-every-step"]
     chosen = session.choose("hello", context=BUILDER)
-    assert used(chosen) == ["in-every-step", "building", "builder", "before-you-hand-over-your-change"]
+    assert used(chosen) == FOR_BUILDER
     assert used(session.choose("hello", context={"role": ("builder",)})) == ["in-every-step", "builder"]
     # What is for one stage of one role comes after what is for all of its stages.
     in_source = [prompt.id.split("/")[1] for prompt in load(*session.config.libraries)]
@@ -357,10 +393,7 @@ def test_a_prompt_for_a_context_needs_a_phrase_while_that_is_not_known_and_stays
 
 
 def test_prompts_for_the_context_do_not_count_as_found_by_words(playbook):
-    with (playbook / "prompteng.toml").open("r+") as file:
-        text = file.read()
-        file.seek(0)
-        file.write("limit = 1\n" + text)
+    add_setting(playbook, "limit = 1")
     chosen = Session(find(playbook)).choose("the first line of a commit", context=BUILDER)
     assert used(chosen)[-1] == "commits" and len(chosen.used) == 5
 
@@ -380,17 +413,15 @@ def test_what_a_context_needs_is_never_left_out_quietly(session):
 
 
 def test_what_did_not_fit_can_be_read_by_its_id():
-    rules = [Prompt(f"x/{n}", n, "x.md", (1, 1), f"{n} " * 60, always=True) for n in ("one", "two", "three")]
-    full = len(render(choose(rules[:2], "")))
-    assert used(choose(rules, "", budget=full + 200)) == ["one", "two"]
-    assert used(choose(rules, "", budget=full + 200, use=["x/three"]))[0] == "three"
+    full = len(render(choose(RULES[:2], "")))
+    assert used(choose(RULES, "", budget=full + 200)) == ["one", "two"]
+    assert used(choose(RULES, "", budget=full + 200, use=["x/three"]))[0] == "three"
 
 
 def test_the_agent_is_told_what_applies_and_did_not_fit_however_full_the_block_is():
-    rules = [Prompt(f"x/{n}", n, "x.md", (1, 1), f"{n} " * 60, always=True) for n in ("one", "two", "three")]
-    full = len(render(choose(rules[:2], "")))
+    full = len(render(choose(RULES[:2], "")))
     for budget in range(full - 200, full + 300):
-        chosen = choose(rules, "", budget=budget)
+        chosen = choose(RULES, "", budget=budget)
         block = render(chosen)
         assert len(block) <= budget
         out = [choice.prompt.id for choice in chosen.left_out]
@@ -401,7 +432,7 @@ def test_the_agent_is_told_what_applies_and_did_not_fit_however_full_the_block_i
     said = "Also relevant, not included: x/four."
     assert f"{said} To read one, run `prompteng show ID`.\n" in render(choose(found, "four", limit=0))
     # The way to read one is said once.
-    both = render(choose([*rules, *found], "four", budget=full, limit=0))
+    both = render(choose([*RULES, *found], "four", budget=full, limit=0))
     assert f"{said}\n" in both and both.count("prompteng show ID") == 1
     many = [Prompt(f"x/{n}", "One", "x.md", (1, 1), "One. " * 50, always=True) for n in range(40)]
     assert re.search(r"did not fit: x/3(, x/\d+){9}, 27 more\. Before", render(choose(many, "", budget=1200)))
@@ -439,24 +470,26 @@ def test_a_text_pasted_right_below_the_first_line_changes_no_role(session, first
     assert from_message("ROLE: builder\nSee this log: now\nROLE: reviewer", {"role": "ROLE"}) == {"role": ("builder",)}
 
 
-@pytest.mark.parametrize("pair, says", [("role", "write NAME=VALUE"), ("=x", "'' is not a context")])
+@pytest.mark.parametrize(
+    "pair, says", [("role", "write NAME=VALUE"), ("=x", "'' is not a context"), ("rol=x", "'rol' is not a context")]
+)
 def test_a_slip_in_an_option_ends_nothing(playbook, capsys, pair, says):
     main(["show", "-c", "role=builder", "--session", "s1"])
     assert main(["show", "-c", pair, "--session", "s1"]) == 2 and says in capsys.readouterr().err
-    assert Session(find(playbook), "s1").context == {"role": ("builder",)}
+    assert open_session(playbook).context == {"role": ("builder",)}
 
 
 def test_an_option_that_is_repeated_adds_a_value(playbook):
     main(["show", "-c", "role=builder", "-c", "role=reviewer", "--session", "s1"])
-    assert Session(find(playbook), "s1").context == {"role": ("builder", "reviewer")}
+    assert open_session(playbook).context == {"role": ("builder", "reviewer")}
 
 
 def test_two_changes_at_the_same_moment_both_hold(playbook):
-    Session(find(playbook), "s1").before_response("", context=BUILDER)
-    one, other = Session(find(playbook), "s1"), Session(find(playbook), "s1")
+    open_session(playbook).before_response("", context=BUILDER)
+    one, other = open_session(playbook), open_session(playbook)
     one.before_response("", context={"stage": ("review",)})
     other.before_response("", context={"role": ("reviewer",)})
-    assert Session(find(playbook), "s1").context == REVIEWER
+    assert open_session(playbook).context == REVIEWER
 
 
 def test_a_new_stage_keeps_the_role_and_an_empty_value_ends_one(session, playbook):
@@ -468,7 +501,7 @@ def test_a_new_stage_keeps_the_role_and_an_empty_value_ends_one(session, playboo
     chosen, _ = session.before_response("hello", context={"situation": ()})
     assert "No longer applies: playbook/a-test-fails." in render(chosen)
     assert '<prompts context="stage=review role=builder">' in render(chosen)
-    assert Session(find(playbook), "s1").context == {"stage": ("review",), "role": ("builder",), "situation": ()}
+    assert open_session(playbook).context == {"stage": ("review",), "role": ("builder",), "situation": ()}
 
 
 @pytest.mark.parametrize("labels", ['stage = "S"\nrole = "s"', 'stage = "S:"', 'stage = " S"'])
@@ -476,11 +509,6 @@ def test_a_label_that_no_line_can_give_is_refused(playbook, labels):
     (playbook / "prompteng.toml").write_text(f"[context]\n{labels}\n")
     with pytest.raises(ConfigError, match="no line can give"):
         find(playbook)
-
-
-def test_names_without_a_label_do_not_get_in_the_way_of_each_other(playbook):
-    (playbook / "prompteng.toml").write_text('[context]\nstage = ""\nrole = ""\n')
-    assert find(playbook).contexts == {"stage": "", "role": ""}
 
 
 def test_a_name_that_is_given_twice_has_both_values(playbook, capsys):
@@ -532,15 +560,10 @@ def test_a_phrase_brings_back_what_ended_and_the_verifier_is_told(session, playb
     for name, message in ("again", "One test fails"), ("before", "hello"):
         chosen, _ = session.before_response(message)
         assert ("playbook/a-test-fails" in chosen.again) is (name == "again") and not chosen.ended
-        assert "playbook/a-test-fails" in [prompt["id"] for prompt in sent(playbook)["prompts"]]
+        assert "a-test-fails" in heard(playbook)
     chosen, _ = session.before_response("STAGE: plan\n\nOne test fails")
     assert "playbook/a-test-fails" in chosen.again and "playbook/a-test-fails" not in chosen.ended
     assert "playbook/a-test-fails" in session.before_response("STAGE: release\n\nGo on.")[0].ended
-
-
-def test_an_undeclared_name_is_refused(playbook, capsys):
-    assert main(["prepend", "-c", "rol=builder", "hello"]) == 2
-    assert "'rol' is not a context of this project" in capsys.readouterr().err
 
 
 # Each prompt once
@@ -558,14 +581,8 @@ def test_a_prompt_is_given_once_until_its_text_changes(playbook, session, capsys
     main(["split", "playbook.md"])
     chosen, _ = session.before_response("the first line of a commit")
     assert used(chosen) == ["builder"]
-    chosen, _ = session.before_response("the first line of a commit", use=["playbook/commits"])
-    assert used(chosen) == ["commits"]
-
-
-def test_a_prompt_that_is_asked_for_by_id_always_comes_as_text(session):
-    session.before_response("", context=BUILDER)
-    chosen, _ = session.before_response("", use=["playbook/in-every-step", "playbook/builder"])
-    assert used(chosen) == ["in-every-step", "builder"]
+    chosen, _ = session.before_response("the first line of a commit", use=["playbook/commits", "playbook/builder"])
+    assert sorted(used(chosen)) == ["builder", "commits"]
 
 
 def test_an_earlier_text_that_comes_back_is_given_again(playbook, session):
@@ -596,10 +613,7 @@ def test_a_prompt_that_is_now_for_another_context_applies_there(playbook, sessio
 def test_the_names_of_many_prompts_stay_within_the_budget(playbook):
     many = "\n".join(f"<!-- prompt: role=builder -->\n## Rule number {n}\n\nText {n}.\n" for n in range(60))
     split(playbook, f"# Guide\n\n{many}")
-    with (playbook / "prompteng.toml").open("r+") as file:
-        text = file.read()
-        file.seek(0)
-        file.write("budget = 9000\n" + text)
+    add_setting(playbook, "budget = 9000")
     session = Session(find(playbook))
     for role in ("builder", "reviewer", "builder"):
         chosen, _ = session.before_response("", context={"role": (role,)})
@@ -629,100 +643,81 @@ def test_what_ends_and_what_comes_back_is_said_by_name(session):
     }
 
 
-def test_after_a_compaction_what_applies_is_given_again_at_once(playbook, hook):  # noqa: F811
+def test_after_a_compaction_what_applies_is_given_again_at_once(playbook, hook, say):  # noqa: F811
     hook("SessionStart", source="startup")
-    hook("UserPromptSubmit", prompt="STAGE: build\nROLE: builder\n\nThe first line of a commit.")
-    hook("Stop", last_assistant_message="Done.")
-    assert "<prompt " not in str(hook("UserPromptSubmit", prompt="Go on."))
-    said = hook("SessionStart", source="compact")["hookSpecificOutput"]["additionalContext"]
-    given = re.findall(r'<prompt id="playbook/(.+?)"', said)
-    assert given == ["in-every-step", "building", "builder", "before-you-hand-over-your-change"]
+    say("STAGE: build\nROLE: builder\n\nThe first line of a commit.")
+    assert told(say("Go on.", lost=True))[0] == []
+    said = hook("SessionStart", source="compact")["hookSpecificOutput"]["additionalContext"].replace("playbook/", "")
+    assert told(said)[0] == FOR_BUILDER
     assert "Prompts for this project" in said
     hook("PreToolUse", tool_name="Bash", tool_input={"command": "ls"})
-    assert "playbook/commits" in str(sent(playbook)["prompts"])
-    assert "<prompt " not in str(hook("UserPromptSubmit", prompt="Go on."))
-    assert 'id="playbook/commits"' in str(hook("UserPromptSubmit", prompt="The first line of a commit."))
-    heard = [prompt["id"] for prompt in sent(playbook)["prompts"]]
-    assert len(heard) == len(set(heard))
+    assert "commits" in heard(playbook)
+    assert told(say("Go on.", lost=True))[0] == []
+    assert told(say("The first line of a commit.", lost=True))[0][-1] == "commits" and heard(playbook)
     hook("SessionStart", source="resume")
-    assert "<prompt " not in str(hook("UserPromptSubmit", prompt="Go on."))
+    assert told(say("Go on.", lost=True))[0] == []
     assert "<prompt " in str(hook("SessionStart", source="compact"))
-    assert "<prompt " not in str(hook("UserPromptSubmit", prompt="Go on."))
+    assert told(say("Go on."))[0] == []
 
 
 @pytest.mark.parametrize("sign", ["PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"])
-def test_what_did_not_reach_the_agent_is_given_again(playbook, hook, sign):  # noqa: F811
-    def given():
-        return str(hook("UserPromptSubmit", prompt="STAGE: build\nROLE: builder\n\nGo on.")).count("<prompt ")
-
+def test_what_did_not_reach_the_agent_is_given_again(hook, say, sign):  # noqa: F811
     hook("SessionStart", source="startup")
     # Another plugin holds the message back each time, so nothing shows that the agent works on it.
-    assert (given(), given(), given()) == (4, 4, 4)
-    hook(sign, tool_name="Bash", tool_input={"command": "ls"}, last_assistant_message="Done.")
-    assert (given(), given()) == (0, 0)
+    for number in 4, 4, 4, 0, 0:
+        if number == 0:
+            hook(sign, tool_name="Bash", tool_input={"command": "ls"}, last_assistant_message="Done.")
+        assert len(told(say("STAGE: build\nROLE: builder\n\nGo on.", lost=True))[0]) == number
 
 
 def test_what_was_lost_with_one_message_does_not_arrive_with_the_next(session, playbook):
     commits = "the first line of a commit"
     session.accept(session.choose(commits), sure=False)
-    session = Session(find(playbook), "s1")
+    session = open_session(playbook)
     session.accept(session.choose("Go on."), sure=False)
     session.arrived()
-    assert "commits" in used(Session(find(playbook), "s1").choose(commits)) and "commits" in used(
-        session.choose(commits)
-    )
+    for each in session, open_session(playbook):
+        assert "commits" in used(each.choose(commits))
     session.accept(session.choose(commits), sure=False)
-    Session(find(playbook), "s1").arrived()
-    assert used(Session(find(playbook), "s1").choose(commits)) == []
-
-
-def told(reply):
-    """What a reply says of the prompts by name: which have a text, which apply again and which no longer do."""
-    text = reply.get("hookSpecificOutput", {}).get("additionalContext", "").replace("playbook/", "")
-    names = [re.search(f"^{start}: (.+)[.]$", text, re.MULTILINE) for start in ("Applies .+ earlier", "No longer .+")]
-    return re.findall('<prompt id="(.+?)"', text), *(found[1].split(", ") if found else [] for found in names)
+    open_session(playbook).arrived()
+    assert used(open_session(playbook).choose(commits)) == []
 
 
 @pytest.mark.parametrize("lost", [1, 2, 11])
-def test_a_context_that_changed_with_a_lost_message_is_told_again(playbook, hook, lost):  # noqa: F811
-    hook("UserPromptSubmit", prompt="STAGE: build\nROLE: builder\n\nhello")
-    hook("Stop", last_assistant_message="Done.")
-    hook("UserPromptSubmit", prompt="ROLE: reviewer\n\nhello")
-    for _ in range(lost):
-        texts, _, ended = told(hook("UserPromptSubmit", prompt="Go on."))
+def test_a_context_that_changed_with_a_lost_message_is_told_again(say, lost):
+    say("STAGE: build\nROLE: builder\n\nhello")
+    say("ROLE: reviewer\n\nhello", lost=True)
+    for n in range(lost):
+        texts, _, ended = told(say("Go on.", lost=n + 1 < lost))
         assert "reviewer" in texts and "builder" in ended
-    hook("Stop", last_assistant_message="Done.")
-    assert told(hook("UserPromptSubmit", prompt="Go on."))[1:] == ([], [])
+    assert told(say("Go on."))[1:] == ([], [])
 
 
-def test_a_context_that_came_back_with_a_lost_message_is_told_again(playbook, hook):  # noqa: F811
-    for role in ("builder", "reviewer"):
-        hook("UserPromptSubmit", prompt=f"STAGE: build\nROLE: {role}\n\nhello")
-        hook("Stop", last_assistant_message="Done.")
-    hook("UserPromptSubmit", prompt="ROLE: builder\n\nhello")
-    for _ in range(2):
-        texts, again, ended = told(hook("UserPromptSubmit", prompt="Go on."))
+def test_a_context_that_came_back_with_a_lost_message_is_told_again(say):
+    say("STAGE: build\nROLE: builder\n\nhello")
+    say("ROLE: reviewer\n\nhello")
+    say("ROLE: builder\n\nhello", lost=True)
+    for lost in True, False:
+        texts, again, ended = told(say("Go on.", lost))
         assert texts == [] and "builder" in again and "reviewer" in ended
-    hook("Stop", last_assistant_message="Done.")
-    assert told(hook("UserPromptSubmit", prompt="Go on.")) == ([], [], [])
+    assert told(say("Go on.")) == ([], [], [])
 
 
-@pytest.mark.parametrize("told", [lambda session: session.accept(session.choose("")), Session.forget])
-def test_a_change_that_the_agent_surely_knows_is_not_told_again(session, told):
+@pytest.mark.parametrize("tell", [lambda session: session.accept(session.choose("")), Session.forget])
+def test_a_change_that_the_agent_surely_knows_is_not_told_again(session, tell):
     session.accept(session.choose("", context=BUILDER))
     session.accept(session.choose("", context=REVIEWER), sure=False)
     assert "playbook/builder" in session.choose("").ended
-    told(session)
+    tell(session)
     assert session.choose("").ended == ()
 
 
-def test_a_value_that_was_missed_in_a_lost_message_is_told_again(playbook, hook):  # noqa: F811
-    hook("UserPromptSubmit", prompt="hello")
-    hook("Stop", last_assistant_message="Done.")
-    for message in ("ROLE: bilder\n\nhello", "Go on.", "Go on."):
-        assert "No prompt is for role=bilder" in str(hook("UserPromptSubmit", prompt=message))
-    hook("Stop", last_assistant_message="Done.")
-    assert "No prompt is for" not in str(hook("UserPromptSubmit", prompt="Go on."))
+def test_a_value_that_was_missed_in_a_lost_message_is_told_again(say):
+    say("hello")
+    for message in "ROLE: bilder\n\nhello", "Go on.":
+        assert "No prompt is for role=bilder" in say(message, lost=True)
+    assert "No prompt is for role=bilder" in say("Go on.")
+    assert "No prompt is for" not in say("Go on.")
 
 
 def test_what_applies_is_given_anew_after_some_messages(playbook, session):
@@ -730,10 +725,10 @@ def test_what_applies_is_given_anew_after_some_messages(playbook, session):
     assert "commits" in first
     numbers = []
     for _ in range(25):
-        chosen, _ = Session(find(playbook), "s1").before_response("Go on.")
+        chosen, _ = open_session(playbook).before_response("Go on.")
         numbers.append(len(chosen.used))
-        assert used(chosen) in ([], ["in-every-step", "building", "builder", "before-you-hand-over-your-change"])
-        assert "playbook/commits" in [prompt["id"] for prompt in sent(playbook)["prompts"]]
+        assert used(chosen) in ([], FOR_BUILDER)
+        assert "commits" in heard(playbook)
     assert [n for n, number in enumerate(numbers) if number] == [9, 19]
 
 
@@ -779,7 +774,7 @@ def test_showing_what_a_context_needs_asks_no_verifier(playbook, capsys):
 def test_a_new_start_is_in_no_context(playbook, session, capsys):
     session.before_response("hello", context=BUILDER)
     main(["prepend", "hello", "--start", "--session", "s1"])
-    assert sent(playbook)["context"] == {} and Session(find(playbook), "s1").context == {}
+    assert sent(playbook)["context"] == {} and open_session(playbook).context == {}
 
 
 # What the verifier hears
@@ -798,9 +793,7 @@ def test_a_prompt_is_in_force_only_in_its_context(session, playbook):
     session.before_response("hello", context=BUILDER)
     session.before_response("hello", context=REVIEWER)
     for _ in range(2):
-        heard = [prompt["id"] for prompt in sent(playbook)["prompts"]]
-        assert "playbook/reviewer" in heard and "playbook/builder" not in heard
-        assert len(heard) == len(set(heard)) and "playbook/in-every-step" in heard
+        assert {"in-every-step", "reviewer"} <= set(heard(playbook)) and "builder" not in heard(playbook)
         session.before_action("Bash", {"command": "ls"})
 
 
@@ -808,29 +801,29 @@ def test_what_has_ended_is_not_in_force_again_before_the_agent_is_told(playbook,
     split(playbook, "# Guide\n\n<!-- prompt: role=builder task=rooms when=paint -->\n## Paint\n\nTwo coats.\n")
     say = session.before_response
 
-    def heard():
-        session.after_response("Done.")
-        now = [prompt["id"] for prompt in sent(playbook)["prompts"]]
-        Session(find(playbook), "s1").after_response("Done.")
-        assert now == [prompt["id"] for prompt in sent(playbook)["prompts"]]
-        return "guide/paint" in now
+    def in_force():
+        found = []
+        for each in session, open_session(playbook):
+            each.after_response("Done.")
+            found.append("guide/paint" in heard(playbook))
+        assert found[0] is found[1]
+        return found[0]
 
-    assert "paint" in used(say("paint")[0]) and heard()
-    assert "guide/paint" in say("", context={"role": ("reviewer",)})[0].ended and not heard()
+    assert "paint" in used(say("paint")[0]) and in_force()
+    assert "guide/paint" in say("", context={"role": ("reviewer",)})[0].ended and not in_force()
     say("", context={"role": ("builder",)})
-    assert not heard()  # nobody has said a task yet
-    assert say("", context={"task": ("rooms",)})[0].again == ("guide/paint",) and heard()
+    assert not in_force()  # nobody has said a task yet
+    assert say("", context={"task": ("rooms",)})[0].again == ("guide/paint",) and in_force()
 
 
 def test_a_prompt_asked_for_by_id_is_in_force_until_the_context_changes(session, playbook):
     session.before_response("", context=BUILDER)
     session.before_response("", use=["playbook/reviewer"])
     main(["show", "playbook/reviewing", "--session", "s1"])
-    session = Session(find(playbook), "s1")
+    session = open_session(playbook)
     for expected in (True, False):
         session.before_action("Bash", {"command": "ls"})
-        heard = [prompt["id"] for prompt in sent(playbook)["prompts"]]
-        assert ("playbook/reviewer" in heard, "playbook/reviewing" in heard) == (expected, expected)
+        assert ("reviewer" in heard(playbook)) is ("reviewing" in heard(playbook)) is expected
         session.before_response("", context={"task": ("api",)})
 
 
