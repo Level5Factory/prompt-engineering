@@ -22,8 +22,8 @@ from .choose import Chosen, render
 from .config import ConfigError, named
 from .context import clip, known_values
 from .library import load, missing
-from .session import STOOD_DOWN, Session
-from .verifier import NOT_CONFIGURED, Decision
+from .session import STANDS_DOWN, STOOD_DOWN, Session
+from .verifier import NOT_CONFIGURED, NOTHING_ASKED, Decision
 from .workspace import TRUST, Workspace, touched, trusted
 
 # Claude Code replaces a longer string by a preview, so prompts and findings stay under 10,000.
@@ -88,11 +88,14 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
     if decision.action == "allow":
         # What stays true for the whole session is said at its start, or once a turn, not at every step.
         silent = decision.note == NOT_CONFIGURED or decision.note == STOOD_DOWN and event != "Stop"
-        return {"systemMessage": decision.note} if decision.note and not silent else {}
-    text = clip(
-        f"The verifier answered {decision.action}.\n{decision.explain()}" if decision.verified else decision.note,
-        _FINDINGS // share,
-    )
+        if not decision.note or silent:
+            return {}
+        # Not every place where Claude Code runs shows its messages, so the agent passes on that the checks stopped.
+        told = decision.note.endswith(STANDS_DOWN) and event != "Stop"
+        passed_on = _context(event, f"{decision.note} Tell the person that the checks have stopped.") if told else {}
+        return {"systemMessage": decision.note} | passed_on
+    found = decision.explain() if decision.verified else decision.note
+    text = clip(found if decision.note else f"The verifier answered {decision.action}.\n{found}", _FINDINGS // share)
     held = decision.action in ("ask", "deny")
     if event == "PreToolUse" and held:
         return {
@@ -197,14 +200,20 @@ class _Project:
     def settle(self) -> None:
         """Put the prompts in force, once it is known that the agent gets them."""
         try:
+            message = self.event == "UserPromptSubmit"
             if self.session and self.chosen and self.aside:
-                self.session.hold(self.chosen)
+                self.session.hold(self.chosen, message=message)
             elif self.session and self.chosen:
                 # Another plugin can still hold the message back, and no hook tells of that.
-                message = self.event == "UserPromptSubmit"
                 self.session.accept(self.chosen, sure=not message, message=message)
         except Exception as error:
             self._fail(error)
+
+    def _say(self, session: Session, decision: Decision) -> dict:
+        """The decision as an answer. That no check is set up for a step is told with the first one of its kind."""
+        if decision.note.startswith(NOTHING_ASKED) and not session.first(self.event.removesuffix("Failure")):
+            return {}
+        return _answer(self.event, decision, self.payload, self.share)
 
     def _respond(self, session: Session, room: int) -> dict:
         event, payload = self.event, self.payload
@@ -234,9 +243,9 @@ class _Project:
                 self.chosen = chosen
                 # What the person has to know of the settings is said with the first message, whatever that is about.
                 chosen = replace(chosen, used=(), before=(), left_out=(), ended=(), again=(), missed="")
-                self.checked = reply = _answer(event, session.check_message(message, chosen), payload, self.share)
+                self.checked = reply = self._say(session, session.check_message(message, chosen))
                 return _with_prompts(event, reply, chosen, given=False)
-            self.checked = reply = _answer(event, session.check_message(message, chosen), payload, self.share)
+            self.checked = reply = self._say(session, session.check_message(message, chosen))
             if reply.get("decision") != "block":
                 self.chosen = chosen
             return _with_prompts(event, reply, chosen, given=bool(self.chosen))
@@ -253,7 +262,7 @@ class _Project:
             decision = session.after_response(payload.get("last_assistant_message") or "")
         else:
             return {}
-        self.checked = reply = _answer(event, decision, payload, self.share)
+        self.checked = reply = self._say(session, decision)
         if self.late and session.claims():
             self.chosen = session.catch_up(room)
             reply = _with_prompts(event, reply, self.chosen)

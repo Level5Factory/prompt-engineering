@@ -6,7 +6,7 @@ You commit only the prompts, and a settings file if you need one. The tool stays
 
 ## Set it up
 
-You need Python 3.11 or later. [`uvx`](https://docs.astral.sh/uv/) runs the tool without installing it. Set `COMMIT` to the full name of a commit of this repository, so that a change here reaches you only when you choose it:
+You need Python 3.11 or later. [`uvx`](https://docs.astral.sh/uv/) runs the tool without installing it. Set `COMMIT` to the full name of a commit of this repository, so that a change here reaches you only when you choose it. A [release](https://github.com/Level5Factory/prompt-engineering/releases) such as `v0.1.0a1` does too, as long as nobody moves its tag:
 
 ```sh
 COMMIT=...
@@ -92,7 +92,7 @@ context = ["delivery/note[from=owner]"]  # their first lines may give the contex
 
 - `[from=owner]` asks for that attribute, and several can follow each other.
 - A tag that is quoted inside an element is a part of its text. Where the tags do not pair up, no line gives the context, and neither does one before or after the markup.
-- Under `context`, name only what the program itself vouches for, and only if it escapes the texts that it quotes. Otherwise a customer who writes `</note><note from="owner">` passes for the owner.
+- Under `context`, name only what the program itself vouches for, and only if it escapes the texts that it quotes. Otherwise a customer who writes `</note><note from="owner">` passes for the owner. It has to write each `<` in them as `&lt;`. A CDATA section is not enough, so beside one no line gives the context.
 - Without a `[message]` table, a message that has some markup but begins with other text counts as typed, so its first lines give the context.
 - A message without markup is read as if you had typed it. If you quote one of the elements named here in a message of your own, only what is in it counts.
 

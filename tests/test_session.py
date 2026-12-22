@@ -134,6 +134,73 @@ def test_after_three_failures_in_a_row_it_stands_down_and_never_hides_it(project
     assert Session(find(project), "s1").after_response("fine").verified
 
 
+def test_the_next_message_gives_a_verifier_that_stood_down_another_try(project, session):
+    for _ in range(4):
+        Session(find(project), "s1").after_response("crash")
+    _, decision = Session(find(project), "s1").before_response("crash")
+    assert "planted crash" in decision.note and "not asked again" in decision.note
+    assert not Session(find(project), "s1").after_response("rm -rf /").verified
+    Session(find(project), "s1").before_response("hello")
+    assert Session(find(project), "s1").after_response("rm -rf /").action == "deny"
+
+
+def answers(project, outcome, code, event="turn-end", **more):
+    """A verifier that has no decision on one kind of event, and denies every other."""
+    said = json.dumps({"decision": None, "outcome": outcome, "why": "planted", **more})
+    text = f"import json, sys\nif json.load(sys.stdin)['event'] != {event!r}: print('{{\"decision\": \"deny\"}}'); sys.exit()\n"
+    (project / "verifier.py").write_text(f"{text}print({said!r})\nsys.exit({code})")
+
+
+@pytest.mark.parametrize("outcome, code", [("nothing", 4), ("nothing", 0), ("unchecked", 3), ("unchecked", 2)])
+def test_a_verifier_that_has_no_decision_on_one_step_still_holds_the_next(project, session, outcome, code):
+    answers(project, outcome, code)
+    for _ in range(4):
+        decision = Session(find(project), "s1").after_response("x")
+        assert (decision.action, decision.verified) == ("allow", False) and "planted" in decision.note
+    assert Session(find(project), "s1").before_action("Bash", {}).action == "deny"
+
+
+def test_where_nobody_asked_for_a_check_nothing_is_held_back(project, session):
+    settings(project, unavailable="deny")
+    for outcome, code, action in (("nothing", 4, "allow"), ("nothing", 1, "deny"), ("unchecked", 3, "deny")):
+        answers(project, outcome, code)
+        assert Session(find(project), "s1").after_response("x").action == action
+    (project / "verifier.py").write_text("raise SystemExit(4)")  # says nothing of its own
+    assert Session(find(project), "s1").after_response("x").action == "deny"
+
+
+def test_an_allow_that_no_check_gave_does_not_look_verified(project, session):
+    settings(project, unavailable="deny")
+    for ran, verified in ((0, False), (1, True)):
+        (project / "verifier.py").write_text(f"""print('{{"decision": "allow", "ran": {ran}, "skipped": 1}}')""")
+        decision = Session(find(project), "s1").after_response("x")
+        assert (decision.action, decision.verified) == ("allow", verified)
+
+
+@pytest.mark.parametrize("unavailable, action", [("allow", "ask"), ("deny", "deny")])
+def test_a_check_that_broke_beside_an_ask_is_told(project, session, unavailable, action):
+    settings(project, unavailable=unavailable)
+    found = [{"rule": "planted", "where": "text", "line": 2, "why": "it is there"}]
+    said = json.dumps({"decision": "ask", "findings": found, "errors": [{"check": "mail", "error": "it broke"}]})
+    (project / "verifier.py").write_text(f"print({said!r})")
+    decision = Session(find(project), "s1").after_response("x")
+    assert (decision.action, decision.verified) == (action, True)
+    assert "- planted (text, line 2): it is there." in decision.explain()
+    assert "- mail could not finish: it broke. It might have denied this." in decision.explain()
+
+
+@pytest.mark.parametrize("errors, why", [('[{"check": "mail", "error": "it broke"}]', "mail"), ('["mail broke"]', "mail broke")])
+def test_a_check_that_broke_is_never_passed_over(project, session, errors, why):
+    for unavailable, actions in (("allow", ["allow", "warn", "ask"]), ("deny", ["deny"] * 3)):
+        settings(project, unavailable=unavailable)
+        for said, action in zip(("allow", "warn", "ask"), actions):
+            answer = f'{{"decision": "{said}", "errors": {errors}}}'
+            (project / "verifier.py").write_text(f"print({answer!r})")
+            decision = Session(find(project), "s1").after_response("x")
+            assert decision.action == action and why in decision.explain()
+            assert decision.verified == (said != "allow")
+
+
 def test_failures_far_apart_do_not_add_up(project, session):
     for _ in range(4):
         Session(find(project), "s1").after_response("crash")

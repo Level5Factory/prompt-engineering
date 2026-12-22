@@ -129,6 +129,36 @@ def test_a_verifier_that_stood_down_is_mentioned_once_a_turn(hook):
     assert "not asked again" in hook("Stop", last_assistant_message="Done.")["systemMessage"]
 
 
+def test_the_agent_passes_on_that_the_checks_have_stopped(hook):
+    replies = [hook("PreToolUse", **bash("crash")) for _ in range(4)]
+    told = [reply.get("hookSpecificOutput", {}).get("additionalContext", "") for reply in replies]
+    assert ["Tell the person" in text for text in told] == [False, False, True, False]
+    assert "permissionDecision" not in replies[2]["hookSpecificOutput"]
+
+
+@pytest.mark.parametrize("answers", ['{"decision": null, "outcome": "nothing"}', '{"decision": "allow", "ran": 0}'])
+def test_that_no_check_is_set_up_is_told_once_for_each_kind_of_step(hook, project, answers):
+    (project / "verifier.py").write_text(f"print({answers!r})")
+
+    def told():
+        steps = [("PreToolUse", bash("ls"))] * 2 + [("PostToolUse", bash("ls")), ("PostToolUseFailure", bash("ls"))]
+        replies = [hook(event, **fields) for event, fields in [*steps, ("Stop", {"last_assistant_message": "Done."})]]
+        assert not any("hookSpecificOutput" in reply for reply in replies)  # it costs the agent nothing
+        return ["no check is set up" in reply.get("systemMessage", "") for reply in replies]
+
+    assert told() == [True, False, True, False, True] and told() == [False] * 5
+    hook("SessionStart", source="resume")
+    assert told() == [True, False, True, False, True]
+
+
+def test_what_the_settings_hold_back_is_not_put_down_to_the_verifier(hook, project):
+    settings(project, unavailable="deny")
+    said = '{"decision": "warn", "findings": [{"rule": "tone"}], "errors": [{"check": "mail", "error": "it broke"}]}'
+    (project / "verifier.py").write_text(f"print({said!r})")
+    reason = hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecisionReason"]
+    assert reason.startswith("A check could not finish, so the settings hold") and "- tone" in reason and "mail" in reason
+
+
 def test_text_that_cannot_be_encoded_still_reaches_the_verifier(hook):
     output = hook("PreToolUse", **bash("\ud83d rm -rf /"))["hookSpecificOutput"]
     assert output["permissionDecision"] == "deny"
@@ -171,6 +201,9 @@ def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, una
         'unavailable "deny"',
         "unavailable deny",
         'unavailable"deny"',
+        'unavailable = ["deny"]',
+        'unavailable => "deny"',
+        "unavailable = \u201cdeny\u201d",
     ],
 )
 def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
@@ -183,6 +216,20 @@ def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
     assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
     path.write_text('budgt = 1\nverifier = { command = ["check", "#strict"], unavailable = "deny" }')
     assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+    # The same line can hold the command, whole or not.
+    for line in (
+        'command = ["check"], unavailable = "deny"',
+        'command = ["check"] unavailable = "deny"',
+        'command = ["check"\nunavailable = "deny"',
+        'command = ["check, unavailable = "deny"',
+    ):
+        for text in (f"[verifier]\n{line}\n[context]", f"verifier = {{\n  {line}\n  x\n}}"):
+            path.write_text(text)
+            assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+    # A program of that name closes nothing.
+    for command in ('["deny-list"]', '[\n"check",\n"deny"\n]', '["check",\n"all", "deny"]'):
+        path.write_text(f'budgt = 1\n[verifier]\ncommand = {command}\nunavailable = "allow"')
+        assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
 
 
 def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path, monkeypatch):
@@ -581,9 +628,13 @@ def test_a_message_that_is_held_back_does_not_change_where_the_agent_works(told,
     assert told("PostToolUse", **bash("ls app"), tool_response="") == ["app"]
 
 
-@pytest.mark.parametrize("text", ["Push APP.", "see github.com/acme/app/pull/3", "cd /home/me/app && ls", "`app`"])
+@pytest.mark.parametrize(
+    "text",
+    ["Push APP.", "app...", "see github.com/acme/app/pull/3", "clone acme/app.git", "cd /home/me/app && ls", "`app`"],
+)
 def test_a_text_that_names_a_repository(text):
     assert touched(Path("/home/me/app"), text)
+    assert not touched(Path("/home/me/app"), "mend app.py")
     assert not touched(Path("/home/me/app"), text.replace("app", "app-store").replace("APP", "wrapp"))
 
 
@@ -639,6 +690,14 @@ def test_after_a_compaction_only_the_repository_at_work_gives_its_prompts_again(
     assert given("SessionStart", source="compact") == ["app"]
     assert given("PostToolUse", **bash("ls app"), tool_response="") == []
     assert given("PostToolUse", **bash("ls site"), tool_response="") == ["site"]
+
+
+def test_a_compaction_does_not_count_as_a_message(hook, workspace):
+    hook("UserPromptSubmit", prompt="push site to main", cwd=str(workspace))
+    for _ in range(2):
+        hook("SessionStart", source="compact", cwd=str(workspace))
+    waits = Session(find(workspace / "app"), "s1")
+    assert waits.waiting == ["guide/guide-of-app"] and waits._messages == 0
 
 
 def test_what_waited_and_came_with_a_lost_message_comes_again_after_a_compaction(hook, workspace):

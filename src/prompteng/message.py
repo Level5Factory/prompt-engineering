@@ -95,7 +95,8 @@ def read(message: str, words: tuple[Way, ...] = (), context: tuple[Way, ...] = (
 
     Where `words` finds nothing, all of its text counts, but no tag. A person can also type some markup. So where
     neither is set only a message that begins with a tag counts as a program's. Where one is, any tag is enough: a
-    torn one must not open what the settings close.
+    torn one must not open what the settings close. A CDATA section hides its tags from a program that knows XML, and
+    not from this one, so beside it nothing gives the context.
     """
 
     def texts(ways: tuple[Way, ...]) -> tuple[str, ...]:
@@ -103,5 +104,5 @@ def read(message: str, words: tuple[Way, ...] = (), context: tuple[Way, ...] = (
 
     asked, found = "\n\n".join(texts(words)), _elements(message)[0]
     markup = _TAG.search(message) if words or context else _TAG.match(message.lstrip())
-    tops = texts(context) if markup else (message,)
+    tops = (message,) if not markup else () if "<![CDATA[" in message else texts(context)
     return Said(asked or (html.unescape(_TAG.sub(" ", message)) if found else message), tops)

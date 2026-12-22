@@ -28,11 +28,13 @@ from .library import Prompt, load
 from .message import Said, read
 from .verifier import Decision
 
-_STAND_DOWN = 3  # failures in a row before the verifier is left alone for the session
+_STAND_DOWN = 3  # times in a row without an answer before the verifier is left alone until the next message
 _AGAIN = 10  # messages after which what applies is given anew: a rewound conversation may have lost it unnoticed
 _CLAIM = 60  # seconds that a hook has for giving the agent what waits
 _UNUSED = 30 * 24 * 3600  # seconds after which a session's file is cleared away
-STOOD_DOWN = f"Not verified: the verifier failed {_STAND_DOWN} times in a row and is not asked again in this session."
+_FAILED = f"failed {_STAND_DOWN} times in a row and is not asked again until the next message."
+STOOD_DOWN = f"Not verified: the verifier {_FAILED}"
+STANDS_DOWN = f"The verifier {_FAILED}"
 
 
 def _state_folder() -> Path:
@@ -136,6 +138,7 @@ class Session:
         self.waiting: list[str] | None = None  # what messages brought in, while the agent does not have it
         self._waited: list[str] = []  # what did so until the last message, if that one may be lost
         self.failures = 0
+        self._said: set[str] = set()  # what a person is told once
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
         if self._file and self._file.is_file():
@@ -144,6 +147,10 @@ class Session:
                     self.failures = entry["failures"]
                 elif "failed" in entry:
                     self.failures += 1
+                elif "said" in entry:
+                    self._said.add(entry["said"])
+                elif "began" in entry:
+                    self._said.clear()
                 elif "context" in entry:
                     self._enter(self.context | {each: tuple(values) for each, values in entry["context"].items()})
                 elif "compacted" in entry:
@@ -242,8 +249,17 @@ class Session:
     def restart(self) -> None:
         """Give a verifier that stood down another chance, and clear away what is long unused."""
         self.failures = 0
-        self._keep({"failures": 0})
+        self._said.clear()
+        self._keep({"failures": 0}, {"began": True})
         clear_unused()
+
+    def first(self, what: str) -> bool:
+        """Whether this is still to be said, since the session began or was taken up again."""
+        if what in self._said:
+            return False
+        self._said.add(what)
+        self._keep({"said": what})
+        return True
 
     def forget(self) -> None:
         """Begin anew: the agent no longer has any prompt in front of it."""
@@ -312,6 +328,8 @@ class Session:
         prompts |= {
             (each.prompt.id, each.prompt.digest): _entry(each.prompt) for each in (*chosen.used, *chosen.before)
         }
+        # One that was left alone gets another try with each message, so that a passing fault does not end all checks.
+        self.failures = min(self.failures, _STAND_DOWN - 1)
         return self._ask("message", list(prompts.values()), chosen.context, role="user", text=message)
 
     def accept(self, chosen: Chosen, sure: bool = True, message: bool = True) -> None:
@@ -345,13 +363,13 @@ class Session:
         state = {"unsure": sorted(self._unsure), "unsaid": sorted(self._unsaid)}
         self._keep({"messages": self._messages, **state, "moved": self._moved, "waited": self._waited})
 
-    def hold(self, chosen: Chosen) -> None:
+    def hold(self, chosen: Chosen, message: bool = True) -> None:
         """Keep what a message brought in until the agent works in this project, and tell it nothing yet.
 
         The context changes at once. What that puts in or out of force is said together with the prompts.
         """
         earlier = self._owed()
-        self.accept(replace(chosen, used=(), before=()), sure=False)
+        self.accept(replace(chosen, used=(), before=()), sure=False, message=message)
         self._wait([choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out)], earlier)
 
     def _wait(self, *names: Iterable[str]) -> None:
@@ -418,6 +436,7 @@ class Session:
         if config.unavailable == "allow" and self.failures >= _STAND_DOWN:
             return Decision("allow", verified=False, note=STOOD_DOWN)
         question = {
+            "version": 1,
             "event": event,
             **details,
             "time_ns": time.time_ns(),
@@ -428,10 +447,13 @@ class Session:
         try:
             decision = verifier.ask(config.verifier, question, timeout=config.timeout, cwd=config.root)
         except verifier.Unavailable as error:
-            self._count(failed=True)
+            # One that says why it cannot judge this step is at work, and may have to hold the next one back.
+            self._count(failed=not error.answered)
             note = f"Not verified: {error}."
             if config.unavailable == "allow" and self.failures >= _STAND_DOWN:
-                note += f" After {_STAND_DOWN} failures in a row it is not asked again in this session."
+                note += f" {STANDS_DOWN}"
             return Decision(config.unavailable, verified=False, note=note)
         self._count(failed=False)
+        if decision.errors and decision.action != "deny" and config.unavailable == "deny":
+            return replace(decision, action="deny", note="A check could not finish, so the settings hold this step back.")
         return decision
