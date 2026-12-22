@@ -91,7 +91,8 @@ def _fenced(lines: list[str]) -> list[str]:
 def _depths(lines: list[str], fenced: list[str]) -> list[int]:
     """For each line where a paragraph or a list item begins, how deep that is indented.
 
-    In an item its first line tells, as it may go on without an indent. Elsewhere the first line can have one too many.
+    The first line tells, as a paragraph in an item may go on without an indent. Up to three spaces more than the text
+    of that item has, or than none outside of items, mean nothing. Four make it code.
     """
     depths = [_indent(line) for line in lines]
     items: list[int] = []  # the depths of those that we are in
@@ -106,9 +107,13 @@ def _depths(lines: list[str], fenced: list[str]) -> list[int]:
             while items and items[-1] >= depths[index]:
                 items.pop()
             begun = None if item or items else index
-            items += [depths[index]] if item else []
-        elif begun is not None:
-            depths[begun] = min(depths[begun], depths[index])
+            text = items[-1] + 2 if items else 0
+            if item:
+                items.append(depths[index])
+            elif depths[index] < text + 4:
+                depths[index] = min(depths[index], text)
+        elif begun is not None and depths[index] < 4:
+            depths[begun] = 0
     return depths
 
 
@@ -338,9 +343,11 @@ def _leads(
                         break
                     begins, text = _paragraph(lines, fenced, start, index)
                     other = _ITEM.match(lines[begins])
+                free = depth <= margin + 1  # nothing deeper stands below it, which its words would be for
                 depth, later = depths[begins], lines[begins + 1 : index + 1]
                 # The next list's words can stand right under the last item of this one, and are its text then.
-                if (item or near) and any(_indent(line) <= margin for line in later) and _introduces(text):
+                right_under = free and any(_indent(line) <= margin for line in later)
+                if (item or near) and right_under and _introduces(text):
                     break
                 if depth < margin or depth == margin and not (other or beside):
                     break

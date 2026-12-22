@@ -45,10 +45,11 @@ class _Element:
     start: int
 
 
-def _elements(text: str) -> tuple[list[_Element], set[str]]:
+def _elements(text: str, single: bool = False) -> tuple[list[_Element], set[str]]:
     """The elements that stand directly in a text, and the names whose tags do not pair up in it.
 
     What is inside an element is not looked at, so a tag that somebody quotes in a note is a part of that note.
+    With `single` an empty one that is written as `<note/>` counts as well.
     """
     tags = list(_TAG.finditer(text))
     ends: dict[int, re.Match[str]] = {}
@@ -65,7 +66,8 @@ def _elements(text: str) -> tuple[list[_Element], set[str]]:
     torn |= {name for name, starts in begun.items() if starts}
     found, after = [], 0
     for tag in tags:
-        if tag.start() >= after and (end := ends.get(tag.start())):
+        whole = tag if single and tag[tag.re.groups] and not tag[1] else None
+        if tag.start() >= after and (end := ends.get(tag.start(), whole)):
             given = {name: html.unescape(one or two) for name, one, two in re.findall(_ATTRIBUTE, tag[3])}
             found.append(_Element(tag[2], given, text[tag.end() : end.start()], tag.start()))
             after = end.end()
@@ -75,7 +77,7 @@ def _elements(text: str) -> tuple[list[_Element], set[str]]:
 def _at(text: str, steps: Way) -> list[str]:
     """What the elements at the end of a way hold. Nothing where a tag too many could make one text pass for another."""
     (name, wanted), *deeper = steps
-    found, torn = _elements(text)
+    found, torn = _elements(text, single=True)
     if name in torn:
         return []
     texts = [each.text for each in found if each.name == name and wanted.items() <= each.attributes.items()]
