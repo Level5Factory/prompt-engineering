@@ -72,9 +72,11 @@ def _split_one(
         if folder == name and (config.root / other).is_file() and not args.force:
             raise LibraryError(f"{config.library / name} already holds {other}; pass --name to keep {source} apart")
     changes = plan(prompts, config.library / name, args.always)
+    ids = {prompt.id for prompt in changes.prompts}
+    moved = {prompt.id: prompt.path for prompt in changes.remove if prompt.id in ids}
+    for prompt in changes.stray:
+        print(f"note: {prompt.path} is {prompt.id}, which is not in {source}. If it was split from there, delete it")
     if args.check:
-        ids = {prompt.id for prompt in changes.prompts}
-        moved = {prompt.id: prompt.path for prompt in changes.remove if prompt.id in ids}
         for prompt in changes.write:
             print(f"in the wrong place: {moved[prompt.id]}" if prompt.id in moved else f"out of date: {prompt.id}")
         for prompt in changes.remove:
@@ -89,6 +91,8 @@ def _split_one(
         f"{source}: {len(prompts)} prompts in {config.library / name} "
         f"({len(changes.write)} written, {len(changes.remove)} removed)"
     )
+    for path_before in moved.values():
+        print(f"note: {path_before} was in the wrong place and is moved back")
     for folder, other in others:
         if folder != name and not (config.root / other).is_file():
             print(f"note: {other} is gone, but its prompts are still in use. If it was moved, delete {config.library / folder}")

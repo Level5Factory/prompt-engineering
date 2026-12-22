@@ -33,6 +33,7 @@ _FORBIDS = re.compile(  # also as in "__Never__", where a mark for bold stands b
 )
 _FORCE = frozenset("always avoid cannot do don ever may must mustn never no not only please shall should t".split())
 _POINTS = re.compile(r"(?<![^\W_])(?:this|these|those|following|below)(?![^\W_])", re.IGNORECASE)
+_POINTING = re.compile(_POINTS.pattern + r"(?:\s+\w+)?\W*$", re.IGNORECASE)  # as in "do these", "edit these files."
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 SIZE = 2000  # characters that a prompt should stay under
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
@@ -177,8 +178,10 @@ def _tree(
         stack.append(section)
 
     # "**Never** do these:" is no name for the text after its list. Where that is unclear, its words are kept.
-    ends = ""  # where a label ends that is no name: at any block, or at "text" after a list or code; else at the next one
-    past = False  # whether a list or code has come since
+    ends = False  # whether the last label is no name, so that text can end it
+    past = False  # whether plain text does so now, as a list or code has come since
+    whole = False  # whether its sentence says it all, so that "To release:" ends it too
+    led = False  # whether the last block introduces this one
     line = ""
     for index in range(start, len(lines)):
         if _remark(lines, fenced, index):
@@ -189,24 +192,26 @@ def _tree(
         item = not fenced[index] and bool(_ITEM.match(line))
         if not fenced[index] and (match := _HEADING.match(line)):
             open_section(match[2].rstrip(": "), len(match[1]), index)
-            ends = ""
+            ends = False
             continue
         if not fenced[index] and (match := _LABEL.match(line)):
             if not before.strip() or _LABEL.match(before):  # else they are bold words in the middle of a paragraph
                 open_section(match[2], _LABEL_LEVEL, index)
                 text = _paragraph(lines, fenced, start, index)[1]
-                ends, past = "", False
-                if _names_nothing(match[2]) and not _names_nothing(text):  # "**Never**" alone is like a heading
-                    ends = "text" if _ends_in_colon(text) else "any"  # "**Never** drop it." says it all
+                led = False
+                ends = _names_nothing(match[2]) and not _names_nothing(text)  # "**Never**" alone is like a heading
+                past = whole = bool(re.search(r"[.!?]\W*$", text)) and not _POINTS.search(text)  # "**Never** drop it."
             continue
         if not item and before.strip():
             continue
         if ends and not _indent(line):
-            plain = not item and not fenced[index] and not _introduces(_paragraph(lines, fenced, start, index)[1])
-            if ends == "any" or past and plain:
+            leads = not item and not fenced[index] and _introduces(_paragraph(lines, fenced, start, index)[1])
+            if item or fenced[index]:
+                past, whole = True, False  # the one right after the label is most likely what it is about
+            elif past and not led and (whole or not leads):
                 open_section("", _LABEL_LEVEL, index, resumed=True)
-                ends = ""
-            past = past or item or bool(fenced[index])
+                ends = False
+            led = leads
         level = _ITEM_LEVEL + _indent(line)
         if index in topics:
             open_section(topics[index], level, index)
@@ -231,7 +236,10 @@ def _names_nothing(text: str) -> bool:
 
 def _introduces(text: str) -> bool:
     """Whether a paragraph announces what follows, as in "Do these:", "**Never** do *these:*" or just "**Never**"."""
-    return _ends_in_colon(text) or _names_nothing(text)
+    if _ends_in_colon(text) or _names_nothing(text):
+        return True
+    last = re.split(r"(?<=[.!?])\s+", text)[-1]  # "Do not do any of the following." begins with it and points on
+    return bool(_POINTING.search(last) and _FORBIDS.search(" ".join(last.split()[:4])))
 
 
 def _paragraph(lines: list[str], fenced: list[str], start: int, index: int) -> tuple[int, str]:
@@ -476,6 +484,7 @@ class Changes:
     dropped: list[
         tuple[Prompt, Prompt | None]
     ]  # had settings made by hand that are not kept; and what has its text now
+    stray: list[Prompt]  # in another folder, and by its name from this source, which has no such section
 
 
 def _set_by_hand(prompt: Prompt) -> dict[str, Any]:
@@ -491,6 +500,7 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
     paths = {prompt.id: folder / (prompt.id.split("/", 1)[1] + ".md") for prompt in prompts}
     sources = {prompt.source for prompt in prompts}
     old: dict[str, tuple[Prompt, bool]] = {}
+    stray: list[Prompt] = []
     for path in sorted(folder.parent.rglob("*.md")):  # somebody may have put one elsewhere
         if not is_prompt(path):
             if path in paths.values():
@@ -503,8 +513,12 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
                 raise
             continue  # it may be of another source, and that one says so
         if path.parent != folder:
-            if prompt.id not in paths:
+            if prompt.source not in sources:
                 continue  # it is of another split, as in a repository that is shared here
+            if prompt.id not in paths:
+                if prompt.id.split("/", 1)[0] == folder.name:
+                    stray.append(prompt)
+                continue
         elif prompt.id.split("/", 1)[0] != folder.name and prompt.source not in sources:
             if path in paths.values():
                 raise LibraryError(f"{path} is in the way: it is {prompt.id}. Split {prompt.source} first")
@@ -533,7 +547,7 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
     pattern = re.compile(always, re.IGNORECASE) if always else None
     by_hand = [*unclaimed.values(), *(prompt for prompt, _ in old.values() if prompt.overruled)]
     bodies = {prompt.body for prompt, _ in old.values()}
-    result = Changes([], [], moved, [], [])
+    result = Changes([], [], moved, [], [], stray)
     for prompt in prompts:
         before, edited = old.pop(prompt.id, (None, False))
         if kept := settings.get(prompt.id):

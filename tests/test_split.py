@@ -368,7 +368,8 @@ def test_no_item_loses_the_words_that_forbid_it(text):
         f"**Never** do these:\n\n- Drop {WORDS}\n\n- Delete {WORDS}\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"**Never** do these:\n- Drop {WORDS}\n- Delete {WORDS}\n\nRun the tests. {WORDS}\n\n- **Push.** a {WORDS}",
         f"**Don't** do this:\n\n```\ndrop\n\n# {WORDS}\n```\n\nRun the tests. {WORDS}\n\n- Push. {WORDS}\n- Tag. {WORDS}",
-        f"**Never** drop it. {WORDS}\n\n- **Tests.** Run the tests. {WORDS}\n- **Pushing.** Push. {WORDS}",
+        f"**Never** drop it. {WORDS}.\n\nRun the tests. {WORDS}\n\n- **Pushing.** Push. {WORDS}",
+        f"**Never** drop it. {WORDS}.\n\nFor a release:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
         f"Never run this:\n\n```\ndrop {WORDS}\n```\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"Never do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"Never do these:\n\n#### Drop\n\nIt {WORDS}\n\n### Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
@@ -416,6 +417,13 @@ NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", 
         "**Don't:**\n\nDrop WORDS\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "**Never** do this:\n\nNOTEDrop WORDS\n\nDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "**Never do these:**\n\n- Drop WORDS\n\nNOTEOr this:\n\n```\nDrop all WORDS\n```\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these\n- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** do any of the following.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** run this.\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
+        "**Never** touch it.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTEDrop all WORDS\n\nRun the tests. WORDS",
+        "**DO NOT** edit these files\n\nNOTEIn production:\n\n- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "Do not do any of the following.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
         "Never do these:\n\nIn production:\n\nNOTE**Tables.** Drop WORDS\n\n**Data.** Drop all WORDS\n\n# Work\n\nRun the tests. WORDS",
         "Never\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
     ],
@@ -450,7 +458,8 @@ def test_a_prompt_whose_file_somebody_moved_goes_back_with_its_settings(project,
     path.rename(moved)
     capsys.readouterr()
     assert main(["split", "--check"]) == 1 and capsys.readouterr().out == f"in the wrong place: {moved}\n"
-    assert main(["split", "handbook.md"]) == 0 == main(["split", "--check"])
+    assert main(["split", "handbook.md"]) == 0 and f"note: {moved} was in the wrong place" in capsys.readouterr().out
+    assert main(["split", "--check"]) == 0
     [tone] = [prompt for prompt in load(project / "prompts") if prompt.id == "handbook/tone"]
     assert tone.when == ("wording",) and tone.path == str(path) and not moved.exists()
     shutil.copy(path, moved)
@@ -471,13 +480,19 @@ def test_a_prompt_among_those_of_another_source_goes_back_with_its_own(project, 
     assert 'when = ["wording"]' in path.read_text() and "notes/notes" not in moved.parent.joinpath("tone.md").read_text()
 
 
-def test_the_prompts_of_a_shared_repository_in_the_library_are_left_alone(project):
+def test_a_prompt_in_another_folder_that_the_source_does_not_have_is_named_and_left_alone(project, capsys):
     main(["split", "handbook.md", "--max", "400"])
+    capsys.readouterr()
     shared = project / "prompts" / "shared" / "handbook" / "lunch.md"
     shared.parent.mkdir(parents=True)
     tone = (project / "prompts" / "handbook" / "tone.md").read_text()
     shared.write_text(tone.replace("handbook/tone", "handbook/lunch"))
     assert main(["split", "handbook.md"]) == 0 == main(["split", "--check"]) and shared.exists()
+    assert capsys.readouterr().out.count(f"note: {shared} is handbook/lunch, which is not in handbook.md.") == 2
+    # One of another source is never taken for one that was moved, even with the same id. That shows when they are read.
+    shared.write_text(tone.replace("handbook.md", "their.md"))
+    assert main(["split", "handbook.md"]) == 0 and shared.exists() and main(["list"]) == 2
+    assert "handbook/tone is already used" in capsys.readouterr().err
 
 
 def test_two_prompts_whose_files_were_swapped_go_back(project):
