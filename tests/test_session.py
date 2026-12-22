@@ -141,11 +141,11 @@ def test_failures_far_apart_do_not_add_up(project, session):
 
 
 @pytest.mark.parametrize("findings", ["null", '["text"]', '"text"'])
-@pytest.mark.parametrize("code", [0, 1])
-def test_a_step_the_verifier_holds_stays_held_whatever_else_is_wrong(project, session, findings, code):
+@pytest.mark.parametrize("code, form", [(0, "%s"), (1, "%s"), (0, "[%s]")])
+def test_a_step_the_verifier_holds_stays_held_whatever_else_is_wrong(project, session, findings, code, form):
     for word, verified in (("deny", True), ("ask", True), ("allow", False)):
         answer = f'{{"decision": "{word}", "findings": {findings}}}'
-        (project / "verifier.py").write_text(f"print({answer!r}); raise SystemExit({code})")
+        (project / "verifier.py").write_text(f"print({form % answer!r}); raise SystemExit({code})")
         decision = Session(find(project), "s1").after_response("x")
         assert (decision.action, decision.verified) == (word, verified)
 

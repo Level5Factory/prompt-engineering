@@ -86,8 +86,8 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
         answer = None
         fault = fault or f"{name} gave no decision of {', '.join(ACTIONS)} in JSON"
     # A step that the verifier holds back stays held, whatever else is wrong with its answer.
-    held = _held(said.decode(errors="replace")) if answer is None else answer
-    action = held.get("decision") if isinstance(held, dict) else None
+    held = answer if isinstance(answer, dict) else _held(said.decode(errors="replace"))
+    action = held.get("decision") if held else None
     findings = held.get("findings", []) if isinstance(held, dict) else []
     if not isinstance(findings, list) or not all(isinstance(finding, dict) for finding in findings):
         findings = None

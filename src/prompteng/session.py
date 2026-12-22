@@ -366,13 +366,17 @@ class Session:
         """Whether it is this hook that gives what waits. Tools can end at the same moment, each with a hook."""
         if not self._file:
             return True
-        now, token = time.time(), uuid4().hex
-        self._keep({"claim": token, "at": now})
+        token = uuid4().hex
+        self._keep({"claim": token, "at": time.time()})
         entries = [entry for entry in read_lines(self._file) if isinstance(entry, dict)]
         last = max((index for index, entry in enumerate(entries) if "waiting" in entry), default=0)
-        # A hook that was stopped after its claim must not keep the prompts from the agent for good.
-        claims = [entry["claim"] for entry in entries[last:] if "claim" in entry and entry["at"] > now - _CLAIM]
-        return claims[:1] == [token]
+        # A hook that was stopped after its claim must not keep the prompts from the agent for good. So the first claim
+        # after its time has passed holds, and one that came too early changes nothing for those after it.
+        holds, since = "", 0.0
+        for entry in entries[last:]:
+            if "claim" in entry and (not holds or abs(entry["at"] - since) > _CLAIM):
+                holds, since = entry["claim"], entry["at"]
+        return holds == token
 
     def catch_up(self, budget: int | None = None, context: Context | None = None) -> Chosen:
         """What the agent needs now that it works here: what the last messages brought in, and what applies anyway."""

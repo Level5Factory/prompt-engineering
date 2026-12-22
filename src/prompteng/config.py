@@ -43,6 +43,12 @@ class Config:
         return self.libraries[0]
 
 
+# A line that gives a setting the value "deny", also with a slip in its name, its sign or its quotes.
+_CLOSES = re.compile(
+    r"""^[ \t]*(?:[^#\s].*[=:]\s*["']*|["'\w.-]+(?:[ \t]+["']*|["']))deny""", re.MULTILINE | re.IGNORECASE
+)
+
+
 def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object, where: str) -> Any:
     value = table.pop(name, default)
     if not isinstance(value, kind) or isinstance(value, bool):
@@ -65,7 +71,7 @@ def read(path: Path) -> Config:
         return _parse(path, text)
     except ConfigError as error:
         # A slip anywhere in the file must not turn "deny" into "allow".
-        error.deny = bool(re.search(r"""^[ \t]*[^#\s].*=\s*["']*deny""", text, re.MULTILINE))
+        error.deny = bool(_CLOSES.search(text))
         raise
 
 

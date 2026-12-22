@@ -159,13 +159,27 @@ def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, una
         assert "not verified" in reply["systemMessage"]
 
 
-@pytest.mark.parametrize("slip", ["unavailable = deny", 'unavailble = "deny"', "unavailable = 'deny", 'unavailable = "denyy"'])
+@pytest.mark.parametrize(
+    "slip",
+    [
+        "unavailable = deny",
+        'unavailble = "deny"',
+        "unavailable = 'deny",
+        'unavailable = "denyy"',
+        'unavailable = "Deny"',
+        'unavailable: "deny"',
+        'unavailable "deny"',
+        "unavailable deny",
+        'unavailable"deny"',
+    ],
+)
 def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
     settings(project, unavailable="deny")
     path = project / "prompteng.toml"
     path.write_text(path.read_text().replace('unavailable = "deny"', slip))
     assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
-    path.write_text(path.read_text().replace(slip, '# unavailable = "deny"\nunavailble = "allow"'))
+    opens = '# unavailable = "deny"\nunavailble = "allow"  # when it gives no answer: "allow", or "deny"'
+    path.write_text(path.read_text().replace(slip, opens))
     assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
     path.write_text('budgt = 1\nverifier = { command = ["check", "#strict"], unavailable = "deny" }')
     assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
@@ -725,6 +739,19 @@ def test_tools_that_end_at_the_same_moment_give_what_waits_once(workspace, monke
     second.accept(second.catch_up())
     waits.hold(waits.choose("push to main"))
     assert first.claims()
+
+
+def test_a_claim_that_came_too_early_does_not_keep_later_ones_waiting(workspace, monkeypatch):
+    waits, begin = Session(find(workspace / "app"), "s1"), time.time()
+    waits.hold(waits.choose("push to main"))
+
+    def claims(after):
+        monkeypatch.setattr(time, "time", lambda: begin + after)
+        return waits.claims()
+
+    # The agent uses a tool every half minute, and each hook that may give them is stopped before it can.
+    assert [claims(after) for after in (0, 30, 59, 61, 91, 120, 122)] == [True, False, False, True, False, False, True]
+    assert claims(-3600)  # the clock was set back
 
 
 def test_what_waits_is_not_lost_when_the_agent_asks_for_something_else(workspace, capsys):
