@@ -6,6 +6,7 @@ import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 FILE = "prompteng.toml"
 
@@ -29,7 +30,7 @@ class Config:
     given: str = ""  # that file, when it was named on the command line and not found
 
 
-def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object, where: str) -> object:
+def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object, where: str) -> Any:
     value = table.pop(name, default)
     if not isinstance(value, kind) or isinstance(value, bool):
         raise ConfigError(f"{where}: {name} has the wrong type")
