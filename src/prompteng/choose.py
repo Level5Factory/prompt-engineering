@@ -32,7 +32,7 @@ _STOP = frozenset(
 )
 _TITLE_WEIGHT = 3  # a word in a title counts as this many in the body
 _K1, _B = 1.2, 0.75  # the usual BM25 settings
-_ALWAYS = "always"
+_ALWAYS, ASKED = "always", "asked for"
 _NEAR_BEST = 0.5  # a prompt must score this share of the best one
 
 
@@ -71,7 +71,7 @@ class Chosen:
     used: tuple[Choice, ...]
     left_out: tuple[Choice, ...]  # relevant, but over the budget or the limit
     how: str  # how the agent can read one of those
-    named: int = 10  # how many of those the block names
+    named: int = 10  # how many the block names, of those and of the ones below
     project: str = ""  # whose prompts these are, in a session that holds several projects
     context: Context = field(default_factory=dict)  # the context they are for
     before: tuple[Choice, ...] = ()  # apply too, and the agent has them already
@@ -141,7 +141,7 @@ def choose(
     how: str = "run `prompteng show ID`",
     project: str = "",
     context: Context | None = None,
-    given: Mapping[tuple[str, str], bool] | None = None,
+    given: Mapping[str, bool] | None = None,
     ended: Sequence[str] = (),
 ) -> Chosen:
     """The prompts for a message: what always applies, then what is for the context, then the most relevant.
@@ -150,10 +150,10 @@ def choose(
     knows which it wants. `budget` is in characters of the finished block of prompts,
     and `limit` counts the prompts that were found by words. `how` tells the agent
     how to read a prompt that was left out, and `project` whose prompts they are.
-    `given` holds the keys of the prompts that the agent still has in front of it, each with
-    whether it was in force until now, and `ended` the ids of those that no longer apply.
+    `given` holds the ids of the prompts that the agent still has in front of it, each with
+    whether it was in force until now, and `ended` those of the ones that no longer apply.
     """
-    context, given = context or {}, given or {}
+    context, given, asked = context or {}, given or {}, list(dict.fromkeys(use or ()))
     # One that always applies in some context stays in while that context is not known.
     fit = {prompt.id: fits(prompt.where, context) for prompt in prompts}
     picked = [
@@ -165,9 +165,9 @@ def choose(
     rest = [prompt for prompt in prompts if fit[prompt.id] is not False and prompt.id not in taken]
     if use is not None:
         by_id = {prompt.id: prompt for prompt in prompts}
-        if unknown := [name for name in use if name not in by_id]:
+        if unknown := [name for name in asked if name not in by_id]:
             raise LibraryError(f"no prompt named {', '.join(unknown)}")
-        found = [Choice(by_id[name], "asked for") for name in dict.fromkeys(use) if name not in taken]
+        found = [Choice(by_id[name], ASKED) for name in asked if name not in taken]
     else:
         words = _words(message)
         found = []
@@ -204,24 +204,30 @@ def choose(
 
     room = limit if use is None else len(found)
     for choice in picked + found:
-        if choice.prompt.key in given and (choice.must or use is None):
+        name = choice.prompt.id
+        if name in given and name not in asked:
             if choice.must or room > 0:
                 before.append(choice)
-                again += [] if choice.must and given[choice.prompt.key] else [choice.prompt.id]
+                again += [] if choice.must and given[name] else [name]
                 room -= not choice.must
             continue
         enters = (choice.must or room > 0) and len(render(result(choice))) <= budget
         (used if enters else left_out).append(choice)
         room -= enters and not choice.must
-    # The names of those left out take room too.
+    # The names take room too. What applies here whatever the message says is the last to go.
     while len(render(result())) > budget:
-        if used and not used[-1].must:
+        if used and (not used[-1].must or not named):
             left_out.insert(0, used.pop())
         elif named:
             named -= 1
         else:
             break
     return result()
+
+
+def _some(names: Sequence[str], most: int) -> str:
+    more = [f"{len(names) - most} more"] if len(names) > most else []
+    return ", ".join([*names[:most], *more])
 
 
 def render(chosen: Chosen) -> str:
@@ -237,7 +243,9 @@ def render(chosen: Chosen) -> str:
         prompt = choice.prompt
         # The headings above the text, without the one that it starts with.
         first = prompt.body.partition("\n")[0]
-        above = [part for part in prompt.title.split(SEPARATOR) if not (first[0] == "#" and first.strip("# ") == part)]
+        above = [
+            part for part in prompt.title.split(SEPARATOR) if not first.startswith("#") or first.strip("# ") != part
+        ]
         opening = tag("prompt", id=prompt.id, kind=prompt.kind, under=SEPARATOR.join(above))
         parts.append(f"{opening}\n{prompt.body}\n</prompt>")
     if chosen.missed:
@@ -245,9 +253,9 @@ def render(chosen: Chosen) -> str:
     if len(chosen.before) > len(chosen.again):
         parts.append("What you were given earlier for every message or for this context still applies.")
     if chosen.again:
-        parts.append(f"Applies here too, given earlier: {', '.join(chosen.again)}.")
+        parts.append(f"Applies here too, given earlier: {_some(chosen.again, chosen.named)}.")
     if chosen.ended:
-        parts.append(f"No longer applies: {', '.join(chosen.ended)}.")
+        parts.append(f"No longer applies: {_some(chosen.ended, chosen.named)}.")
     if names := ", ".join(choice.prompt.id for choice in chosen.left_out[: chosen.named]):
         parts.append(f"Also relevant, not included: {names}. To read one, {chosen.how}.")
     parts.append("</prompts>")

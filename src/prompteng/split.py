@@ -323,6 +323,7 @@ def split_text(text: str, name: str, source: str, limit: int = 2000, contexts: I
                 lines=(start + 1, end),
                 body="\n".join(lines[start:end]),
                 **vars(given),
+                from_source=bool(settings),
             )
         )
     return prompts
@@ -336,18 +337,17 @@ class Changes:
     write: list[Prompt]  # new, or different from what is on disk
     remove: list[Prompt]  # on disk, and no longer in the source
     edited: list[Prompt]  # edited by hand, and about to be replaced or removed
-    dropped: list[Prompt]  # had settings, and have no successor to take them
+    dropped: list[Prompt]  # had settings made by hand, which are not kept
 
 
 def _set_by_hand(prompt: Prompt) -> dict[str, Any]:
+    if prompt.from_source:
+        return {}
     return {name: getattr(prompt, name) for name in vars(Settings()) if getattr(prompt, name)}
 
 
-def plan(prompts: list[Prompt], folder: Path, always: str | None = None, keep: bool = True) -> Changes:
-    """Compare a fresh split with the folder.
-
-    Settings made by hand in the folder are kept, unless `keep` is false because the source has its own.
-    """
+def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Changes:
+    """Compare a fresh split with the folder. Settings made by hand there are kept, unless the source has its own."""
     paths = {prompt.id: folder / (prompt.id.split("/", 1)[1] + ".md") for prompt in prompts}
     old: dict[str, tuple[Prompt, bool]] = {}
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
@@ -364,7 +364,7 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None, keep: b
     # Settings go with the same text under the same id, then with the same text wherever its
     # id moved to, and only then with the id, where that text was changed and not moved.
     texts = {prompt.body for prompt in prompts}
-    unclaimed = {prompt.id: prompt for prompt, _ in old.values() if keep and _set_by_hand(prompt)}
+    unclaimed = {prompt.id: prompt for prompt, _ in old.values() if _set_by_hand(prompt)}
     settings: dict[str, Prompt] = {}
     for same in (
         lambda new, before: new.id == before.id and new.body == before.body,
@@ -372,7 +372,7 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None, keep: b
         lambda new, before: new.id == before.id and before.body not in texts,
     ):
         for prompt in prompts:
-            if prompt.id not in settings:
+            if prompt.id not in settings and not prompt.from_source:
                 before = next((before for before in unclaimed.values() if same(prompt, before)), None)
                 if before:
                     settings[prompt.id] = unclaimed.pop(before.id)

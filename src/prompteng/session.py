@@ -17,7 +17,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import verifier
-from .choose import Chosen, choose
+from .choose import ASKED, Chosen, choose
 from .config import Config, ConfigError
 from .context import Context, fits, from_message
 from .library import Prompt, load
@@ -70,12 +70,18 @@ def _entry(prompt: Prompt) -> dict:
     }
 
 
+def _same(entry: dict, prompt: Prompt) -> bool:
+    """Whether the agent was given this prompt as it is now, in its text and in what it is for."""
+    purpose = {name: entry[name] for name in ("for", "kind", "rule") if name in entry}
+    return entry["digest"] == prompt.digest and purpose == prompt.purpose
+
+
 class Session:
     """Without a name nothing is kept between processes, which suits a long-lived one.
 
     A prompt stays in force for the whole session, because the agent still has it in front
     of it: "yes, go ahead" must not lift the rule that made the agent ask. Only one that is for
-    a context ends with that context. For the same reason a prompt is given once, until the
+    a context ends with that context, and one that was asked for in spite of it with the next. For the same reason a prompt is given once, until the
     agent's own memory of it is compacted.
 
     What is kept is a file of JSON lines that is only ever added to, so that hooks running
@@ -89,8 +95,9 @@ class Session:
         self.how = how or f"run `{program} show ID{session}`"
         self.how_context = f"run `{program} show -c NAME=VALUE{session}`"
         self.context: Context = {}
-        self._given: dict[tuple[str, str], dict] = {}
-        self._seen: set[tuple[str, str]] = set()  # those that the agent still has in front of it
+        self._given: dict[tuple[str, str], dict] = {}  # by id and text, as an id can pass to another text
+        self._last: dict[str, dict] = {}  # what the agent still has in front of it under each id
+        self._asked: set[str] = set()  # those that it asked for by id in this context
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name else None
@@ -103,16 +110,17 @@ class Session:
                 if "failures" in entry:
                     self.failures = entry["failures"]
                 elif "context" in entry:
-                    self.context = {each: tuple(values) for each, values in entry["context"].items()}
+                    self.context |= {each: tuple(values) for each, values in entry["context"].items()}
+                    self._asked.clear()
                 elif "compacted" in entry:
-                    self._seen.clear()
+                    self._last.clear()
+                elif "asked" in entry:
+                    self._asked.update(entry["asked"])
                 else:
                     self._add(entry)
 
     def _add(self, entry: dict) -> None:
-        key = entry["id"], entry["digest"]
-        self._given[key] = entry
-        self._seen.add(key)
+        self._given[entry["id"], entry["digest"]] = self._last[entry["id"]] = entry
 
     @property
     def in_force(self) -> list[dict]:
@@ -122,7 +130,9 @@ class Session:
         def where(entry: dict) -> tuple:
             return tuple((name, tuple(values)) for name, values in entry.get("for", {}).items())
 
-        return [entry for entry in self._given.values() if fits(where(entry), context) is not False]
+        asked = self._asked if context == self.context else ()
+        given = self._given.values()
+        return [entry for entry in given if entry["id"] in asked or fits(where(entry), context) is not False]
 
     def _keep(self, *entries: dict) -> None:
         if self._file and entries:
@@ -135,16 +145,22 @@ class Session:
             self.failures = failures
             self._keep({"failures": failures})
 
-    def give(self, prompts: Iterable[Prompt]) -> None:
-        """Put prompts in force: the agent has been given them."""
-        new = [_entry(prompt) for prompt in prompts if prompt.key not in self._seen]
+    def _has(self, prompt: Prompt) -> bool:
+        return prompt.id in self._last and _same(self._last[prompt.id], prompt)
+
+    def give(self, prompts: Iterable[Prompt], asked: Iterable[str] = ()) -> None:
+        """Put prompts in force: the agent has been given them. `asked` are the ids that it named itself."""
+        new = [_entry(prompt) for prompt in prompts if not self._has(prompt)]
         for entry in new:
             self._add(entry)
         self._keep(*new)
+        if more := sorted(set(asked) - self._asked):
+            self._asked.update(more)
+            self._keep({"asked": more})
 
     def compacted(self) -> None:
         """The agent has only a summary of what it was given, so give it again when it applies."""
-        self._seen.clear()
+        self._last.clear()
         self._keep({"compacted": True})
 
     def restart(self) -> None:
@@ -157,7 +173,8 @@ class Session:
         """Begin anew: the agent no longer has any prompt in front of it."""
         self.context, self.failures = {}, 0
         self._given.clear()
-        self._seen.clear()
+        self._last.clear()
+        self._asked.clear()
         if self._file:
             self._file.unlink(missing_ok=True)
 
@@ -180,7 +197,7 @@ class Session:
         named = {name for prompt in prompts for name, _ in prompt.where}
         if missing := sorted(named - config.contexts.keys()):
             raise ConfigError(f"[context] in prompteng.toml does not name {', '.join(missing)}, which prompts are for")
-        until_now = {entry["id"]: entry["digest"] for entry in self.in_force}
+        until_now = [entry["id"] for entry in self.in_force]
         now = {entry["id"] for entry in self._applying(context)}
         chosen = choose(
             prompts,
@@ -191,23 +208,29 @@ class Session:
             how=self.how,
             project=config.project,
             context=context,
-            given={key: key in until_now.items() for key in self._seen},
+            given={prompt.id: prompt.id in until_now for prompt in prompts if self._has(prompt)},
             ended=[name for name in until_now if name not in now],
         )
+        given = {choice.prompt.id for choice in chosen.used}
+        ended = tuple(name for name in chosen.ended if name not in given)
         # What is not recognised is said once, and not with every message after it.
-        return chosen if context != self.context else replace(chosen, missed="")
+        return replace(chosen, ended=ended, missed=chosen.missed if context != self.context else "")
 
     def check_message(self, message: str, chosen: Chosen) -> Decision:
         """Check a message with its prompts, which are not in force before the agent is given them."""
-        new = [_entry(choice.prompt) for choice in chosen.used if choice.prompt.key not in self._given]
-        return self._ask("message", new, chosen.context, role="user", text=message)
+        prompts = {(entry["id"], entry["digest"]): entry for entry in self._applying(chosen.context)}
+        prompts |= {(choice.prompt.id, choice.prompt.digest): _entry(choice.prompt) for choice in chosen.used}
+        return self._ask("message", list(prompts.values()), chosen.context, role="user", text=message)
 
     def accept(self, chosen: Chosen) -> None:
         """The agent gets these prompts, and works in their context from now on."""
-        if chosen.context != self.context:
+        # Only what changed is kept, so that two changes at the same moment do not undo each other.
+        if new := {name: values for name, values in chosen.context.items() if self.context.get(name) != values}:
             self.context = chosen.context
-            self._keep({"context": self.context})
-        self.give(choice.prompt for choice in chosen.used)
+            self._asked.clear()
+            self._keep({"context": new})
+        asked = [choice.prompt.id for choice in chosen.used if choice.why == ASKED]
+        self.give([choice.prompt for choice in chosen.used], asked)
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None
@@ -229,10 +252,9 @@ class Session:
         return self._ask("after-tool", tool={"name": tool, "input": arguments, "output": output, "failed": failed})
 
     def _ask(
-        self, event: str, new: Iterable[dict] = (), context: Context | None = None, /, **details: object
+        self, event: str, prompts: list[dict] | None = None, context: Context | None = None, /, **details: object
     ) -> Decision:
         config = self.config
-        context = self.context if context is None else context
         if not config.verifier:
             return Decision("allow", verified=False, note=verifier.NOT_CONFIGURED)
         if config.unavailable == "allow" and self.failures >= _STAND_DOWN:
@@ -242,8 +264,8 @@ class Session:
             **details,
             "time_ns": time.time_ns(),
             "session": self.name,
-            "context": context,
-            "prompts": [*self._applying(context), *new],
+            "context": self.context if context is None else context,
+            "prompts": self.in_force if prompts is None else prompts,
         }
         try:
             decision = verifier.ask(config.verifier, question, timeout=config.timeout, cwd=config.root)

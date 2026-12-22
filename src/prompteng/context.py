@@ -42,15 +42,17 @@ def from_pairs(pairs: Mapping[str, str], names: Iterable[str]) -> Context:
 def from_message(message: str, labels: Mapping[str, str]) -> Context:
     """What changes by the lines at the top of a message, such as `ROLE: Builder (lead)`.
 
-    Only there, because a text that someone pasted further down must not change an agent's role.
+    Only there, because a text that someone pasted further down must not change an agent's role. So
+    the first line has to be one of them, and up to the last one there is nothing but labels of one word.
     """
     names = {label.lower(): name for name, label in labels.items() if label}
     found: Context = {}
     for line in message.lstrip().splitlines():
         label, colon, text = line.partition(":")
-        if not colon:
+        name = names.get(label.strip().lower())
+        if not colon or not name and not (found and re.fullmatch(r"\s*[\w-]+", label)):
             break
-        if name := names.get(label.strip().lower()):
+        if name:
             # What follows the value is for people: "2.3.1 - Implementation", "Builder (lead)".
             found[name] = _values(re.split(r"\s[-–—]\s", re.sub(r"\([^()]*\)", "", text), maxsplit=1)[0])
     return found
@@ -130,7 +132,7 @@ def read_settings(text: str, names: Iterable[str]) -> Settings:
         name, equals, value = part.partition("=")
         if part == "always":
             always = True
-        elif not equals or not value.strip():
+        elif not equals or not _values(value):
             raise ContextError(f"{part!r} is not a setting; write NAME=VALUE, or always")
         elif name in words:
             words[name] = value

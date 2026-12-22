@@ -146,8 +146,12 @@ def rules(life: Lifecycle) -> None:
         "root": life.data["artifact_layout"].get("./*", {}).get("owner", "none"),
     }
     for title, (settings, names) in FLOW.items():
-        if text := _named(flow, names):
-            life.add(settings.format(**values), title, text)
+        text, settings = _named(flow, names), settings.format(**values)
+        if text and settings.endswith("="):
+            life.unclear.append(f"{title}: no step needs it, so only words find it")
+            settings = ""
+        if text:
+            life.add(settings, title, text)
     placed = ELSEWHERE.union(*(names for _, names in FLOW.values()))
     for name in [name for name in flow if name not in placed]:
         life.unclear.append(f"flow_rules.{name}: no place is known for it, so only words find it")

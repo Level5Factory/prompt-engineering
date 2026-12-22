@@ -39,11 +39,11 @@ Put one comment right above a heading of your guide:
 
 A section below takes over the settings of the one above it and can change them. A value with spaces needs quotes. The comment is removed from the prompt.
 
-Then run `prompteng split` as usual. If a file has such comments, they decide everything, and what you set by hand in its prompts is not kept.
+Then run `prompteng split` as usual. If a file has such comments, they decide everything. What you set by hand in its prompts is not kept, and `split` says so when it finds any.
 
 ## 3. Give the context
 
-- **In a message**, by lines at its very top. What follows ` - ` or stands in brackets is for people:
+- **In a message**, by lines at its very top. The first line has to be one of them, and lines such as `BUDGET: 5` may stand between them. What follows ` - ` or stands in brackets is for people:
 
   ```text
   STAGE: build - second round
@@ -52,12 +52,12 @@ Then run `prompteng split` as usual. If a file has such comments, they decide ev
   Add the refund button.
   ```
 
-  Lines further down do not count, so a text that somebody pasted there cannot change an agent's role.
+  They end at the first line of any other form. What is below does not count, so a text that somebody pasted there cannot change an agent's role.
 
 - **On the command line**: `prompteng prepend -c stage=build -c role=builder 'Add the refund button.'`, or `prompteng show -c stage=review --session NAME` when the stage changes without a message.
 - **Over MCP**: `prepend_prompts` with `context={"stage": "build"}`.
 
-Say only what changes. The rest stays, so a new stage keeps the role. An empty value, as in `-c situation=`, ends one.
+Say only what changes. The rest stays, so a new stage keeps the role. An empty value, as in `-c situation=`, ends one. Several values, as in `-c role=builder,reviewer`, hold together.
 
 ## What the agent gets
 

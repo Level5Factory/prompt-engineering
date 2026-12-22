@@ -227,6 +227,13 @@ def test_what_is_unclear_is_listed_and_never_dropped(project, adapt, capsys):
     assert "Never with a used spoon." in everything and "Stay in the kitchen." in everything
 
 
+def test_a_rule_that_no_step_needs_stays_and_can_be_found_by_words(project, adapt, capsys):
+    text = LIFECYCLE.replace('  tasting: "', '  concurrent_steps: "Side by side."\n  tasting: "')
+    assert adapt(text.replace('        runs_from: "1.2"\n', "")) == 0
+    assert "Steps that run beside others: no step needs it" in capsys.readouterr().err
+    assert "Side by side." in "\n".join(prompt.body for prompt in load(project / "prompts"))
+
+
 def test_the_top_of_a_message_gives_the_step_and_the_role(project, adapt):
     adapt()
     with (project / "prompteng.toml").open("a") as file:

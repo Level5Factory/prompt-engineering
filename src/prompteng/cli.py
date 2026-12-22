@@ -15,7 +15,7 @@ from .choose import prepend, render
 from .context import Context, ContextError, describe, from_pairs
 from .library import LibraryError, Prompt, is_prompt, load, missing
 from .session import Session
-from .split import apply, front_matter, plan, section_settings, split_text
+from .split import apply, front_matter, plan, split_text
 
 
 def _split(args: argparse.Namespace, config: settings.Config) -> int:
@@ -28,8 +28,7 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
     prompts = split_text(text, name, source, args.max, config.contexts)
     if not prompts:
         raise LibraryError(f"{source} has no instructions to split")
-    own = bool(section_settings(text.splitlines(), config.contexts))
-    changes = plan(prompts, config.library / name, args.always, keep=not own)
+    changes = plan(prompts, config.library / name, args.always)
     if args.check:
         for prompt in changes.write:
             print(f"out of date: {prompt.id}")
@@ -47,7 +46,7 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
     if skipped := front_matter(text.splitlines()):
         print(f"note: lines 1-{skipped} are the file's own settings and were left out")
     for prompt in changes.dropped:
-        print(f"note: {prompt.id} is gone, and with it {_settings(prompt)}")
+        print(f"note: not kept: {_settings(prompt)}, which was set by hand in {prompt.id}")
     for prompt in prompts:
         if len(prompt.body) > args.max:
             print(f"note: {prompt.id} is one block of {len(prompt.body)} characters and was kept whole")
@@ -77,7 +76,13 @@ def _list(args: argparse.Namespace, config: settings.Config) -> int:
 
 
 def _changes(args: argparse.Namespace, config: settings.Config) -> Context:
-    return from_pairs(dict(pair.partition("=")[::2] for pair in args.context), config.contexts)
+    pairs: dict[str, str] = {}
+    for pair in args.context:
+        name, equals, value = pair.partition("=")
+        if not equals:
+            raise ContextError(f"-c {pair}: write NAME=VALUE, or {pair}= to end it")
+        pairs[name] = f"{pairs[name]},{value}" if name in pairs else value
+    return from_pairs(pairs, config.contexts)
 
 
 def _show(args: argparse.Namespace, config: settings.Config) -> int:
@@ -97,7 +102,7 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
     if unknown := [name for name in args.id if name not in by_id]:
         raise LibraryError(f"no prompt named {', '.join(unknown)}")
     if args.session:
-        Session(config, args.session).give(by_id[name] for name in args.id)
+        Session(config, args.session).give([by_id[name] for name in args.id], asked=args.id)
     print("\n\n".join(by_id[name].body for name in args.id))
     return 0
 

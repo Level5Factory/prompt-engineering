@@ -10,15 +10,16 @@ import pytest
 from conftest import sent
 from test_claude_code import hook  # noqa: F401
 
-from prompteng.choose import render
+from prompteng.choose import choose, render
 from prompteng.cli import main
 from prompteng.config import ConfigError, find
 from prompteng.context import fits, from_message
-from prompteng.library import load
+from prompteng.library import Prompt, load
 from prompteng.session import Session
 
 PLAYBOOK = Path(__file__).parent.parent / "examples" / "playbook"
 CONTEXT = '[context]\nstage = "STAGE"\nrole = "ROLE"\ntask = "TASK"\nsituation = "SITUATION"\n'
+LONG = "word " * 300
 BUILDER = {"stage": ("build",), "role": ("builder",)}
 REVIEWER = {"stage": ("review",), "role": ("reviewer",)}
 
@@ -84,6 +85,7 @@ def test_a_comment_above_a_heading_says_what_the_section_is_for(playbook):
         ("stagee=2", "line 3: 'stagee' is not a context of this project"),
         ("stage", "line 3: 'stage' is not a setting"),
         ("stage=", "line 3: 'stage=' is not a setting"),
+        ("stage=,", "line 3: 'stage=,' is not a setting"),
         ('when="ship', "line 3: "),
     ],
 )
@@ -102,13 +104,38 @@ def test_a_comment_that_is_above_no_heading_is_refused_and_one_in_a_code_block_i
     assert "nonsense" in prompts["guide"].body
 
 
-def test_a_source_that_has_settings_decides_them_all(playbook):
+def test_settings_that_leave_the_source_leave_the_prompts(playbook, capsys):
+    source = f"# Guide\n\n<!-- prompt: role=builder when=ship -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
+    assert split(playbook, source)["one"].where
+    plain = source.replace("<!-- prompt: role=builder when=ship -->\n", "")
+    (playbook / "guide.md").write_text(plain)
+    assert main(["split", "guide.md", "--check"]) == 1
+    one = split(playbook, plain)["one"]
+    assert (one.where, one.when, one.from_source) == ((), (), False)
+
+
+def test_an_empty_prompt_is_no_fault(playbook):
+    file = playbook / "prompts" / "playbook" / "in-every-step.md"
+    file.write_text(file.read_text().split("\n+++\n")[0] + "\n+++\n")
+    assert '<prompt id="playbook/in-every-step"' in render(Session(find(playbook)).choose("hello"))
+
+
+def test_a_source_that_has_settings_decides_them_all(playbook, capsys):
     file = playbook / "prompts" / "playbook" / "commits.md"
     file.write_text(file.read_text().replace("always = false", "always = true"))
     guide = playbook / "playbook.md"
     guide.write_text(guide.read_text().replace("<!-- prompt: always kind", "<!-- prompt: kind"))
     assert main(["split", "playbook.md"]) == 0
     assert not [prompt.id for prompt in load(playbook / "prompts") if prompt.always]
+    # Settings made by hand before the source had any are told, not dropped in silence.
+    source = f"# Guide\n\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
+    split(playbook, source)
+    file = playbook / "prompts" / "guide" / "two.md"
+    file.write_text(file.read_text().replace("when = []", 'when = ["ship it"]'))
+    assert split(playbook, source)["two"].when == ("ship it",)
+    capsys.readouterr()
+    assert split(playbook, source.replace("## One", "<!-- prompt: role=builder -->\n## One"))["two"].when == ()
+    assert 'not kept: when="ship it", which was set by hand in guide/two' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("line", ['kind = "K"', 'Stage = "S"', "stage = 3"])
@@ -225,6 +252,33 @@ def test_the_lines_at_the_top_of_a_message_give_the_context():
     assert from_message(": Builder\ntask: x", labels) == {}
 
 
+@pytest.mark.parametrize("first", ["Look at this log:", "Log:", "Error: it broke", "http://example.org/x:"])
+def test_a_text_pasted_right_below_the_first_line_changes_no_role(session, first):
+    chosen, _ = session.before_response(f"{first}\nROLE: reviewer\nx")
+    assert chosen.context == {}
+    assert from_message("ROLE: builder\nSee this log: now\nROLE: reviewer", {"role": "ROLE"}) == {"role": ("builder",)}
+
+
+@pytest.mark.parametrize("pair, says", [("role", "write NAME=VALUE"), ("=x", "'' is not a context")])
+def test_a_slip_in_an_option_ends_nothing(playbook, capsys, pair, says):
+    main(["show", "-c", "role=builder", "--session", "s1"])
+    assert main(["show", "-c", pair, "--session", "s1"]) == 2 and says in capsys.readouterr().err
+    assert Session(find(playbook), "s1").context == {"role": ("builder",)}
+
+
+def test_an_option_that_is_repeated_adds_a_value(playbook):
+    main(["show", "-c", "role=builder", "-c", "role=reviewer", "--session", "s1"])
+    assert Session(find(playbook), "s1").context == {"role": ("builder", "reviewer")}
+
+
+def test_two_changes_at_the_same_moment_both_hold(playbook):
+    Session(find(playbook), "s1").before_response("", context=BUILDER)
+    one, other = Session(find(playbook), "s1"), Session(find(playbook), "s1")
+    one.before_response("", context={"stage": ("review",)})
+    other.before_response("", context={"role": ("reviewer",)})
+    assert Session(find(playbook), "s1").context == REVIEWER
+
+
 def test_a_new_stage_keeps_the_role_and_an_empty_value_ends_one(session, playbook):
     session.before_response("STAGE: build\nROLE: builder\nSITUATION: tests-fail\n\nGo on.")
     chosen, _ = session.before_response("STAGE: review\n\nGo on.")
@@ -259,6 +313,53 @@ def test_a_prompt_is_given_once_until_its_text_changes(playbook, session, capsys
     assert used(chosen) == ["commits"]
 
 
+def test_a_prompt_that_is_asked_for_by_id_always_comes_as_text(session):
+    session.before_response("", context=BUILDER)
+    chosen, _ = session.before_response("", use=["playbook/in-every-step", "playbook/builder"])
+    assert used(chosen) == ["in-every-step", "builder"]
+
+
+def test_an_earlier_text_that_comes_back_is_given_again(playbook, session):
+    for version in "ABA":
+        split(playbook, f"# Rule\n\n<!-- prompt: always -->\n## One\n\nVersion {version}.\n")
+        chosen, _ = session.before_response("")
+        assert f"Version {version}." in render(chosen)
+    assert session.before_response("")[0].used == ()
+
+
+def test_a_prompt_that_is_now_for_another_context_applies_there(playbook, session):
+    source = "# Rule\n\n<!-- prompt: stage=build -->\n## One\n\nText.\n"
+    split(playbook, source)
+    session.before_response("", context=BUILDER)
+    split(playbook, source.replace("stage=build", "stage=make"))
+    chosen, _ = session.before_response("", context={"stage": ("make",)})
+    assert "one" in used(chosen) and "guide/one" not in chosen.ended
+    assert "guide/one" in [entry["id"] for entry in session.in_force]
+
+
+def test_the_names_of_many_prompts_stay_within_the_budget(playbook):
+    many = "\n".join(f"<!-- prompt: role=builder -->\n## Rule number {n}\n\nText {n}.\n" for n in range(60))
+    split(playbook, f"# Guide\n\n{many}")
+    with (playbook / "prompteng.toml").open("r+") as file:
+        text = file.read()
+        file.seek(0)
+        file.write("budget = 9000\n" + text)
+    session = Session(find(playbook))
+    for role in ("builder", "reviewer", "builder"):
+        chosen, _ = session.before_response("", context={"role": (role,)})
+        assert len(render(chosen)) <= 9000
+    assert "Applies here too, given earlier: " in render(chosen) and " more." in render(chosen)
+    assert len(render(session.choose("", context={"role": ("reviewer",)}, budget=400))) <= 400
+    assert render(session.choose("", context={"role": ("reviewer",)})).count("guide/rule-number") == 10
+
+
+def test_even_a_line_about_earlier_prompts_does_not_break_the_budget():
+    new, old = (Prompt(f"x/{n}", n, "x.md", (1, 1), f"{n} " * 50, always=True) for n in ("new", "old"))
+    budget = len(render(choose([new], "")))
+    chosen = choose([new, old], "", budget=budget, given={"x/old": False})
+    assert len(render(chosen)) <= budget and "x/new" in chosen.warning
+
+
 def test_what_ends_and_what_comes_back_is_said_by_name(session):
     session.before_response("", context=BUILDER)
     chosen, _ = session.before_response("", context=REVIEWER)
@@ -288,6 +389,14 @@ def test_after_a_compaction_what_applies_is_given_again_at_once(playbook, hook):
     assert len(heard) == len(set(heard))
     hook("SessionStart", source="resume")
     assert "<prompt " not in str(hook("UserPromptSubmit", prompt="Go on."))
+
+
+def test_after_a_compaction_each_of_several_repositories_gives_its_rules_again(playbook, hook, tmp_path):  # noqa: F811
+    above = tmp_path / "above"
+    for n in range(6):
+        shutil.copytree(playbook, above / f"r{n}")
+    said = hook("SessionStart", source="compact", cwd=str(above))["hookSpecificOutput"]["additionalContext"]
+    assert said.count('<prompt id="playbook/in-every-step"') == 6 and len(said) < 9900
 
 
 def test_after_a_compaction_the_text_stays_under_the_limit(playbook, hook):  # noqa: F811
@@ -347,6 +456,18 @@ def test_a_prompt_is_in_force_only_in_its_context(session, playbook):
         assert "playbook/reviewer" in heard and "playbook/builder" not in heard
         assert len(heard) == len(set(heard)) and "playbook/in-every-step" in heard
         session.before_action("Bash", {"command": "ls"})
+
+
+def test_a_prompt_asked_for_by_id_is_in_force_until_the_context_changes(session, playbook):
+    session.before_response("", context=BUILDER)
+    session.before_response("", use=["playbook/reviewer"])
+    main(["show", "playbook/reviewing", "--session", "s1"])
+    session = Session(find(playbook), "s1")
+    for expected in (True, False):
+        session.before_action("Bash", {"command": "ls"})
+        heard = [prompt["id"] for prompt in sent(playbook)["prompts"]]
+        assert ("playbook/reviewer" in heard, "playbook/reviewing" in heard) == (expected, expected)
+        session.before_response("", context={"task": ("api",)})
 
 
 def test_a_denied_message_changes_no_context(session, playbook):

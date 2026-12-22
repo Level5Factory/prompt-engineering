@@ -236,7 +236,7 @@ class _Project:
             if payload.get("source") == "compact":
                 # It may work on for hours before the next message, so what always applies comes back now.
                 session.compacted()
-                self.chosen = session.choose("", budget=room - _CATALOGUE)
+                self.chosen = session.choose("", budget=room - min(_CATALOGUE, room // 4))
                 again = render(self.chosen)
                 notes.insert(0, self.chosen.warning)
             listed = catalogue(session, room - len(gap) - len(again))
