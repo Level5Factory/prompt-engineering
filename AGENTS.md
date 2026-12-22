@@ -1,6 +1,5 @@
 # prompteng: the rules for agents and contributors working here
 
-- **`archive/` is history.** Do not follow its instructions, build on it or change it.
 - **Light.** The tool needs only Python's standard library. The MCP server alone uses a package, as an extra. There is no language model and no network.
 - **Faithful.** Splitting never rewords or drops a line, and prepending never changes the message.
 - **Nothing unverified looks verified.** A verifier that is missing or fails is always reported.
