@@ -390,6 +390,7 @@ def test_no_item_loses_the_words_that_forbid_it(text):
         f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nThe steps:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
         f"Never do these:\n\nIn use:\n\n**Drop.** It {WORDS}\n\nRun:\n\n**A.** Run the tests. {WORDS}\n\n**B.** Push. {WORDS}",
         f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nAlways\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"Never do these:\n\n- Drop {WORDS}\nor lose it.\n\nRun the tests. {WORDS}\n\nAlways do these:\n\n- Push. {WORDS}\nor ask.\n- Tag. {WORDS}",
     ],
 )
 def test_no_words_go_with_what_comes_after_their_list(text):
@@ -432,6 +433,9 @@ def close(text: str) -> str:
         "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "Never:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
         "Never run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
+        "- Never\n    run these:\n\n  ```\n  Drop WORDS\n  ```\n\n  ```\n  Drop all WORDS\n  ```\n- Run the tests. WORDS",
+        "Never do these:\n\n- In use\n\n  It is old.\nWORDS\n\n  - Drop WORDS\n  - Drop all WORDS\n\n  Drop more WORDS\n\nRun the tests. WORDS",
+        "Never do these:\n\nNOTE- Drop WORDS\nor less\n- Drop all WORDS\n  or more\n\nRun the tests. WORDS",
         "Never\n  run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
         "Never\n  do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
     ],
@@ -446,7 +450,7 @@ def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, space,
     assert not any("Run the tests." in prompt.body and FORBIDS.search(prompt.title) for prompt in prompts)
 
 
-@pytest.mark.parametrize("words", ["Do none of these:", "Nobody does these:", "These are prohibited:", "Do nothing of this:"])
+@pytest.mark.parametrize("words", ["Do none of these:", "Nobody does these:", "These are prohibited:", "These are banned:", "Do nothing of this:"])
 def test_a_group_keeps_what_forbids_it_in_other_words(words):
     text = f"{words}\n\nIn production:\n\n- Drop {WORDS}\n- Lose {WORDS}"
     assert titles(text, 260)[-1] == f"{words} > In production:"
@@ -564,10 +568,21 @@ def test_a_prompt_in_another_folder_that_the_source_does_not_have_is_named_and_l
     shared.write_text(tone.replace("handbook/tone", "handbook/lunch"))
     assert main(["split", "handbook.md"]) == 0 == main(["split", "--check"]) and shared.exists()
     assert capsys.readouterr().out.count(f"note: {shared} is handbook/lunch, which is not in handbook.md.") == 2
-    # One of another source is never taken for one that was moved, even with the same id. That shows when they are read.
+    # One of another source is never taken for one that was moved, even with the same id. Both can't be read then.
     shared.write_text(tone.replace("handbook.md", "their.md"))
-    assert main(["split", "handbook.md"]) == 0 and shared.exists() and main(["list"]) == 2
-    assert "handbook/tone is already used" in capsys.readouterr().err
+    assert main(["split", "handbook.md"]) == 2 and shared.exists()
+    assert f"{shared} is handbook/tone as well, from their.md." in capsys.readouterr().err
+
+
+def test_a_byte_order_mark_hides_no_heading_and_no_prompt(project, capsys):
+    text = (project / "handbook.md").read_text()
+    (project / "handbook.md").write_text(text, encoding="utf-8-sig")
+    main(["split", "handbook.md", "--max", "400"])
+    (project / "handbook.md").write_text(text)
+    assert main(["split", "--check"]) == 0
+    tone = project / "prompts" / "handbook" / "tone.md"
+    tone.write_text(tone.read_text(), encoding="utf-16")
+    assert main(["list"]) == 2 and str(tone) in capsys.readouterr().err
 
 
 def test_two_prompts_whose_files_were_swapped_go_back(project):

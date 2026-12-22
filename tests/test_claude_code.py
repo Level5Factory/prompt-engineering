@@ -212,6 +212,7 @@ def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, una
         'unavailable = "Allow"',
         'unavailable = [\n"deny"\n]',
         '"unavailable" = "allowed"',
+        'unavailable = "allow or deny"',
     ],
 )
 def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
@@ -652,6 +653,19 @@ def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path, monkeyp
     assert main(shlex.split(fetch)) == 0
 
 
+def test_a_folder_that_the_command_names_is_the_same_project_for_the_hook(project):
+    folder = project / "site"
+    folder.mkdir()
+    (folder / "guide.md").write_text("# Guide\n\n## Pushing\n\nPush site to a branch, not to main.")
+    (folder / "prompteng.toml").write_text("")
+    main(["--config", str(folder), "split", str(folder / "guide.md")])
+    (folder / "prompteng.toml").unlink()
+    main(["split", "handbook.md"])
+    event = {"hook_event_name": "UserPromptSubmit", "session_id": "s1", "cwd": str(project), "prompt": "push to main"}
+    text = answer(json.dumps(event), folder)["hookSpecificOutput"]["additionalContext"]
+    assert "Push site" in text and "handbook/" not in text
+
+
 def test_a_missing_always_prompt_is_told_to_the_person_and_the_rest_still_works(hook, project):
     (project / "big.md").write_text("# Safety\n\n" + "Never do that. " * 700)
     main(["split", "big.md", "--always", "safety"])
@@ -812,6 +826,18 @@ def test_the_verifier_of_a_repository_below_waits_for_approval(hook, workspace, 
     assert held == ("deny" if unavailable == "deny" else None)
     hook("PreToolUse", **bash("ls"), cwd=str(workspace / "app"))  # the person began the session in that one
     assert sent(workspace / "app")["event"] == "before-tool"
+
+
+def test_what_a_verifier_that_waits_for_approval_closed_stays_closed_without_it(hook, workspace, monkeypatch):
+    where = {"cwd": str(workspace)}
+    monkeypatch.setenv("PROMPTENG_TRUST", str(workspace / "site"))
+    settings(workspace / "app", unavailable="deny")
+    hook("SessionStart", source="startup", **where)
+    (workspace / "app" / "prompteng.toml").unlink()
+    output = hook("PreToolUse", **bash("ls"), **where)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny" and "is gone" in output["permissionDecisionReason"]
+    hook("SessionStart", source="resume", **where)
+    assert hook("PreToolUse", **bash("ls"), **where) == {}
 
 
 def test_a_repository_that_the_agent_fetched_later_gives_no_prompts(hook, workspace, monkeypatch):
@@ -1190,6 +1216,44 @@ def test_the_person_is_told_of_the_settings_of_a_repository_that_waits(hook, wor
     (workspace / "app" / "prompteng.toml").write_text("")
     first, second = (hook("UserPromptSubmit", prompt="push the site", cwd=str(workspace)) for _ in range(2))
     assert "stage" in first["systemMessage"] and "systemMessage" not in second
+
+
+@pytest.mark.parametrize("fetched", [False, True])
+def test_a_repository_that_was_closed_at_the_compaction_gives_its_prompts_when_the_agent_works_there(
+    told, workspace, monkeypatch, fetched
+):
+    folder = workspace / "app"
+    main(["--config", str(folder), "split", str(folder / "guide.md"), "--always", "."])
+    if fetched:
+        folder.rename(workspace.parent / "app")
+    told("SessionStart", source="startup")
+    if fetched:
+        (workspace.parent / "app").rename(folder)
+        monkeypatch.setenv("PROMPTENG_TRUST", os.pathsep.join([str(folder), str(workspace / "site")]))
+    assert told("UserPromptSubmit", prompt="push to main") == ["app", "site"]
+    file = folder / "prompteng.toml"
+    text = file.read_text()
+    file.write_text("budget = 1")
+    assert told("SessionStart", source="compact") == []
+    file.write_text(text)
+    assert told("PostToolUse", **bash("ls app"), tool_response="") == ["app"]
+    assert told("PostToolUse", **bash("ls app"), tool_response="") == []
+
+
+def test_a_damaged_prompt_after_a_compaction_takes_no_check_away(hook, workspace, monkeypatch):
+    where = {"cwd": str(workspace)}
+    shutil.rmtree(workspace / "site")
+    hook("SessionStart", source="startup", **where)
+    file, (prompt,) = workspace / "app" / "prompteng.toml", (workspace / "app" / "prompts").rglob("*.md")
+    texts = file.read_text(), prompt.read_text()
+    file.write_text("budget = 1")
+    hook("SessionStart", source="compact", **where)
+    file.write_text(texts[0])
+    prompt.write_text("+++\n")
+    output = hook("PreToolUse", **bash("rm -rf /"), **where)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny" and "planted" in output["permissionDecisionReason"]
+    prompt.write_text(texts[1])
+    assert "Push app" in str(hook("UserPromptSubmit", prompt="push to main", **where))
 
 
 def test_what_the_verifier_finds_and_the_prompts_that_waited_arrive_together(hook, workspace):

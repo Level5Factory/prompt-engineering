@@ -118,7 +118,8 @@ def _start(path: Path) -> str:
 
 def is_prompt(path: Path) -> bool:
     """Whether a file is meant as a prompt, even a damaged one. A README beside them is not."""
-    top = _start(path).lstrip().splitlines()[:3]  # a merge can put a line of its own above the first one
+    start = re.sub("[\0\ufffd]", "", _start(path))  # what UTF-16, which some programs save in, looks like here
+    top = start.lstrip().splitlines()[:3]  # a merge can put a line of its own above the first one
     return any(re.match(r"\+\+\+|(id|title|when|always|source|lines|digest) = ", line) for line in top)
 
 

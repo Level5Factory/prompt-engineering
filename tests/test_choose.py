@@ -64,6 +64,16 @@ def test_prompts_marked_always_are_never_left_out_quietly():
     assert not choose([big, small], "hi", budget=9000).warning
 
 
+def test_what_a_long_prompt_leaves_goes_to_one_that_did_not_fit_beside_it():
+    first, long, short = (
+        Prompt(f"x/{'long-' * 12}{name}", name, "x.md", (n, n), "Never. " * size, always=True)
+        for n, (name, size) in enumerate([("first", 100), ("long", 110), ("short", 60)])
+    )
+    for budget in range(1700, 2100, 20):
+        chosen = choose([first, long, short], "hi", budget=budget)
+        assert len(chosen.used) == 2 and len(render(chosen)) <= budget
+
+
 def test_the_names_of_what_is_left_out_never_push_the_block_over_the_budget():
     first = Prompt("x/safety", "Safety", "x.md", (1, 1), "Never. " * 260, always=True)
     many = [Prompt(f"y/{'long-' * 12}{n}", f"Deploy {n}", "y.md", (1, 1), "Deploy it. " * 90) for n in range(12)]

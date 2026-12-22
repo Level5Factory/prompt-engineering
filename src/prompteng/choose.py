@@ -241,7 +241,9 @@ def choose(
         (used if enters else left_out).append(choice)
         room -= enters and not choice.must
     # The names take room too. What applies here whatever the message says is the last to go.
+    went = False
     while len(render(result())) > budget:
+        went = went or len(used) > len(asked)
         if len(used) > len(asked) and not used[-1].must:
             left_out.insert(0, used.pop())
         elif named:
@@ -252,6 +254,15 @@ def choose(
         else:
             break
     place = {choice.prompt.id: index for index, choice in enumerate(picked + found)}
+    for choice in sorted(left_out, key=lambda choice: place[choice.prompt.id]) if went else ():
+        # What a long one took is free now, also for one that did not fit beside it.
+        if choice.must or sum(not each.must for each in (*used, *before) if each.prompt.id not in asked) < limit:
+            used.append(choice)
+            left_out.remove(choice)
+            if len(render(result())) > budget:
+                used.pop()
+                left_out.append(choice)
+    left_out.sort(key=lambda choice: place[choice.prompt.id])
     used.sort(key=lambda choice: place[choice.prompt.id])  # what always applies first, also if others were asked for
     return result()
 
@@ -296,7 +307,7 @@ def divide(chosen: Chosen, message: str = "") -> Parts:
     for choice in chosen.used:
         (parts if not choice.must else here if choice.prompt.where else always).append(write(choice.prompt))
     if chosen.missed:
-        parts.append(f"No prompt is for {chosen.missed}. Check it, and ask if you cannot tell.")
+        parts.append(f"No prompt is for {escape(chosen.missed)}. Check it, and ask if you cannot tell.")
     if len(chosen.before) > len(chosen.again):
         parts.append("What you were given earlier for every message or for this context still applies.")
     if chosen.again:

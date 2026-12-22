@@ -131,6 +131,7 @@ class _Project:
     payload: dict
     place: Path  # its folder, or its settings file
     below: bool = False  # found below the session's folder
+    above: bool = False  # it is the session's folder, so settings above that count for it too
     share: int = 1  # how many projects there are
     aside: bool = False  # the message is about others, so this one's prompts wait until the agent works here
     here: bool = False  # the agent has just worked in it
@@ -164,12 +165,14 @@ class _Project:
         if self.session:
             return self.session
         self.deny = self.had == "deny"  # until its settings can be read
-        config = None if self.lost else named(self.place, above=not self.below)
+        config = None if self.lost else named(self.place, above=self.above)
         if self.had and not (config and config.verifier):
             self.gone, self.note = True, _GONE.format(self.place) + (_IT_ENDED if self.anew else _HOW_IT_ENDS)
         if not config or self.gone and self.deny and self.event != "SessionStart":  # that one holds nothing back
             raise ConfigError(self.note)
         self.deny = config.unavailable == "deny"
+        if config.verifier and (self.had or self.deny):
+            self.had = config.unavailable  # also if nobody approved it, so that what it closed stays closed without it
         if self.below and config.verifier and not trusted(self.place):
             folder = self.place.parent
             self.note = f"Not verified: the verifier of {self.name} is a command that nobody approved for {folder}. "
@@ -183,8 +186,10 @@ class _Project:
             config = replace(config, project=self.name)
         self.session = Session(config, self.payload.get("session_id", ""))
         if self.uncompacted:
-            with suppress(OSError):  # it stays on the list then
+            with suppress(Exception):  # it stays on the list then, and a fault in its prompts takes no check away
                 self.session.compacted()
+                if self.below and self.event not in ("SessionStart", "UserPromptSubmit"):
+                    self.session.hold(self.session.catch_up(), message=False)  # until the agent works here
                 self.uncompacted = False
         return self.session
 
@@ -354,8 +359,9 @@ def answer(text: str, settings: Path | None = None) -> dict:
         _Project(
             payload,
             place,
-            not settings and place != folder,
-            len(places),
+            below=not settings and place != folder,
+            above=not settings and place == folder,
+            share=len(places),
             had=workspace.had.get(str(place), ""),
             lost=place in workspace.lost,
             uncompacted=str(place) in workspace.uncompacted,

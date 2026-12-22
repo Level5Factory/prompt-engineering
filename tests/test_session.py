@@ -165,6 +165,8 @@ def test_where_nobody_asked_for_a_check_nothing_is_held_back(project, session):
     for outcome, code, action in (("nothing", 4, "allow"), ("nothing", 1, "deny"), ("unchecked", 3, "deny")):
         answers(project, outcome, code)
         assert Session(find(project), "s1").after_response("x").action == action
+    answers(project, "nothing", 0, errors=[{"check": "mail", "error": "it broke"}])
+    assert Session(find(project), "s1").after_response("x").action == "deny"
     (project / "verifier.py").write_text("raise SystemExit(4)")  # says nothing of its own
     assert Session(find(project), "s1").after_response("x").action == "deny"
 

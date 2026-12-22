@@ -115,7 +115,7 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
         return Decision(action, findings or (), errors=broken)
     if isinstance(answer, dict) and action is None and not fault:
         why = str(answer.get("why") or "it gave no reason")[:200].rstrip(".")
-        if answer.get("outcome") == "nothing" and code in (0, _NO_CHECK):
+        if answer.get("outcome") == "nothing" and code in (0, _NO_CHECK) and not broken:
             return Decision("allow", verified=False, note=f"{NOTHING_ASKED} {name}: {why}.")
         if answer.get("outcome") == "unchecked":
             raise Unavailable(f"{name} could not judge this step: {why}", answered=True)

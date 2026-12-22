@@ -62,7 +62,7 @@ def _split_one(
     path = config.root / source
     if not path.is_file():
         raise LibraryError(f"{source}: no such file. If it is gone for good, delete {config.library / name}")
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8-sig")
     prompts = split_text(text, name, source, size, config.contexts)
     if not prompts:
         raise LibraryError(f"{source} has no instructions to split")

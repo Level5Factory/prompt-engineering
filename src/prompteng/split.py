@@ -289,6 +289,8 @@ def _leads(
     """
     start = begun.start if since is None else since
     found: list[str] = []  # from the innermost on
+    depth = 0  # of the last paragraph or item that we came to
+    beside = False  # whether the block is only a paragraph in the same item as the one that we look for the words of
     while True:
         while block + 1 < len(lines) and (not lines[block].strip() or _remark(lines, fenced, block)):
             block += 1  # a comment goes with what follows it
@@ -296,18 +298,25 @@ def _leads(
         item, code = _ITEM.match(lines[block]), fenced[block]
         group = not item and not code and _introduces(_paragraph(lines, fenced, start, block)[1])  # as "In production:"
         near = bool(code) or group
-        while index >= start and (
-            (aside := fenced[index] or not lines[index].strip() or _COMMENT.match(lines[index]))
-            or _indent(lines[index]) > margin
-            or _indent(lines[index]) == margin
-            and _ITEM.match(lines[index])
-        ):
-            if near and not aside and (begins := _paragraph(lines, fenced, start, index)[0]) < index:
-                if _indent(lines[begins]) <= margin and not _ITEM.match(lines[begins]):
-                    break  # it is a later line of the words above
+        if beside:
+            margin, item, code, near = depth, None, "", False  # what introduces it is not for the other
+        while index >= start:
+            begins, other = index, None if fenced[index] else _ITEM.match(lines[index])
+            aside = not other and (fenced[index] or not lines[index].strip() or _COMMENT.match(lines[index]))
+            if not aside:
+                if not other:
+                    if _HEADING.match(lines[index]):
+                        break
+                    begins, text = _paragraph(lines, fenced, start, index)
+                    other = _ITEM.match(lines[begins])
+                depth = _indent(lines[begins])  # also if it goes on in a line without an indent
+                if not other and _introduces(text):  # but only the first line of a paragraph can be indented as well
+                    depth = min(map(_indent, lines[begins : index + 1]))
+                if depth < margin or depth == margin and not (other or beside):
+                    break
             # Words introduce a list also behind code, and code only behind other code.
             near = near and bool(aside and (code or fenced[index] in ("", "-->")))
-            index -= 1
+            index = begins - 1
         if index < start or _HEADING.match(lines[index]):
             break
         first, text = _paragraph(lines, fenced, start, index)
@@ -319,8 +328,9 @@ def _leads(
         # Of the words above a group only those that forbid something count.
         if told and (item or code or _FORBIDS.search(text)):
             found.append(_sentence(text))
-        if not told and not inside:
-            break
+        beside = not told and not inside
+        if beside and not depth:
+            break  # no item is around them
         block = first
     return tuple(reversed(found))
 
@@ -456,15 +466,15 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
                 raise
             continue  # it may be of another source, and that one says so
         if path.parent != folder:
-            if prompt.source not in sources:
-                continue  # it is of another split, as in a repository that is shared here
+            ours = prompt.source in sources  # else it is of another split, as in a repository that is shared here
             if prompt.id not in paths:
-                if prompt.id.split("/", 1)[0] == folder.name:
+                if ours and prompt.id.split("/", 1)[0] == folder.name:
                     stray.append(prompt)
                 continue
-            if prompt.body not in texts:  # of a shared repository, as its source can have the same name, or out of date
+            if not ours or prompt.body not in texts:  # its source can also have the same name in a shared repository
+                whose = f"with a text that {prompt.source} does not have" if ours else f"from {prompt.source}"
                 raise LibraryError(
-                    f"{path} is {prompt.id} as well, with a text that {prompt.source} does not have. If you moved it, "
+                    f"{path} is {prompt.id} as well, {whose}. If you moved it, "
                     f"move it back to {paths[prompt.id]}. If it is not from that file, pass --name to keep yours apart"
                 )
         elif prompt.id.split("/", 1)[0] != folder.name and prompt.source not in sources:

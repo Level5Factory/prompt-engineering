@@ -177,7 +177,7 @@ class Workspace:
 
     def keep_uncompacted(self, opened: Iterable[str], compacted: bool) -> None:
         """Remember which projects have not been told that the agent has only a summary of what they gave it."""
-        every = [self._settings or self.folder, *(self.folder / name for name in self._known or ())]
+        every = [self._settings or self.folder, *(self.folder / name for name in self._known or ()), *self.projects]
         left = {*self.uncompacted, *(str(place) for place in every if compacted)}.difference(opened)
         if left != set(self.uncompacted):
             self._keep({"uncompacted": sorted(left)})

@@ -102,7 +102,7 @@ def read(message: str, words: tuple[Way, ...] = (), context: tuple[Way, ...] = (
     def texts(ways: tuple[Way, ...]) -> tuple[str, ...]:
         return tuple(html.unescape(text) for each in ways for text in _at(message, each))
 
-    asked, found = "\n\n".join(texts(words)), _elements(message)[0]
+    asked, found = texts(words), _elements(message)[0]
     markup = _TAG.search(message) if words or context else _TAG.match(message.lstrip())
     tops = (message,) if not markup else () if "<![CDATA[" in message else texts(context)
-    return Said(asked or (html.unescape(_TAG.sub(" ", message)) if found else message), tops)
+    return Said("\n\n".join(asked) if asked else (html.unescape(_TAG.sub(" ", message)) if found else message), tops)
