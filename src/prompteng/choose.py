@@ -146,8 +146,8 @@ def choose(
             phrase = next((phrase for phrase in prompt.when if _holds(words, phrase)), None)
             if phrase is not None:
                 found.append(Choice(prompt, f'the message says "{phrase}"'))
-        named = {choice.prompt.id for choice in found}
-        found += [choice for choice in _by_words(rest, message, least) if choice.prompt.id not in named]
+        by_phrase = {choice.prompt.id for choice in found}
+        found += [choice for choice in _by_words(rest, message, least) if choice.prompt.id not in by_phrase]
     used: list[Choice] = []
     left_out: list[Choice] = []
     named = Chosen.named
