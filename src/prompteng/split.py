@@ -11,12 +11,13 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .library import LibraryError, Prompt, dump, load_file
+from .library import LibraryError, Prompt, dump, is_prompt, load_file
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _LABEL = re.compile(r"^(\*\*|__)(?=\S)(.+?)[.:]?\1")  # a paragraph's opening "**Name.**"
 _LABEL_LEVEL = 7  # below every real heading
-_FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}|~{3,})")
+_FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}(?!.*`)|~{3,})")
+_KEY = re.compile(r"^[\w-]+:(\s|$)")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 
 
@@ -51,11 +52,18 @@ def _fenced(lines: list[str]) -> list[bool]:
     return result
 
 
-def _front_matter_end(lines: list[str]) -> int:
-    if lines and lines[0].strip() == "---":
-        for index, line in enumerate(lines[1:], 1):
-            if line.strip() == "---":
-                return index + 1
+def front_matter(lines: list[str]) -> int:
+    """How many lines at the top are a skill file's settings, which are no instructions.
+
+    Text between two rules is not mistaken for them: settings are YAML, `key: value`.
+    """
+    if not lines or lines[0].strip() != "---":
+        return 0
+    for index, line in enumerate(lines[1:], 1):
+        if line.strip() == "---":
+            return index + 1 if index > 1 and _KEY.match(lines[1]) else 0
+        if line.strip() and not line.startswith((" ", "\t", "#", "- ")) and not _KEY.match(line):
+            return 0
     return 0
 
 
@@ -146,7 +154,7 @@ def split_text(text: str, name: str, source: str, limit: int = 2000) -> list[Pro
     """The prompts of one file. `name` starts each id; `source` is recorded in each prompt."""
     lines = text.splitlines()
     fenced = _fenced(lines)
-    root = _tree(lines, fenced, _front_matter_end(lines), name)
+    root = _tree(lines, fenced, front_matter(lines), name)
     used: set[str] = set()
     prompts = []
     pieces = _pieces(lines, fenced, root, (name,), limit)
@@ -182,38 +190,58 @@ class Changes:
     prompts: list[Prompt]
     write: list[Prompt]  # new, or different from what is on disk
     remove: list[Prompt]  # on disk, and no longer in the source
-    edited: list[Prompt]  # changed or removed here, though edited by hand
+    edited: list[Prompt]  # edited by hand, and about to be replaced or removed
+    dropped: list[Prompt]  # had `when` or `always` set, and have no successor to take them
 
 
 def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Changes:
     """Compare a fresh split with the folder. `when` and `always` set by hand are kept."""
+    paths = {prompt.id: folder / (prompt.id.split("/", 1)[1] + ".md") for prompt in prompts}
     old: dict[str, tuple[Prompt, bool]] = {}
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
-        prompt, edited = load_file(path)
-        old[prompt.id] = (prompt, edited)
+        if is_prompt(path):
+            prompt, edited = load_file(path)
+            old[prompt.id] = (prompt, edited)
+        elif path in paths.values():
+            raise LibraryError(f"{path} is in the way: it is not a prompt that split wrote")
     source = prompts[0].source if prompts else None
     for prompt, _ in old.values():
         if source is not None and prompt.source != source:
             raise LibraryError(f"{folder} already holds {prompt.source}; pass --name to keep {source} apart")
-    pattern = re.compile(always, re.IGNORECASE) if always else None
-    result = Changes([], [], [], [])
+
+    # The same text is the same prompt, even where its id moved on by one. Only then go by id.
+    with_settings = {prompt.id: prompt for prompt, _ in old.values() if prompt.when or prompt.always}
+    settings: dict[str, Prompt] = {}
     for prompt in prompts:
-        path = folder / (prompt.id.split("/", 1)[1] + ".md")
+        same = [before for before in with_settings.values() if before.body == prompt.body]
+        if same:
+            before = next((before for before in same if before.id == prompt.id), same[0])
+            settings[prompt.id] = with_settings.pop(before.id)
+    texts = {prompt.body for prompt in prompts}
+    for prompt in prompts:
+        moved = prompt.id in old and old[prompt.id][0].body in texts and old[prompt.id][0].body != prompt.body
+        if prompt.id in with_settings and prompt.id not in settings and not moved:
+            settings[prompt.id] = with_settings.pop(prompt.id)
+
+    pattern = re.compile(always, re.IGNORECASE) if always else None
+    result = Changes([], [], [], [], list(with_settings.values()))
+    for prompt in prompts:
         before, edited = old.pop(prompt.id, (None, False))
+        kept = settings.get(prompt.id)
         prompt = replace(
             prompt,
-            path=str(path),
-            when=before.when if before else (),
-            always=bool(before and before.always or pattern and pattern.search(prompt.title)),
+            path=str(paths[prompt.id]),
+            when=kept.when if kept else (),
+            always=bool(kept and kept.always or pattern and pattern.search(prompt.title)),
         )
         result.prompts.append(prompt)
-        if before != prompt:
+        if before != prompt or edited:
             result.write.append(prompt)
-            if before and edited:
-                result.edited.append(before)
+        if before and edited and before.body != prompt.body:
+            result.edited.append(before)
     for before, edited in old.values():
         result.remove.append(before)
-        if edited:
+        if edited and before.body not in texts:
             result.edited.append(before)
     return result
 

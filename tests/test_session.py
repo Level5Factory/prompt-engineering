@@ -65,13 +65,34 @@ def test_a_verifier_that_fails_is_reported_and_counts_as_the_settings_say(projec
     assert decision.note.startswith("Not verified: ")
 
 
-def test_after_three_failures_it_stands_down_and_says_so_once(project, session):
+def test_after_three_failures_in_a_row_it_stands_down_and_never_hides_it(project, session):
     notes = [Session(find(project), "s1").after_response("crash").note for _ in range(5)]
-    assert [bool(note) for note in notes] == [True, True, True, False, False]
-    assert "not asked again" in notes[2] and "not asked again" not in notes[1]
-    assert Session(find(project), "another").after_response("crash").note
+    assert ["not asked again" in note for note in notes] == [False, False, False, True, True]
+    assert "planted crash" in notes[0]
+    assert "planted crash" in Session(find(project), "another").after_response("crash").note
     session.restart()
     assert Session(find(project), "s1").after_response("fine").verified
+
+
+def test_failures_far_apart_do_not_add_up(project, session):
+    for _ in range(4):
+        Session(find(project), "s1").after_response("crash")
+        assert Session(find(project), "s1").after_response("fine").verified
+
+
+@pytest.mark.parametrize("findings", ["null", '["text"]', '"text"'])
+@pytest.mark.parametrize("code", [0, 1])
+def test_a_step_the_verifier_holds_stays_held_whatever_else_is_wrong(project, session, findings, code):
+    for word, verified in (("deny", True), ("ask", True), ("allow", False)):
+        answer = f'{{"decision": "{word}", "findings": {findings}}}'
+        (project / "verifier.py").write_text(f"print({answer!r}); raise SystemExit({code})")
+        decision = Session(find(project), "s1").after_response("x")
+        assert (decision.action, decision.verified) == (word, verified)
+
+
+def test_a_denied_message_puts_nothing_in_force(project, session):
+    session.before_response("push to main and rm -rf the rest")
+    assert sent(project)["prompts"] and not session.in_force
 
 
 def test_when_it_must_be_verified_it_never_stands_down(project, session):
@@ -120,6 +141,11 @@ def test_the_command_line_remembers_the_session(project, session, capsys, monkey
     assert main(["verify", "before-action", "--session", "cli"]) == 1
     assert json.loads(capsys.readouterr().out)["decision"] == "deny"
     assert [prompt["id"] for prompt in sent(project)["prompts"]] == ["handbook/branches"]
+
+    assert main(["prepend", "--use", "handbook/tone", "--use", "handbook/tests", "hello", "--json"]) == 0
+    named = json.loads(capsys.readouterr().out)
+    assert [prompt["id"] for prompt in named["prompts"]] == ["handbook/tone", "handbook/tests"]
+    assert named["text"].endswith("\n\nhello")
 
     assert main(["prepend", "rm -rf the build"]) == 1
     captured = capsys.readouterr()

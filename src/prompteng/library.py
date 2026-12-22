@@ -59,6 +59,12 @@ def dump(prompt: Prompt) -> str:
     )
 
 
+def is_prompt(path: Path) -> bool:
+    """A README, or any other Markdown file beside the prompts, is left alone."""
+    with path.open(encoding="utf-8", errors="replace") as file:
+        return file.readline() == "+++\n"
+
+
 def load_file(path: Path) -> tuple[Prompt, bool]:
     """Read one prompt, and whether its body was edited since it was split."""
     text = path.read_text(encoding="utf-8")
@@ -98,7 +104,7 @@ def load(folder: Path) -> list[Prompt]:
     """Every prompt of the library, in the order of source and line."""
     if not folder.is_dir():
         raise LibraryError(f"{folder}: no such folder; make one with `prompteng split FILE`")
-    prompts = [load_file(path)[0] for path in sorted(folder.rglob("*.md"))]
+    prompts = [load_file(path)[0] for path in sorted(folder.rglob("*.md")) if is_prompt(path)]
     seen: dict[str, str] = {}
     for prompt in prompts:
         if prompt.id in seen:

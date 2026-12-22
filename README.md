@@ -93,7 +93,7 @@ digest = "…"
 
 A prompt goes in front of a message when one of these holds:
 
-- it is marked `always`;
+- it is marked `always`. Together these must fit the budget, or `prepend` says so and stops;
 - one of its `when` phrases is in the message. Use this for words the prompt itself does not contain, such as `when = ["site is down"]`, or for a line that names the stage of the work, such as `when = ["ACTIVE_NODE: 2.3.1"]`;
 - it shares telling words with the message: two or more, or one that is in its title.
 
@@ -101,7 +101,7 @@ An agent that has read the list can also choose for itself, with `prompteng prep
 
 Words are a rough guide: they miss a prompt that says the same thing in other words. When that happens, add a `when` phrase.
 
-**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps `when` and `always`, and refuses to overwrite a prompt that was edited by hand. In CI, `prompteng split FILE --check` fails when the prompts are out of date; give it the same `--max` as the split.
+**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps `when` and `always`, and refuses to overwrite a prompt that was edited by hand. Other Markdown files in the folder are left alone. In CI, `prompteng split FILE --check` fails when the prompts are out of date; give it the same `--max` as the split.
 
 ## Settings
 
@@ -118,7 +118,7 @@ timeout = 2.0               # seconds
 unavailable = "allow"       # when it gives no answer: "allow" and say so, or "deny"
 ```
 
-With `"allow"`, a verifier that fails three times in a session is left alone for the rest of it, and you are told.
+With `"allow"`, a verifier that fails three times in a row is left alone for the rest of the session, and you are told once a turn.
 
 ## The verifier
 
@@ -131,7 +131,7 @@ The command is run once per check. It reads one JSON event from standard input a
 | after an action | `after-tool` | `tool` also has `output` and `failed` |
 | after a response | `turn-end` | `role` is `agent`; `text` is the response |
 
-`prompts` holds the prompts in force, each with `id`, `title`, `source`, `lines`, `digest` and `text`, so a rule can be tied to the instruction it enforces:
+`prompts` holds the prompts in force, which are all those the agent has been given in this session, each with `id`, `title`, `source`, `lines`, `digest` and `text`, so a rule can be tied to the instruction it enforces:
 
 ```json
 {
@@ -152,7 +152,7 @@ The answer is `allow`, `warn`, `ask` or `deny`, with findings that say why and w
 }
 ```
 
-An exit code other than 0, an answer in any other form, or none in time counts as unavailable, never as a pass.
+An exit code other than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. An `ask` or a `deny` holds whatever else is wrong with the answer.
 
 ## What is stored
 

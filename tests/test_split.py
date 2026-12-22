@@ -55,6 +55,17 @@ def test_a_section_stays_whole_while_it_fits_and_is_divided_by_topic_when_it_doe
     assert "Git" not in small and {"Branches", "Commits", "Pull requests"} <= set(small)
 
 
+def test_text_between_two_rules_is_no_front_matter():
+    for top in ("Never push.", "\nNever push.\n", "Note: never push.\nAnd never pull."):
+        text = f"---\n{top}\n---\n\n# A\n\nb"
+        assert not lost(text, split_text(text, "x", "x.md", 5)), top
+
+
+def test_a_line_that_starts_with_inline_code_opens_no_code_block():
+    text = "# A\n\n```make``` runs it.\n\n# B\n\nb\n\n# C\n\nc"
+    assert [prompt.title for prompt in split_text(text, "x", "x.md", 12)] == ["A", "B", "C"]
+
+
 def test_front_matter_of_a_skill_file_is_not_an_instruction():
     prompts = split_text("---\nname: x\n# a comment\n---\n# Title\n\nDo it.", "x", "x.md")
     assert [prompt.body for prompt in prompts] == ["# Title\n\nDo it."]
@@ -106,6 +117,47 @@ def test_a_prompt_edited_by_hand_is_not_overwritten(project, capsys):
     assert "under 70" in commits.read_text()
 
 
+def test_moving_a_hand_edit_to_the_source_settles_it(project):
+    main(["split", "handbook.md", "--max", "400"])
+    commits, source = project / "prompts" / "handbook" / "commits.md", project / "handbook.md"
+    for path in (commits, source):
+        path.write_text(path.read_text().replace("under 70 characters", "under 50 characters"))
+    source.write_text(source.read_text().replace("# Working", "\n# Working", 1))
+    assert main(["split", "handbook.md", "--max", "400"]) == 0
+    assert not load_file(commits)[1]
+    source.write_text(source.read_text().replace("under 50 characters", "under 60 characters"))
+    assert main(["split", "handbook.md", "--max", "400"]) == 0
+    assert "under 60" in commits.read_text()
+
+
+def test_settings_follow_their_text_when_ids_move_on(project, capsys):
+    source = project / "rules.md"
+    source.write_text("# A\n\n## Rules\n\nStyle.\n\n# B\n\n## Rules\n\nSafety.\n")
+    main(["split", "rules.md", "--max", "10"])
+    safety = project / "prompts" / "rules" / "rules-2.md"
+    safety.write_text(safety.read_text().replace("always = false", "always = true"))
+    source.write_text(source.read_text().replace("# B\n", "# New\n\n## Rules\n\nTaste.\n\n# B\n"))
+    capsys.readouterr()
+    assert main(["split", "rules.md", "--max", "10"]) == 0
+    assert [prompt.body for prompt in load(project / "prompts") if prompt.always] == ["## Rules\n\nSafety."]
+    source.write_text("# A\n\n## Rules\n\nStyle.\n")
+    main(["split", "rules.md", "--max", "10"])
+    assert "rules/rules-3 is gone, and with it when = [], always = True" in capsys.readouterr().out
+
+
+def test_other_markdown_beside_the_prompts_is_left_alone(project, capsys):
+    main(["split", "handbook.md", "--max", "400"])
+    (project / "prompts" / "README.md").write_text("# About these prompts")
+    (project / "prompts" / "handbook" / "notes.md").write_text("Mine.")
+    assert len(load(project / "prompts")) == 13
+    assert main(["split", "handbook.md", "--max", "400"]) == 0
+    main(["list"])
+    assert "README.md has no front matter" in capsys.readouterr().err
+    (project / "prompts" / "handbook" / "tone.md").write_text("Mine.")
+    assert main(["split", "handbook.md", "--max", "400"]) == 2
+    assert (project / "prompts" / "handbook" / "tone.md").read_text() == "Mine."
+
+
 def test_two_sources_do_not_share_a_folder(project, capsys):
     main(["split", "handbook.md"])
     (project / "docs").mkdir()
@@ -116,7 +168,7 @@ def test_two_sources_do_not_share_a_folder(project, capsys):
 
 
 @pytest.mark.parametrize(
-    "change", [("title = ", "titel = "), ("lines = [", 'lines = ["a", '), ("+++\n", "", 1), ("always = false", "")]
+    "change", [("title = ", "titel = "), ("lines = [", 'lines = ["a", '), ("\n+++\n", "\n"), ("always = false", "")]
 )
 def test_a_damaged_prompt_file_is_refused(project, change):
     main(["split", "handbook.md"])

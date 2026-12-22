@@ -11,9 +11,9 @@ import os
 from pathlib import Path
 
 from .choose import render
-from .config import FILE, Config, find
+from .config import Config, ConfigError, find, read
 from .library import load
-from .session import Session
+from .session import STOOD_DOWN, Session
 from .verifier import NOT_CONFIGURED, Decision
 
 # Claude Code replaces a longer string by a preview, so prompts and findings stay under 10,000.
@@ -21,14 +21,14 @@ _PROMPTS = 8500
 _FINDINGS = 1200
 
 
-def catalogue(config: Config, most: int = _PROMPTS) -> str:
+def catalogue(session: Session, most: int = _PROMPTS) -> str:
     """Every prompt's id and title, so that the agent can fetch one that the words missed."""
     head = (
         "Prompts for this project. Those that match a message are added to it. "
-        "When another one applies, read it first with `prompteng show ID`."
+        f"When another one applies, read it first: {session.how}."
     )
     lines, size = [head], len(head)
-    prompts = load(config.library)
+    prompts = load(session.config.library)
     for index, prompt in enumerate(prompts):
         line = f"- {prompt.id}: {prompt.title.rsplit(' > ', 1)[-1]}"
         size += len(line) + 1
@@ -50,7 +50,9 @@ def _context(event: str, text: str) -> dict:
 def _answer(event: str, decision: Decision, payload: dict) -> dict:
     """A decision in the form each event takes. `allow` says nothing, so the usual permissions apply."""
     if decision.action == "allow":
-        return {"systemMessage": decision.note} if decision.note and decision.note != NOT_CONFIGURED else {}
+        # What stays true for the whole session is said at its start, or once a turn, not at every step.
+        silent = decision.note == NOT_CONFIGURED or decision.note == STOOD_DOWN and event != "Stop"
+        return {"systemMessage": decision.note} if decision.note and not silent else {}
     text = _clip(
         f"The verifier answered {decision.action}.\n{decision.explain()}" if decision.verified else decision.note
     )
@@ -77,7 +79,7 @@ def _answer(event: str, decision: Decision, payload: dict) -> dict:
     return _context(event, text)
 
 
-def answer(text: str) -> dict:
+def answer(text: str, settings: Path | None = None) -> dict:
     """The JSON that Claude Code expects back for one hook event; empty when there is nothing to say.
 
     A fault here never stops the agent, unless the settings say that an unverified step is
@@ -86,13 +88,15 @@ def answer(text: str) -> dict:
     payload, config = {}, None
     try:
         payload = json.loads(text)
-        config = find(Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or "."))
-        if not config.library.is_dir() and not (config.root / FILE).is_file():
+        folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".")
+        config = read(settings) if settings else find(folder)
+        if not config.chosen and not (config.library.is_dir() and load(config.library)):
             return {}  # a project that does not use prompteng
         return _respond(payload, config)
     except Exception as error:  # any fault at all, so that it reaches the person
         note = f"prompteng failed, so this step has no prompts and is not verified: {error}"
-        if config and config.unavailable == "deny":
+        deny = config.unavailable == "deny" if config else isinstance(error, ConfigError) and error.deny
+        if deny:
             return _answer(payload.get("hook_event_name", ""), Decision("deny", verified=False, note=note), payload)
         return {"systemMessage": note}
 
@@ -102,8 +106,10 @@ def _respond(payload: dict, config: Config) -> dict:
     session = Session(config, payload.get("session_id", ""))
     tool, arguments = payload.get("tool_name", ""), payload.get("tool_input")
     if event == "SessionStart":
+        if payload.get("source") in ("startup", "clear"):
+            session.forget()
         session.restart()
-        reply = _context(event, catalogue(config))
+        reply = _context(event, catalogue(session))
         return reply if config.verifier else reply | {"systemMessage": NOT_CONFIGURED}
     if event == "SessionEnd":
         session.forget()
@@ -112,7 +118,7 @@ def _respond(payload: dict, config: Config) -> dict:
         message = payload.get("prompt", "")
         chosen, decision = session.before_response(message, budget=min(config.budget, _PROMPTS))
         reply = _answer(event, decision, payload)
-        block = render(chosen.used, chosen.left_out)
+        block = render(chosen)
         if block and reply.get("decision") != "block":
             found = reply.get("hookSpecificOutput", {}).get("additionalContext")
             reply |= _context(event, f"{block}\n\n{found}" if found else block)

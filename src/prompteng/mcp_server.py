@@ -21,7 +21,7 @@ def build(config: Config) -> MCPServer:
 
     @server.tool()
     def list_prompts() -> list[dict[str, str]]:
-        """List every prompt's id and title, to pick from before calling prepend_prompts."""
+        """List every prompt's id and title. Pass the ids that apply to prepend_prompts."""
         return [{"id": prompt.id, "title": prompt.title} for prompt in load(config.library)]
 
     @server.tool()

@@ -23,7 +23,8 @@ _STOP = frozenset(
     make may me might more most much must my need no not now of off ok on once one only or other our out over
     please same shall she should so some still such take than thank thanks that the their them then there
     these they thing this those to too up us use used using very want was way we were what when where which
-    while who whom whose why will with would yes yet you your""".split()
+    while who whom whose why will with would yes yet you your
+    ain aren couldn didn doesn don hadn hasn haven isn ll re shouldn ve wasn weren won wouldn""".split()
 )
 _TITLE_WEIGHT = 3  # a word in a title counts as this many in the body
 _K1, _B = 1.2, 0.75  # the usual BM25 settings
@@ -35,10 +36,12 @@ def _stem(word: str) -> str:
     """Bring "deletes", "deleted" and "deleting" together. Rough, and the same on both sides."""
     if len(word) > 4 and word.endswith(("ies", "ied")):
         return word[:-3] + "y"
-    for ending in ("ing", "ed", "es", "s"):
-        if word.endswith(ending) and len(word) - len(ending) >= 3 and not word.endswith("ss"):
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        word = word[:-1]
+    for ending in ("ing", "ed"):
+        if word.endswith(ending) and len(word) - len(ending) >= 3:
             word = word[: -len(ending)]
-            if ending in ("ing", "ed") and word[-1] == word[-2] and word[-1] not in "ls":
+            if len(word) > 3 and word[-1] == word[-2] and word[-1] not in "ls":
                 word = word[:-1]
             break
     return word[:-1] if len(word) > 3 and word.endswith("e") else word
@@ -62,6 +65,7 @@ class Choice:
 class Chosen:
     used: tuple[Choice, ...]
     left_out: tuple[Choice, ...]  # relevant, but over the budget or the limit
+    how: str  # how the agent can read one of those
 
 
 def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Choice]:
@@ -86,7 +90,7 @@ def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Cho
     scored = []
     for prompt, title, count in zip(prompts, titles, counts):
         shared = sorted(count.keys() & asked, key=lambda word: (-weight[word], word))
-        if (len(shared) < 2 and not title & asked) or sum(weight[word] for word in shared) < least:
+        if not title & asked and (len(shared) < 2 or sum(weight[word] for word in shared) < least):
             continue
         length = _K1 * (1 - _B + _B * count.total() / average)
         score = sum(weight[word] * count[word] * (_K1 + 1) / (count[word] + length) for word in shared)
@@ -112,14 +116,19 @@ def choose(
     limit: int = 5,
     least: float = 0.6,
     use: Iterable[str] | None = None,
+    how: str = "run `prompteng show ID`",
 ) -> Chosen:
     """The prompts for a message, the most relevant first after those marked `always`.
 
     `use` names the prompts by id instead, for an agent that has read the list and
     knows which it wants. `budget` is in characters of the finished block of prompts,
-    and `limit` counts the prompts beyond those marked `always`.
+    and `limit` counts the prompts beyond those marked `always`. `how` tells the agent
+    how to read a prompt that was left out.
     """
     picked = [Choice(prompt, "always") for prompt in prompts if prompt.always]
+    if (size := len(render(Chosen(tuple(picked), (), how)))) > budget:
+        # Leaving one out would break what `always` promises.
+        raise LibraryError(f"the prompts marked always take {size} characters, over the budget of {budget}")
     rest = [prompt for prompt in prompts if not prompt.always]
     if use is not None:
         by_id = {prompt.id: prompt for prompt in prompts}
@@ -135,38 +144,38 @@ def choose(
                 found.append(Choice(prompt, f'the message says "{phrase}"'))
         named = {choice.prompt.id for choice in found}
         found += [choice for choice in _by_words(rest, message, least) if choice.prompt.id not in named]
-    used: list[Choice] = []
+    used = list(picked)
     left_out: list[Choice] = []
-    most = len(picked) + limit if use is None else len(picked) + len(found)
-    for choice in picked + found:
-        fits = len(used) < most and len(render([*used, choice], left_out)) <= budget
+    most = len(picked) + (limit if use is None else len(found))
+    for choice in found:
+        fits = len(used) < most and len(render(Chosen((*used, choice), tuple(left_out), how))) <= budget
         (used if fits else left_out).append(choice)
     # The names of those left out take room too.
-    while used and len(render(used, left_out)) > budget:
+    while len(used) > len(picked) and len(render(Chosen(tuple(used), tuple(left_out), how))) > budget:
         left_out.insert(0, used.pop())
-    return Chosen(tuple(used), tuple(left_out))
+    return Chosen(tuple(used), tuple(left_out), how)
 
 
-def render(used: Sequence[Choice], left_out: Sequence[Choice] = ()) -> str:
+def render(chosen: Chosen) -> str:
     """The block that goes in front of a message; empty when nothing applies."""
-    if not used and not left_out:
+    if not chosen.used and not chosen.left_out:
         return ""
     parts = ["<prompts>"]
-    for choice in used:
+    for choice in chosen.used:
         prompt = choice.prompt
         origin = f"{prompt.source} lines {prompt.lines[0]}-{prompt.lines[1]}"
         parts.append(
             f'<prompt id="{escape(prompt.id)}" title="{escape(prompt.title)}" from="{escape(origin)}">\n'
             f"{prompt.body}\n</prompt>"
         )
-    if left_out:
-        names = ", ".join(choice.prompt.id for choice in left_out[:_NAMED])
-        parts.append(f"Also relevant, not included: {names}. Read one with `prompteng show ID`.")
+    if chosen.left_out:
+        names = ", ".join(choice.prompt.id for choice in chosen.left_out[:_NAMED])
+        parts.append(f"Also relevant, not included: {names}. To read one, {chosen.how}.")
     parts.append("</prompts>")
     return "\n".join(parts)
 
 
 def prepend(chosen: Chosen, message: str) -> str:
     """The message exactly as it was, after the prompts that apply to it."""
-    block = render(chosen.used, chosen.left_out)
+    block = render(chosen)
     return f"{block}\n\n{message}" if block else message

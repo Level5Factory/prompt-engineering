@@ -57,7 +57,7 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
     try:
         done = subprocess.run(
             command,
-            input=json.dumps(event, ensure_ascii=False),
+            input=json.dumps(event),  # in ASCII, so that no text can fail to be encoded
             capture_output=True,
             encoding="utf-8",
             timeout=timeout,
@@ -68,16 +68,22 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
         raise Unavailable(f"{name} gave no answer within {timeout:g} s") from None
     except (OSError, UnicodeError) as error:
         raise Unavailable(f"{name} could not be run: {error}") from error
-    if done.returncode != 0:
-        last = (done.stderr.strip().splitlines() or ["no message"])[-1]
-        raise Unavailable(f"{name} stopped with exit code {done.returncode}: {last[:200]}")
     try:
         answer = json.loads(done.stdout)
     except ValueError:
-        raise Unavailable(f"{name} did not answer in JSON") from None
-    if not isinstance(answer, dict) or answer.get("decision") not in ACTIONS:
-        raise Unavailable(f"{name} gave no decision of {', '.join(ACTIONS)}")
-    findings = answer.get("findings", [])
+        answer = None
+    action = answer.get("decision") if isinstance(answer, dict) else None
+    findings = answer.get("findings", []) if isinstance(answer, dict) else []
     if not isinstance(findings, list) or not all(isinstance(finding, dict) for finding in findings):
+        findings = None
+    # A step that the verifier holds back stays held, whatever else is wrong with its answer.
+    if action in ("ask", "deny"):
+        return Decision(action, tuple(findings or ()))
+    if done.returncode != 0:
+        last = (done.stderr.strip().splitlines() or ["no message"])[-1]
+        raise Unavailable(f"{name} stopped with exit code {done.returncode}: {last[:200]}")
+    if action not in ACTIONS:
+        raise Unavailable(f"{name} gave no decision of {', '.join(ACTIONS)} in JSON")
+    if findings is None:
         raise Unavailable(f"{name} gave findings that are not a list of objects")
-    return Decision(answer["decision"], tuple(findings))
+    return Decision(action, tuple(findings))

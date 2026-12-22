@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,8 @@ FILE = "prompteng.toml"
 
 class ConfigError(Exception):
     """A setting that is missing, misspelt or of the wrong type."""
+
+    deny = False  # the file asks for steps to be denied when they cannot be verified
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,7 @@ class Config:
     verifier: tuple[str, ...] = ()  # the command; empty when none is configured
     timeout: float = 2.0
     unavailable: str = "allow"  # what a verifier that gives no answer means: "allow" or "deny"
+    chosen: bool = False  # read from a file, and not just the defaults
 
 
 def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object, where: str) -> object:
@@ -32,8 +36,18 @@ def _take(table: dict, name: str, kind: type | tuple[type, ...], default: object
 
 
 def read(path: Path) -> Config:
+    text = path.read_text(encoding="utf-8")
     try:
-        table = tomllib.loads(path.read_text(encoding="utf-8"))
+        return _parse(path, text)
+    except ConfigError as error:
+        # A slip elsewhere in the file must not turn "deny" into "allow".
+        error.deny = bool(re.search(r"""^\s*unavailable\s*=\s*["']deny["']""", text, re.MULTILINE))
+        raise
+
+
+def _parse(path: Path, text: str) -> Config:
+    try:
+        table = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{path}: {error}") from error
     where = str(path)
@@ -55,7 +69,7 @@ def read(path: Path) -> Config:
     if unavailable == "deny" and not command:
         raise ConfigError(f'{where} [verifier]: unavailable = "deny" needs a command')
     root = path.resolve().parent
-    return Config(root, root / library, budget, limit, tuple(command), float(timeout), unavailable)
+    return Config(root, root / library, budget, limit, tuple(command), float(timeout), unavailable, True)
 
 
 def find(start: Path) -> Config:

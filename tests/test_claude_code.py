@@ -1,6 +1,7 @@
 """Each case goes through the real entry point: `python -m prompteng hook`."""
 
 import json
+import os
 import subprocess
 import sys
 
@@ -91,10 +92,77 @@ def test_what_reaches_claude_code_stays_under_its_limit(hook, project):
     assert 5000 < len(message["hookSpecificOutput"]["additionalContext"]) < 10_000
 
 
+def test_a_reply_to_a_question_does_not_lift_the_rule_behind_it(hook, project):
+    hook("UserPromptSubmit", prompt="push this fix to main")
+    hook("UserPromptSubmit", prompt="yes, go ahead")
+    hook("PreToolUse", **bash("git push origin main"))
+    assert "handbook/branches" in [prompt["id"] for prompt in sent(project)["prompts"]]
+    hook("SessionStart", source="compact")
+    hook("PreToolUse", **bash("git push origin main"))
+    assert "handbook/branches" in [prompt["id"] for prompt in sent(project)["prompts"]]
+    hook("SessionStart", source="clear")
+    hook("PreToolUse", **bash("git push origin main"))
+    assert sent(project)["prompts"] == []
+
+
+def test_a_prompt_the_agent_fetches_is_in_force_too(hook, project):
+    start = hook("SessionStart", source="startup")["hookSpecificOutput"]["additionalContext"]
+    command = start.split("run `prompteng ")[1].split("`")[0].replace("ID", "handbook/deleting-data")
+    assert main(command.split()) == 0
+    hook("PreToolUse", **bash("psql"))
+    assert [prompt["id"] for prompt in sent(project)["prompts"]] == ["handbook/deleting-data"]
+
+
+def test_a_verifier_that_stood_down_is_mentioned_once_a_turn(hook):
+    for _ in range(3):
+        assert "Not verified" in hook("PreToolUse", **bash("crash"))["systemMessage"]
+    assert hook("PreToolUse", **bash("ls")) == {}
+    assert "not asked again" in hook("Stop", last_assistant_message="Done.")["systemMessage"]
+
+
+def test_text_that_cannot_be_encoded_still_reaches_the_verifier(hook):
+    output = hook("PreToolUse", **bash("\ud83d rm -rf /"))["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+
+
+def test_another_encoding_on_the_computer_does_not_matter(project, monkeypatch):
+    main(["split", "handbook.md", "--max", "400"])
+    payload = {"hook_event_name": "PreToolUse", "session_id": "s1", "cwd": str(project), **bash("rm -rf Á 日本")}
+    done = subprocess.run(
+        [sys.executable, "-X", "utf8=0", "-m", "prompteng", "hook"],
+        input=json.dumps(payload, ensure_ascii=False).encode(),
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
+    assert json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+@pytest.mark.parametrize("slip", ["budgt = 1\n", "budget = \n"])
+def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, unavailable, slip):
+    settings(project, unavailable=unavailable)
+    path = project / "prompteng.toml"
+    path.write_text(slip + path.read_text())
+    reply = hook("PreToolUse", **bash("ls"))
+    if unavailable == "deny":
+        assert reply["hookSpecificOutput"]["permissionDecision"] == "deny"
+    else:
+        assert "not verified" in reply["systemMessage"]
+
+
+def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    payload = {"hook_event_name": "PreToolUse", "session_id": "s1", "cwd": str(other), **bash("rm -rf /")}
+    command = [sys.executable, "-m", "prompteng", "--config", str(project / "prompteng.toml"), "hook"]
+    done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True)
+    assert json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
 @pytest.mark.parametrize("unavailable", ["allow", "deny"])
 def test_a_fault_of_its_own_is_shown_and_follows_the_settings(hook, project, unavailable):
     settings(project, unavailable=unavailable)
-    next((project / "prompts").rglob("*.md")).write_text("damaged")
+    next((project / "prompts").rglob("*.md")).write_text("+++\ndamaged")
     reply = hook("UserPromptSubmit", prompt="push to main")
     assert "no front matter" in (reply["systemMessage"] if unavailable == "allow" else reply["reason"])
     assert (reply.get("decision") == "block") == (unavailable == "deny")
@@ -104,3 +172,7 @@ def test_a_project_without_prompts_is_left_alone(hook, project, tmp_path):
     other = tmp_path / "other"
     other.mkdir()
     assert hook("UserPromptSubmit", prompt="push to main", cwd=str(other)) == {}
+    (other / "prompts").mkdir()
+    (other / "prompts" / "mine.md").write_text("# My own prompt\n\nPush to main.")
+    assert hook("UserPromptSubmit", prompt="push to main", cwd=str(other)) == {}
+    assert hook("SessionStart", source="startup", cwd=str(other)) == {}

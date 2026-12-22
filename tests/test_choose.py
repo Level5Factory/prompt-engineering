@@ -56,6 +56,33 @@ def test_a_prompt_marked_always_goes_first_with_every_message(prompts):
     assert ids(choose(marked, "write the commit message")) == ["rules-that-always-apply", "commits"]
 
 
+def test_prompts_marked_always_are_never_left_out_quietly():
+    big = Prompt("x/safety", "Safety", "x.md", (1, 1), "Never. " * 400, always=True)
+    with pytest.raises(LibraryError, match="marked always take"):
+        choose([big], "hi", budget=2000)
+
+
+@pytest.mark.parametrize(
+    "one, other",
+    [("setting", "settings"), ("booking", "bookings"), ("string", "strings"), ("add", "added"), ("run", "running")]
+    + [("delete", "deleting"), ("change", "changes"), ("box", "boxes"), ("policy", "policies"), ("plan", "planned")],
+)
+def test_forms_of_one_word_match(one, other):
+    prompt = Prompt("x/a", "Title", "x.md", (1, 1), "Text.", when=(one,))
+    assert ids(choose([prompt], f"about the {other} here")) == ["a"]
+
+
+def test_a_word_of_the_title_is_enough_however_common_it_is():
+    several = [Prompt(f"x/{n}", f"Part {n}", "x.md", (1, 1), f"Before you test {n}.") for n in range(6)]
+    several.append(Prompt("x/tests", "Tests", "x.md", (1, 1), "Run them."))
+    assert ids(choose(several, "tests"))[0] == "tests"
+
+
+def test_the_pieces_of_a_contraction_say_nothing():
+    prompt = Prompt("x/merge", "Merging", "x.md", (1, 1), "Don't merge if you're unsure and they've said it won't do.")
+    assert not ids(choose([prompt], "don't worry, you're right, they've said so"))
+
+
 def test_an_agent_can_name_the_prompts_itself(prompts):
     assert ids(choose(prompts, "The site is down!", use=["handbook/incidents"])) == ["incidents"]
     with pytest.raises(LibraryError, match="handbook/nothing"):
@@ -67,7 +94,7 @@ def test_the_budget_holds_and_what_is_left_out_is_named():
     many += [Prompt(f"y/{n}", f"Topic {n}", "y.md", (1, 1), f"something else {n}") for n in range(100)]
     for budget in (1000, 2000, 5000):
         chosen = choose(many, "deploy the release", budget=budget, limit=20)
-        block = render(chosen.used, chosen.left_out)
+        block = render(chosen)
         assert len(block) <= budget
         assert chosen.left_out[0].prompt.id in block
         assert len(chosen.used) + len(chosen.left_out) == 20

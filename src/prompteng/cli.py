@@ -12,9 +12,9 @@ from pathlib import Path
 from . import __doc__ as about
 from . import config as settings
 from .choose import prepend
-from .library import LibraryError, load
+from .library import LibraryError, is_prompt, load
 from .session import Session
-from .split import apply, plan, split_text
+from .split import apply, front_matter, plan, split_text
 
 
 def _split(args: argparse.Namespace, config: settings.Config) -> int:
@@ -23,7 +23,8 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
     name = args.name or re.sub(r"[\W_]+", "-", path.stem.lower()).strip("-")
     if not re.fullmatch(r"[\w-]+", name):
         raise LibraryError(f"{name!r} cannot name a folder; pass --name with letters, digits and hyphens")
-    prompts = split_text(path.read_text(encoding="utf-8"), name, source, args.max)
+    text = path.read_text(encoding="utf-8")
+    prompts = split_text(text, name, source, args.max)
     if not prompts:
         raise LibraryError(f"{source} has no instructions to split")
     changes = plan(prompts, config.library / name, args.always)
@@ -41,11 +42,10 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
         f"{source}: {len(prompts)} prompts in {config.library / name} "
         f"({len(changes.write)} written, {len(changes.remove)} removed)"
     )
-    for prompt in changes.remove:
-        if prompt.when or prompt.always:
-            print(
-                f"note: {prompt.id} is gone, and with it its settings: when={list(prompt.when)} always={prompt.always}"
-            )
+    if skipped := front_matter(text.splitlines()):
+        print(f"note: lines 1-{skipped} are the file's own settings and were left out")
+    for prompt in changes.dropped:
+        print(f"note: {prompt.id} is gone, and with it when = {list(prompt.when)}, always = {prompt.always}")
     for prompt in prompts:
         if len(prompt.body) > args.max:
             print(f"note: {prompt.id} is one block of {len(prompt.body)} characters and was kept whole")
@@ -54,6 +54,9 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
 
 def _list(args: argparse.Namespace, config: settings.Config) -> int:
     prompts = load(config.library)
+    for path in sorted(config.library.rglob("*.md")):
+        if not is_prompt(path):
+            print(f"note: {path} has no front matter, so it is not a prompt", file=sys.stderr)
     if args.json:
         print(json.dumps([{"id": p.id, "title": p.title, "always": p.always} for p in prompts], ensure_ascii=False))
     else:
@@ -66,6 +69,8 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
     by_id = {prompt.id: prompt for prompt in load(config.library)}
     if unknown := [name for name in args.id if name not in by_id]:
         raise LibraryError(f"no prompt named {', '.join(unknown)}")
+    if args.session:
+        Session(config, args.session).give(by_id[name] for name in args.id)
     print("\n\n".join(by_id[name].body for name in args.id))
     return 0
 
@@ -106,11 +111,12 @@ def _verify(args: argparse.Namespace, config: settings.Config) -> int:
     return int(decision.action in ("ask", "deny"))
 
 
-def _hook() -> int:
+def _hook(settings_file: Path | None) -> int:
     from .claude_code import answer
 
-    if reply := answer(sys.stdin.read()):
-        print(json.dumps(reply, ensure_ascii=False))
+    # Bytes in and ASCII out, so that no system's own encoding can get in the way.
+    if reply := answer(sys.stdin.buffer.read().decode("utf-8", "replace"), settings_file):
+        print(json.dumps(reply))
     return 0
 
 
@@ -132,10 +138,13 @@ def _parser() -> argparse.ArgumentParser:
 
     show = commands.add_parser("show", help="the text of some prompts")
     show.add_argument("id", nargs="+")
+    show.add_argument("--session", default="", help="count these prompts as given to the agent in this session")
 
     front = commands.add_parser("prepend", help="put the prompts that apply in front of a message, and verify it")
     front.add_argument("message", nargs="?", default="-", help="the message, or - to read standard input")
-    front.add_argument("--use", nargs="+", metavar="ID", help="choose these prompts instead of finding them by words")
+    front.add_argument(
+        "--use", action="append", metavar="ID", help="choose this prompt instead of finding them by words; repeatable"
+    )
     front.add_argument("--session", default="", help="remember the prompts in force for later `verify` calls")
     front.add_argument("--json", action="store_true")
 
@@ -151,7 +160,7 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "hook":
-        return _hook()
+        return _hook(args.config)
     try:
         config = settings.read(args.config) if args.config else settings.find(Path.cwd())
         if args.command == "mcp":

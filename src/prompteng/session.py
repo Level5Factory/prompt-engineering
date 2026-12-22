@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shlex
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -16,10 +17,11 @@ from pathlib import Path
 from . import verifier
 from .choose import Chosen, choose
 from .config import Config
-from .library import load
+from .library import Prompt, load
 from .verifier import Decision
 
-_STAND_DOWN = 3  # failures of the verifier in one session before it is left alone
+_STAND_DOWN = 3  # failures in a row before the verifier is left alone for the session
+STOOD_DOWN = f"Not verified: the verifier failed {_STAND_DOWN} times in a row and is not asked again in this session."
 
 
 def _state_folder() -> Path:
@@ -28,7 +30,11 @@ def _state_folder() -> Path:
 
 
 class Session:
-    """Without a name nothing is kept between processes, which suits a long-lived one."""
+    """Without a name nothing is kept between processes, which suits a long-lived one.
+
+    A prompt stays in force for the whole session, because the agent still has it in front
+    of it: "yes, go ahead" must not lift the rule that made the agent ask.
+    """
 
     def __init__(self, config: Config, name: str = "") -> None:
         self.config = config
@@ -52,12 +58,36 @@ class Session:
         draft.write_text(json.dumps({"prompts": self.in_force, "failures": self.failures}), encoding="utf-8")
         draft.replace(self._file)
 
+    @property
+    def how(self) -> str:
+        """How the agent reads a prompt by its id, so that the verifier hears of it too."""
+        return f"run `prompteng show ID --session {shlex.quote(self.name)}`" if self.name else "run `prompteng show ID`"
+
+    def give(self, prompts: Iterable[Prompt]) -> None:
+        """Put prompts in force: the agent has been given them."""
+        self._give(prompts)
+        self._save()
+
+    def _give(self, prompts: Iterable[Prompt]) -> None:
+        by_id = {entry["id"]: entry for entry in self.in_force}
+        for prompt in prompts:
+            by_id[prompt.id] = {
+                "id": prompt.id,
+                "title": prompt.title,
+                "source": prompt.source,
+                "lines": list(prompt.lines),
+                "digest": prompt.digest,
+                "text": prompt.body,
+            }
+        self.in_force = list(by_id.values())
+
     def restart(self) -> None:
         """Give a verifier that stood down another chance."""
         self.failures = 0
         self._save()
 
     def forget(self) -> None:
+        self.in_force, self.failures = [], 0
         if self._file:
             self._file.unlink(missing_ok=True)
 
@@ -66,20 +96,21 @@ class Session:
     ) -> tuple[Chosen, Decision]:
         """Choose the prompts for a message, put them in force, and check both."""
         config = self.config
-        chosen = choose(load(config.library), message, budget=budget or config.budget, limit=config.limit, use=use)
-        self.in_force = [
-            {
-                "id": choice.prompt.id,
-                "title": choice.prompt.title,
-                "source": choice.prompt.source,
-                "lines": list(choice.prompt.lines),
-                "digest": choice.prompt.digest,
-                "text": choice.prompt.body,
-            }
-            for choice in chosen.used
-        ]
+        chosen = choose(
+            load(config.library),
+            message,
+            budget=budget or config.budget,
+            limit=config.limit,
+            use=use,
+            how=self.how,
+        )
+        before = self.in_force
+        self._give(choice.prompt for choice in chosen.used)
+        decision = self._ask("message", role="user", text=message)
+        if decision.action == "deny":
+            self.in_force = before  # the agent never sees this message
         self._save()
-        return chosen, self._ask("message", role="user", text=message)
+        return chosen, decision
 
     def after_response(self, text: str) -> Decision:
         return self._ask("turn-end", role="agent", text=text)
@@ -95,24 +126,21 @@ class Session:
         if not config.verifier:
             return Decision("allow", verified=False, note=verifier.NOT_CONFIGURED)
         if config.unavailable == "allow" and self.failures >= _STAND_DOWN:
-            return Decision("allow", verified=False)
+            return Decision("allow", verified=False, note=STOOD_DOWN)
+        question = {
+            "event": event,
+            **details,
+            "time_ns": time.time_ns(),
+            "session": self.name,
+            "prompts": self.in_force,
+        }
         try:
-            return verifier.ask(
-                config.verifier,
-                {
-                    "event": event,
-                    **details,
-                    "time_ns": time.time_ns(),
-                    "session": self.name,
-                    "prompts": self.in_force,
-                },
-                timeout=config.timeout,
-                cwd=config.root,
-            )
+            decision = verifier.ask(config.verifier, question, timeout=config.timeout, cwd=config.root)
         except verifier.Unavailable as error:
             self.failures += 1
             self._save()
-            note = f"Not verified: {error}."
-            if config.unavailable == "allow" and self.failures == _STAND_DOWN:
-                note += f" After {_STAND_DOWN} failures it is not asked again in this session."
-            return Decision(config.unavailable, verified=False, note=note)
+            return Decision(config.unavailable, verified=False, note=f"Not verified: {error}.")
+        if self.failures:
+            self.failures = 0
+            self._save()
+        return decision
