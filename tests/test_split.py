@@ -362,11 +362,6 @@ def test_no_item_loses_the_words_that_forbid_it(text):
     "text",
     [
         f"- Never do these:\n  - **Drop.** It {WORDS}\n  - **Delete.** It {WORDS}\n- Run the tests. {WORDS}\n- Push. {WORDS}",
-        f"**Never** do these:\n\n- Drop {WORDS}\n\n- Delete {WORDS}\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
-        f"**Never** do these:\n- Drop {WORDS}\n- Delete {WORDS}\n\nRun the tests. {WORDS}\n\n- **Push.** a {WORDS}",
-        f"**Don't** do this:\n\n```\ndrop\n\n# {WORDS}\n```\n\nRun the tests. {WORDS}\n\n- Push. {WORDS}\n- Tag. {WORDS}",
-        f"**Never** drop it. {WORDS}.\n\nRun the tests. {WORDS}\n\n- **Pushing.** Push. {WORDS}",
-        f"**Never** drop it. {WORDS}.\n\nFor a release:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
         f"Never run this:\n\n```\ndrop {WORDS}\n```\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"Never do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
         f"Never do these:\n\n#### Drop\n\nIt {WORDS}\n\n### Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
@@ -394,10 +389,7 @@ def test_no_item_loses_the_words_that_forbid_it(text):
         f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nBefore a release, run:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
         f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nThe steps:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
         f"Never do these:\n\nIn use:\n\n**Drop.** It {WORDS}\n\nRun:\n\n**A.** Run the tests. {WORDS}\n\n**B.** Push. {WORDS}",
-        f"**Never** do these:\n\n- Drop {WORDS}\n\nAlways\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
         f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nAlways\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
-        f"**Never** do these:\n\n- Drop {WORDS}\n\nAlways do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
-        f"**Never**\n\nDrop {WORDS}\n\nInstead, do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
     ],
 )
 def test_no_words_go_with_what_comes_after_their_list(text):
@@ -412,8 +404,8 @@ NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", 
 
 
 def close(text: str) -> str:
-    """The same blocks without the blank lines that Markdown can do without."""
-    text = re.sub(r"(?m)^(#.*|```)\n\n", r"\1\n", text)
+    """The same blocks without the blank lines that Markdown can do without. A label is one only behind such a line."""
+    text = re.sub(r"(?m)^(#.*|```)\n\n(?!\*\*)", r"\1\n", text)
     return re.sub(r"\n\n(?= *(?:```|#|- ))", "\n", text)
 
 
@@ -423,44 +415,23 @@ def close(text: str) -> str:
 @pytest.mark.parametrize(
     "text",
     [
-        "**Never** run this:\n\nNOTE```\nDrop WORDS\n```\n\nRun the tests. WORDS",
-        "**Never** run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
-        "**Never** do these:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nNOTERun the tests. WORDS",
-        "**Never** do these:\n\n- Drop WORDS\n\nNOTE```\nan example\n```\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "NOTE**Never** do these:\n\n- Drop WORDS\n\nRun the tests. WORDS",
+        "**Never** run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nNOTE```\nan example\n```\n\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "NOTE**Never** do these:\n\n- Drop WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "- Never run these:\n\n  ```\n  Drop WORDS\n  ```\n\n  ```\n  Drop all WORDS\n  ```\n- Run the tests. WORDS",
-        "**Never**\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nNOTE**Always**\n\n- Run the tests. WORDS",
+        "**Never**\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\n- Run the tests. WORDS",
         "**Don't**\n- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
-        "**Must not**\n\nNOTE```\nDrop WORDS\n```\n\nNOTE**Always**\n\nRun the tests. WORDS",
         "**Do not**\n\nNOTEDrop WORDS\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
-        "**Never do these**\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Please**\n\nRun the tests. WORDS",
-        "- **Never**\n  - Drop WORDS\n  - Drop all WORDS\n- Run the tests. WORDS",
+        "- **Never:**\n  - Drop WORDS\n  - Drop all WORDS\n- Run the tests. WORDS",
         "**Never**\n\nIn production:\n\nNOTE- Drop WORDS\n\nOn a server:\n\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
-        "**Never** do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
         "Never do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nThat is all.\n\nIn the end:\n\n- Run the tests. WORDS",
-        "**Never** do these:\n\nIn production:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** do these:\n\n- Drop WORDS\n\nNOTEOn a server:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Don't:**\n\nDrop WORDS\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
-        "**Never** do this:\n\nNOTEDrop WORDS\n\nDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
-        "**Never do these:**\n\n- Drop WORDS\n\nNOTEOr this:\n\n```\nDrop all WORDS\n```\n\n**Always**\n\nRun the tests. WORDS",
-        "**Never** do these\n- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** do any of the following.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** run this.\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
-        "**Never** touch it.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTEDrop all WORDS\n\nRun the tests. WORDS",
-        "**DO NOT** edit these files\n\nNOTEIn production:\n\n- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "Do not do any of the following.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** do these:\n\nIn production:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these\n- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** touch it.\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "Never:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
         "Never run these:\n\nNOTE```\nDrop WORDS\n```\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
-        "**Never** do these:\n\nIn production:\n\nNOTE```\nDrop WORDS\n```\n\nRun the tests. WORDS",
-        "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
-        "**Never** do these:\n\n  - Drop WORDS\n  - Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** do these:\n\n- Drop WORDS\n\nYou must not do this:\n\nDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
-        "**Never** do these:\n\nLose this:\n\n- Drop WORDS\n\nAnd this:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** do these:\n\nIn use:\n\n- Drop WORDS\n\nOn what is always on:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** do these:\n\nIn use:\n\n- Drop WORDS\n\nTables:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** do these:\n\nRun this:\n\n```\nDrop WORDS\n```\n\nUse this:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "**Never** do these:\n\n- Drop WORDS\n\nWhat you should not do on a server:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
     ],
 )
 @pytest.mark.parametrize("limit", [150, 260, 400])
@@ -481,7 +452,6 @@ ORDERS = [
     "Run these commands, in this order:",
     "Before each release complete these steps:",
     "On a server use only these commands:",
-    "Do the following.",
 ]
 
 
@@ -516,9 +486,11 @@ def test_any_number_of_introductions_can_follow_each_other():
     assert last.title.startswith("Never do these:") and last.body == "- Lose it."
 
 
-def test_a_label_that_names_something_goes_on_until_the_next_one():
+def test_a_label_goes_on_until_the_next_one():
     text = f"# Rules\n\n**Release.** Run this:\n\n```\nmake {WORDS}\n```\n\nThen push the tag. {WORDS}\n\n**Done.** {WORDS}\n\n{WORDS}"
     assert titles(text, 300) == ["Rules > Release"] * 2 + ["Rules > Done"] * 2
+    text = f"# Rules\n\n**Never** run what destroys.\n\nThis includes:\n\n- Drop {WORDS}\n- Lose {WORDS}\n\n**Always** push. {WORDS}"
+    assert titles(text, 400) == ["Rules > Never", "Rules > Never > This includes:", "Rules > Always"]
 
 
 def test_only_a_line_break_ends_a_line():

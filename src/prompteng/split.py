@@ -31,14 +31,6 @@ _OPENING = re.compile(r"^\s*<!--(?!.*-->)")  # of a comment that goes on
 _FORBIDS = re.compile(  # also as in "__Never__", where a mark for bold stands beside the word
     r"(?<![^\W_])(?:never|not|no|cannot|avoid|without|forbidden)(?![^\W_])|n['\u2019]t(?![^\W_])", re.IGNORECASE
 )
-_FORCE = frozenset("always avoid cannot do don ever may must mustn never no not only please shall should t".split())
-_POINTS = re.compile(r"(?<![^\W_])(?:this|these|those|following|below)(?![^\W_])", re.IGNORECASE)
-_POINTING = re.compile(  # an order that ends so, as "Do not do any of these." or "Never edit these files"
-    rf"\W*(?:(?:{'|'.join(sorted(_FORCE))}|you)\W+)+(?:.*\W)?{_POINTS.pattern}(?:\W*|\s+\w+[*_]*)$", re.IGNORECASE
-)
-_ORDER = re.compile(  # how an introduction begins that is clearly not for what a "**Never**" above it forbids
-    r"(?:always|do|instead|please|you\W+(?:must|shall|should))(?![^\W_])", re.IGNORECASE
-)
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 SIZE = 2000  # characters that a prompt should stay under
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
@@ -174,94 +166,34 @@ def _tree(
     root = _Section(name, 0, start, len(lines))
     stack = [root]
     topics = _topics(lines, fenced, start, least)
-
-    def open_section(title: str, level: int, index: int, resumed: bool = False) -> None:
+    for index in range(start, len(lines)):
+        line, before = lines[index], lines[index - 1] if index > start else ""
+        title, resumed, item = "", False, not fenced[index] and _ITEM.match(line)
+        if not fenced[index] and (match := _HEADING.match(line)):
+            level, title = len(match[1]), match[2].rstrip(": ")
+        elif not fenced[index] and (match := _LABEL.match(line)):
+            if before.strip() and not _LABEL.match(before):
+                continue  # bold words in the middle of a paragraph
+            level, title = _LABEL_LEVEL, match[2]
+        elif index in topics:
+            level, title = _ITEM_LEVEL + _indent(line), topics[index]
+        elif line.strip() and (item or not before.strip()) and not (fenced[index] and fenced[index - 1]):
+            level, resumed = _ITEM_LEVEL + _indent(line), True
+            if level + stack[-1].resumed > stack[-1].level:
+                continue  # it belongs to the item or to the text that we are in
+        else:
+            continue
         while stack[-1].level >= level:
             stack.pop().end = index
-        section = _Section(title or "Untitled", level, index, len(lines), [], resumed, settings.get(index))
+        section = _Section(title or "Untitled", level, index, len(lines), resumed=resumed, settings=settings.get(index))
         stack[-1].children.append(section)
         stack.append(section)
-
-    # "**Never** do these:" is no name for the text after its list. Where that is unclear, its words are kept.
-    ends = False  # whether the last label is no name, so that text can end it
-    past = False  # whether plain text does so now, as a list or code has come since
-    whole = False  # whether its sentence says it all, so that "To release:" ends it too
-    led = False  # whether this block is introduced, as by "In production:"
-    alone = False  # whether the label has no text, so that only an order such as "Always do these:" ends it
-    line = ""
-    for index in range(start, len(lines)):
-        if _remark(lines, fenced, index):
-            continue  # what is around a comment belongs together as if it were not there
-        before, line = line, lines[index]
-        if not line.strip() or fenced[index] and index > start and fenced[index - 1] == fenced[index]:
-            line = ""  # what is right under code is a paragraph of its own
-            continue
-        item = not fenced[index] and bool(_ITEM.match(line))
-        if not fenced[index] and (match := _HEADING.match(line)):
-            open_section(match[2].rstrip(": "), len(match[1]), index)
-            ends, line = False, ""
-            continue
-        if not fenced[index] and (match := _LABEL.match(line)):
-            if not before.strip() or _LABEL.match(before):  # else they are bold words in the middle of a paragraph
-                text = _paragraph(lines, fenced, start, index)[1]
-                open_section(match[2], _LABEL_LEVEL, index)
-                alone = _names_nothing(text)  # as "**Never**", which is like a heading
-                led = alone or _introduces(text)
-                ends = alone or _names_nothing(match[2])
-                says_all = not alone and re.search(r"[.!?]\W*$", text) and not _POINTS.search(text)
-                past = whole = bool(says_all)  # as in "**Never** drop it."
-            continue
-        if item or fenced[index]:
-            past, whole, led = True, False, False  # what comes right after a label is most likely its own
-        if not item and before.strip():
-            continue
-        if not item and not fenced[index] and not _indent(line):
-            text = _paragraph(lines, fenced, start, index)[1]
-            leads = _introduces(text)
-            over = _orders(text) if leads or _names_nothing(text) else past and not alone  # the second as "Always"
-            if ends and not led and (over or whole):
-                open_section("", _LABEL_LEVEL, index, resumed=True)
-                ends = False
-            led = leads
-        level = _ITEM_LEVEL + _indent(line)
-        if index in topics:
-            open_section(topics[index], level, index)
-        elif level + stack[-1].resumed <= stack[-1].level:  # else it belongs to the item or to the text that we are in
-            open_section("", level, index, resumed=True)
     return root
 
 
-def _ends_in_colon(text: str) -> bool:
-    return text.rstrip(" *_").endswith(":")
-
-
-def _names_nothing(text: str) -> bool:
-    """Whether words only say how to take what follows, as "Never" or a label alone like "**Never do these:**"."""
-    words = re.findall(r"[^\W_]+", text.lower())
-    label = _LABEL.match(text)
-    if not label or text[label.end() :].strip(" :"):
-        return bool(words) and _FORCE.issuperset(words)
-    points = _ends_in_colon(text) and _POINTS.search(label[2]) or _forbids_these(label[2])
-    return _FORCE.issuperset(words) or bool(points)
-
-
-def _forbids_these(text: str) -> bool:
-    """Whether a sentence only forbids what comes next. "If you don't know it, do not use this option!" does not."""
-    return len(text) <= _LEAD and bool(_FORBIDS.search(text) and _POINTING.match(text))
-
-
 def _introduces(text: str) -> bool:
-    """Whether a paragraph announces what follows, as in "**Never** do *these:*" or "Do the following.".
-
-    "Never do this." and "Never." do not, as they can be about what stands above them.
-    """
-    return _ends_in_colon(text) or bool(re.search(r"(?i)(?<![^\W_])the\s+following\W*$", text))
-
-
-def _orders(text: str) -> bool:
-    """Whether an introduction clearly is an order to do something, as "Always do these:"."""
-    order = _sentences(text)[-1].strip(" *_")
-    return bool(_ORDER.match(order)) and not _FORBIDS.search(" ".join(order.split()[:3]))
+    """Whether a paragraph announces what follows, as in "Do these:" or "**Never** do *these:*"."""
+    return text.rstrip(" *_").endswith(":")
 
 
 def _sentences(text: str) -> list[str]:
@@ -376,8 +308,7 @@ def _leads(
         text = _ITEM.sub("", text).strip()
         if first == begun.start and begun.level:
             text = _LABEL.sub("", text).strip()  # the title has it; elsewhere it can be the "**Never**" of the list
-        told = bool((item or near) and _introduces(text) and re.search(r"\w", text))
-        told = told or bool(item and inside and _names_nothing(text))  # as "- **Never**"
+        told = (item or near) and _introduces(text) and re.search(r"\w", text)
         # Of the words above a group only those that forbid something count.
         if told and (item or code or _FORBIDS.search(text)):
             found.append(_sentence(text))

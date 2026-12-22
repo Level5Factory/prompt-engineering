@@ -91,6 +91,7 @@ def named(path: Path, above: bool = False) -> Config:
     path = path.resolve()
     if not path.is_dir():
         return replace(read(path), given=str(path))
+    # A slip in the settings above stops this folder as well: they may bring in its prompts, and may say "deny".
     config, own = find(path), path / DEFAULT_LIBRARY
     if not above and config.root != path and own not in config.libraries and holds_prompts(own):
         config = Config(path, (own,))
