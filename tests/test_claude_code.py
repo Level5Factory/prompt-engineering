@@ -535,6 +535,22 @@ def test_a_repository_named_like_the_folder_around_it_takes_no_answer_away(
     assert '<prompts project="project">' in text and '<prompts project="project/project">' in text
 
 
+def test_a_folder_that_the_settings_bring_in_already_is_no_project_beside_them(hook, workspace, monkeypatch):
+    where = {"cwd": str(workspace)}
+    monkeypatch.delenv("PROMPTENG_TRUST")
+    (workspace / "prompts").mkdir()
+    (workspace / "site").rename(workspace.parent / "site")
+    (workspace / "app" / "prompteng.toml").unlink()
+    hook("SessionStart", source="startup", **where)
+    assert "Push app" in str(hook("UserPromptSubmit", prompt="push to main", **where))
+    (workspace / "app" / "verifier.py").rename(workspace / "verifier.py")
+    settings(workspace, unavailable="deny")
+    file = workspace / "prompteng.toml"
+    file.write_text(file.read_text().replace('"prompts"', '["prompts", "app/prompts"]'))
+    assert hook("PreToolUse", **bash("ls"), **where) == {}
+    assert str(hook("UserPromptSubmit", prompt="push to main", **where)).count("Push app") == 1
+
+
 def test_prompts_of_the_folder_above_the_repositories_come_with_every_message(hook, workspace):
     def given(prompt):
         text = str(hook("UserPromptSubmit", prompt=prompt, **where))

@@ -10,7 +10,7 @@ from contextlib import suppress
 from itertools import islice
 from pathlib import Path
 
-from .config import DEFAULT_LIBRARY, FILE, nearest
+from .config import DEFAULT_LIBRARY, FILE, ConfigError, find, nearest
 from .library import holds_prompts
 from .session import add_lines, read_lines, state_file
 
@@ -139,7 +139,16 @@ class Workspace:
         if self._known is None:
             self._known = [place.name for place in found]
             self._keep(self._known)
-        return own + [place for place in found if place.name in self._known or place.resolve() in _approved()]
+        taken: set[Path] = set()  # prompts below that the folder's own settings bring in already
+        if own:
+            with suppress(ConfigError, OSError):  # it says so when it answers
+                taken = {library.resolve() for library in find(folder).libraries}
+        return own + [
+            place
+            for place in found
+            if (place.name in self._known or place.resolve() in _approved())
+            and ((place / FILE).is_file() or (place / DEFAULT_LIBRARY).resolve() not in taken)
+        ]
 
     def _below(self) -> list[Path]:
         """The projects without the folder that holds them, as whatever the agent does there is inside that one."""

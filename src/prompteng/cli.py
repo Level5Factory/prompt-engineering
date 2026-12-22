@@ -73,10 +73,13 @@ def _split_one(
             raise LibraryError(f"{config.library / name} already holds {other}; pass --name to keep {source} apart")
     changes = plan(prompts, config.library / name, args.always)
     if args.check:
+        ids = {prompt.id for prompt in changes.prompts}
+        moved = {prompt.id: prompt.path for prompt in changes.remove if prompt.id in ids}
         for prompt in changes.write:
-            print(f"out of date: {prompt.id}")
+            print(f"in the wrong place: {moved[prompt.id]}" if prompt.id in moved else f"out of date: {prompt.id}")
         for prompt in changes.remove:
-            print(f"no longer in {source}: {prompt.id}")
+            if prompt.id not in moved:
+                print(f"no longer in {source}: {prompt.id}")
         return int(bool(changes.write or changes.remove))
     if changes.edited and not args.force:
         names = ", ".join(prompt.id for prompt in changes.edited)

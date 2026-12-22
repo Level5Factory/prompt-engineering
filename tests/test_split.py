@@ -382,6 +382,7 @@ def test_no_words_go_with_what_comes_after_their_list(text):
     assert len(held) > 1 and not any(re.search("never|don't|order", prompt.title, re.IGNORECASE) for prompt in held)
 
 
+FORBIDS = re.compile("never|don't|not", re.IGNORECASE)
 FOUND = re.compile(r"Drop|Run the tests\.")
 NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", "<!-- one -->\n<!-- two\n-->\n"]
 
@@ -398,6 +399,19 @@ NOTES = ["<!-- from the incident -->\n\n", "<!-- from the\n\nincident -->\n\n", 
         "NOTE**Never** do these:\n\n- Drop WORDS\n\nRun the tests. WORDS",
         "__Never__ do these:\n\nNOTE### One\n\nDrop WORDS\n\nNOTE### Two\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
         "- Never run these:\n\n  ```\n  Drop WORDS\n  ```\n\n  ```\n  Drop all WORDS\n  ```\n- Run the tests. WORDS",
+        "**Never**\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nNOTE**Always**\n\n- Run the tests. WORDS",
+        "**Don't**\n- Drop WORDS\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Must not**\n\nNOTE```\nDrop WORDS\n```\n\nNOTE**Always**\n\nRun the tests. WORDS",
+        "**Do not**\n\nNOTEDrop WORDS\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never do these**\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\n**Please**\n\nRun the tests. WORDS",
+        "**Never**\n\nNOTE**Tables.** Drop WORDS\n\nNOTE**Data.** Drop all WORDS\n\n**Always**\n\n- Run the tests. WORDS",
+        "**Never**\n\nNOTE### Tables\n\nDrop WORDS\n\n### Data\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
+        "- **Never**\n  - Drop WORDS\n  - Drop all WORDS\n- Run the tests. WORDS",
+        "**Never**\n\nIn production:\n\nNOTE- Drop WORDS\n\nOn a server:\n\n- Drop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
+        "**Never** do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "Never do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nIn the end:\n\n- Run the tests. WORDS",
+        "Never do these:\n\nIn production:\n\nNOTE**Tables.** Drop WORDS\n\n**Data.** Drop all WORDS\n\n# Work\n\nRun the tests. WORDS",
+        "Never\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nRun the tests. WORDS",
     ],
 )
 @pytest.mark.parametrize("limit", [150, 260, 400])
@@ -406,8 +420,8 @@ def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, limit)
     prompts = split_text(text, "x", "x.md", limit)
     found = [(prompt.title + prompt.body[: at.start()], at[0]) for prompt in prompts for at in FOUND.finditer(prompt.body)]
     assert len(found) == text.count("Drop") + 1
-    assert all("never" in above.lower() for above, words in found if words == "Drop")
-    assert not any("Run the tests." in prompt.body and "ever" in prompt.title for prompt in prompts)
+    assert all(FORBIDS.search(above) for above, words in found if words == "Drop")
+    assert not any("Run the tests." in prompt.body and FORBIDS.search(prompt.title) for prompt in prompts)
 
 
 def test_a_label_that_names_something_goes_on_until_the_next_one():
@@ -422,13 +436,14 @@ def test_only_a_line_break_ends_a_line():
 
 
 @pytest.mark.parametrize("place", ["handbook/mine.md", "handbook/old/tone.md", "tone.md", "group/handbook/tone.md"])
-def test_a_prompt_whose_file_somebody_moved_goes_back_with_its_settings(project, place):
+def test_a_prompt_whose_file_somebody_moved_goes_back_with_its_settings(project, capsys, place):
     main(["split", "handbook.md", "--max", "400"])
     path, moved = project / "prompts" / "handbook" / "tone.md", project / "prompts" / place
     path.write_text(path.read_text().replace("when = []", 'when = ["wording"]'))
     moved.parent.mkdir(parents=True, exist_ok=True)
     path.rename(moved)
-    assert main(["split", "--check"]) == 1
+    capsys.readouterr()
+    assert main(["split", "--check"]) == 1 and capsys.readouterr().out == f"in the wrong place: {moved}\n"
     assert main(["split", "handbook.md"]) == 0 == main(["split", "--check"])
     [tone] = [prompt for prompt in load(project / "prompts") if prompt.id == "handbook/tone"]
     assert tone.when == ("wording",) and tone.path == str(path) and not moved.exists()
