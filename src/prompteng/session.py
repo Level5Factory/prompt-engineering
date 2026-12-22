@@ -75,10 +75,21 @@ def clear_unused() -> None:
                 file.unlink(missing_ok=True)
 
 
+def session_here() -> str:
+    """The Claude Code session that this process runs in. Its hooks and its commands know that of themselves."""
+    return os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+
+
 def _command(config: Config, name: str) -> tuple[str, str]:
-    """How the agent starts this tool for this project, and the option that names its session."""
+    """How the agent starts this tool for this project, and the option that names its session.
+
+    The agent reads both, so where possible they are the same in every session, and what a model
+    has cached of one can serve the next.
+    """
     settings = f" --config {shlex.quote(config.given)}" if config.given else ""
     session = f" --session {shlex.quote(name)}" if name else ""
+    if name and name == session_here():
+        session = " --here"
     start, program = Path(sys.argv[0]), "prompteng"
     if (start / "__main__.py").is_file():  # started from a copy of the repository, as `python3 .../src`
         program = f"python3 {shlex.quote(str(start.resolve()))}"

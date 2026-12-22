@@ -70,11 +70,13 @@ Without the plugin, put the events of [`hooks/hooks.json`](hooks/hooks.json) in 
 
 ### Any agent that speaks MCP
 
-`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then run `prompteng mcp` in the project's folder as a server over standard input and output. It offers `list_prompts`, `prepend_prompts` and `verify`. Here the agent has to call them itself; nothing forces it to.
+`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then run `prompteng mcp` in the project's folder as a server over standard input and output. It offers `list_prompts`, `prepend_prompts` and `verify`. `prepend_prompts` returns only the prompts, as the agent has the message already. Here the agent has to call them itself; nothing forces it to.
 
 ### Anything else
 
 `prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and each prompt is given once and the verifier is told which were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
+
+If your program calls a model itself, [the guide to caching](docs/caching.md) says where the cache can end.
 
 ## The prompts
 

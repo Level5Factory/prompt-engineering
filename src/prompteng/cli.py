@@ -8,14 +8,15 @@ import os
 import re
 import sys
 from contextlib import suppress
+from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as about
 from . import config as settings
-from .choose import prepend, render
+from .choose import divide, prepend, render
 from .context import Context, ContextError, describe, from_pairs
 from .library import LibraryError, Prompt, is_prompt, load, load_file, missing
-from .session import Session
+from .session import Session, session_here
 from .split import SIZE, apply, front_matter, plan, split_text
 
 
@@ -132,10 +133,13 @@ def _changes(args: argparse.Namespace, config: settings.Config) -> Context:
 
 
 def _show(args: argparse.Namespace, config: settings.Config) -> int:
+    if args.here and not session_here():
+        raise LibraryError("--here is for commands inside Claude Code; name the session with --session")
+    name = session_here() if args.here else args.session
     if args.context:
         if args.id:
             raise LibraryError("give ids, or a context with -c, and not both")
-        session = Session(config, args.session)
+        session = Session(config, name)
         chosen = session.catch_up(context=_changes(args, config))
         session.accept(chosen, message=False)
         if chosen.warning:
@@ -147,9 +151,9 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
     by_id = {prompt.id: prompt for prompt in load(*config.libraries)}
     if unknown := [name for name in args.id if name not in by_id]:
         raise LibraryError(f"no prompt named {', '.join(unknown)}")
-    if args.session:
-        Session(config, args.session).give(by_id[name] for name in args.id)
-    print("\n\n".join(by_id[name].body for name in args.id))
+    if name:
+        Session(config, name).give(by_id[each] for each in args.id)
+    print("\n\n".join(by_id[each].body for each in args.id))
     return 0
 
 
@@ -163,6 +167,7 @@ def _prepend(args: argparse.Namespace, config: settings.Config) -> int:
     if args.json:
         answer = {
             "text": prepend(chosen, message),
+            "parts": asdict(divide(chosen, message)),
             "prompts": [{"id": choice.prompt.id, "why": choice.why} for choice in chosen.used],
             "left_out": [choice.prompt.id for choice in chosen.left_out],
             "given_before": [choice.prompt.id for choice in chosen.before],
@@ -226,7 +231,9 @@ def _parser() -> argparse.ArgumentParser:
 
     show = commands.add_parser("show", help="the text of some prompts")
     show.add_argument("id", nargs="*")
-    show.add_argument("--session", default="", help="count these prompts as given to the agent in this session")
+    whose = show.add_mutually_exclusive_group()
+    whose.add_argument("--session", default="", help="count these prompts as given to the agent in this session")
+    whose.add_argument("--here", action="store_true", help="the same, for the Claude Code session that this runs in")
 
     front = commands.add_parser("prepend", help="put the prompts that apply in front of a message, and verify it")
     front.add_argument("message", nargs="?", default="-", help="the message, or - to read standard input")
