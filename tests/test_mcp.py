@@ -42,6 +42,10 @@ def test_an_agent_can_list_prepend_and_verify(project):
             await client.call_tool("prepend_prompts", {"message": "x", "start": True, "context": {"rol": "slip"}})
             held = await call("verify", event="before-action", tool="Bash", input={"command": "rm -rf /"})
             assert "handbook/incidents" in [prompt["id"] for prompt in sent(project)["prompts"]]  # nothing is forgotten
+            again = [
+                await call("prepend_prompts", message="push this fix to main", kept=kept) for kept in (False, True)
+            ]
+            assert [bool(each["prompts"]) for each in again] == [True, False]  # the first as in a second conversation
             night = await call("prepend_prompts", message="hello", context={"role": "night-shift"})
             other = await call("prepend_prompts", message="hello", context={"role": "night-shift"}, agent="helper")
             await call("verify", event="before-action", tool="Bash", input={"command": "ls"}, agent="helper")
@@ -58,7 +62,8 @@ def test_an_agent_can_list_prepend_and_verify(project):
     assert [prompt["id"] for prompt in night["prompts"]] == ["handbook/at-night"]
     assert [prompt["id"] for prompt in other["prompts"]] == heard == ["handbook/at-night"]
     asked = "did not fit: handbook/rooms. Before you go on, call prepend_prompts again with its id in ids"
-    assert f"{asked}." in night["text"] and f"{asked} and agent='helper'." in other["text"]
+    assert f"{asked} and kept=true." in night["text"]
+    assert f"{asked}, agent='helper' and kept=true." in other["text"]
     assert (held["decision"], held["verified"]) == ("deny", True)
     assert sent(project)["prompts"] == []
     assert not (project.parent / "state").exists()  # what one process knows of its agents ends with it

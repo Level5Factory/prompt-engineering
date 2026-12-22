@@ -341,7 +341,9 @@ class Changes:
     write: list[Prompt]  # new, or different from what is on disk
     remove: list[Prompt]  # on disk, and no longer in the source
     edited: list[Prompt]  # edited by hand, and about to be replaced or removed
-    dropped: list[Prompt]  # has settings made by hand, which are not kept
+    dropped: list[
+        tuple[Prompt, Prompt | None]
+    ]  # had settings made by hand that are not kept; and what has its text now
 
 
 def _set_by_hand(prompt: Prompt) -> dict[str, Any]:
@@ -384,8 +386,9 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
                     settings[prompt.id] = unclaimed.pop(before.id)
 
     pattern = re.compile(always, re.IGNORECASE) if always else None
-    overruled = [prompt for prompt, _ in old.values() if prompt.overruled]
-    result = Changes([], [], [], [], [*unclaimed.values(), *overruled])
+    by_hand = [*unclaimed.values(), *(prompt for prompt, _ in old.values() if prompt.overruled)]
+    bodies = {prompt.body for prompt, _ in old.values()}
+    result = Changes([], [], [], [], [])
     for prompt in prompts:
         before, edited = old.pop(prompt.id, (None, False))
         if kept := settings.get(prompt.id):
@@ -397,6 +400,13 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
             result.write.append(prompt)
         if before and edited and before.body not in texts:
             result.edited.append(before)
+    for lost in by_hand:
+        with_text = [prompt for prompt in result.prompts if prompt.body == lost.body]
+        with_text.sort(key=lambda prompt: prompt.id != lost.id)
+        with_text += [prompt for prompt in result.prompts if prompt.id == lost.id and prompt.body not in bodies]
+        successor = with_text[0] if with_text else None
+        if not successor or any(getattr(successor, name) != getattr(lost, name) for name in vars(Settings())):
+            result.dropped.append((lost, successor))
     for before, edited in old.values():
         result.remove.append(before)
         if edited and before.body not in texts:

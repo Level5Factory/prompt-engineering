@@ -66,7 +66,7 @@ Say only what changes. The rest stays, so a new stage keeps the role, except for
 
 1. The prompts marked `always`, then those for its context, from the general to the special.
 2. Then those that the words of the message bring in. A prompt for another context stays out, whatever the message says. While the context is not known, a prompt that is for one comes only by a `when` phrase or by `always`, and after it has ended only by a phrase.
-3. **Each prompt once.** The agent still has what it was given, so later messages only say that it still applies, which prompts no longer do, and which do again. After Claude Code has compacted the conversation, what applies is given again at once.
+3. **Each prompt once.** The agent still has what it was given, so later messages only say that it still applies, which prompts no longer do, and which do again. After Claude Code has compacted the conversation, what applies is given again at once. It is also given again after ten messages, and with the next message if the last one did not reach the agent. Over MCP every call returns the texts, unless the agent says with `kept` that it still has the earlier ones.
 4. A value that no prompt is for is reported, with the values that there are, to the agent and to you.
 
 `budget` still holds. If what the context needs does not fit, you are warned, and the agent is told what is missing and to read it before it goes on.

@@ -23,8 +23,8 @@ def build(config: Config) -> MCPServer:
     def of(agent: str) -> Session:
         """Several agents can share this process, such as an agent and its subagents."""
         if agent not in sessions:
-            who = f" and agent={agent!r}" if agent else ""
-            how = f"call prepend_prompts again with its id in ids{who}"
+            who = f", agent={agent!r}" if agent else ""
+            how = f"call prepend_prompts again with its id in ids{who} and kept=true"
             sessions[agent] = Session(config, agent, how, keep=False)
         return sessions[agent]
 
@@ -40,20 +40,24 @@ def build(config: Config) -> MCPServer:
         context: dict[str, str] | None = None,
         start: bool = False,
         agent: str = "",
+        kept: bool = False,
     ) -> dict[str, Any]:
         """Return the message with the prompts that apply to it in front, checked by the verifier.
 
         Call this before answering a message, and follow the returned text. Without ids the
         prompts are found by the words of the message; pass ids to choose them yourself. Pass what
-        changes in the context you work in, such as {"stage": "2.3.1"}; the rest of it stays. Each prompt
-        is given once. Set start on the first message of a conversation, and after your conversation was
-        shortened, together with the whole context, so that they are given again. A subagent, or a second conversation at
-        the same time, passes a name of its own as agent, here and to verify.
+        changes in the context you work in, such as {"stage": "2.3.1"}; the rest of it stays. Set
+        kept while the texts that this tool returned before are still in front of you, and they are not
+        repeated. Set start on the first message of a conversation, together with the whole context, so
+        that nothing of an earlier one stays in force. A subagent, or a second conversation at the same
+        time, passes a name of its own as agent, here and to verify.
         When decision is "deny", do not answer the message; when it is "ask", confirm first.
         """
         session, changes = of(agent), from_pairs(context or {}, config.contexts)
         if start:
             session.forget()
+        elif not kept:
+            session.compacted()
         chosen, decision = session.before_response(message, use=ids, context=changes)
         return {
             "text": prepend(chosen, message),

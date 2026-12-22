@@ -210,7 +210,8 @@ def choose(
         )
 
     room = limit if use is None else len(found)
-    for choice in picked + found:
+    # What the agent asks for by id comes first, or one that did not fit would never do.
+    for choice in sorted(picked + found, key=lambda choice: choice.prompt.id not in asked):
         name = choice.prompt.id
         if name in given and name not in asked:
             if choice.must or room > 0:

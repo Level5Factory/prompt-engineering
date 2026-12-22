@@ -45,12 +45,9 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
     )
     if skipped := front_matter(text.splitlines()):
         print(f"note: lines 1-{skipped} are the file's own settings and were left out")
-    now = {prompt.id: prompt for prompt in changes.prompts}
-    for prompt in changes.dropped:
-        if (said := _settings(prompt)) != (says := _settings(now[prompt.id]) if prompt.id in now else ""):
-            print(
-                f"note: what was set by hand in {prompt.id} is not kept: {said or 'nothing'}. Now: {says or 'nothing'}"
-            )
+    for prompt, now in changes.dropped:
+        said, says = _settings(prompt) or "nothing", _settings(now) or "nothing" if now else "its text is gone"
+        print(f"note: what was set by hand in {prompt.id} is not kept: {said}. Now: {says}")
     for prompt in prompts:
         if len(prompt.body) > args.max:
             print(f"note: {prompt.id} is one block of {len(prompt.body)} characters and was kept whole")

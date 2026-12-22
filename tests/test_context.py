@@ -175,6 +175,17 @@ def test_what_is_set_by_hand_against_the_source_is_told_when_it_goes(playbook, c
     assert file.read_text() == before
 
 
+def test_of_two_equal_texts_each_is_compared_with_itself(playbook, capsys):
+    one = "### One\n\nSame.\n"
+    source = f"## A\n\n<!-- prompt: role=builder kind=k -->\n{one}\n## B\n\n<!-- prompt: kind=k -->\n{one}"
+    split(playbook, source)
+    file = playbook / "prompts" / "guide" / "one-2.md"
+    file.write_text(file.read_text().replace("kind = ", 'for = { role = ["builder"] }\nkind = '))
+    capsys.readouterr()
+    split(playbook, source)
+    assert "set by hand in guide/one-2 is not kept: role=builder kind=k. Now: kind=k\n" in capsys.readouterr().out
+
+
 def test_a_change_of_the_source_is_not_taken_for_one_by_hand(playbook, capsys):
     source = f"# Guide\n\n<!-- prompt: role=builder -->\n## One\n\n{LONG}\n\n## Two\n\n{LONG}\n"
     split(playbook, source)
@@ -366,6 +377,13 @@ def test_what_a_context_needs_is_never_left_out_quietly(session):
     chosen = session.choose("hello", context=BUILDER, budget=1000)
     assert used(chosen) == ["in-every-step", "building"]
     assert "playbook/builder, playbook/before-you-hand-over-your-change" in chosen.warning
+
+
+def test_what_did_not_fit_can_be_read_by_its_id():
+    rules = [Prompt(f"x/{n}", n, "x.md", (1, 1), f"{n} " * 60, always=True) for n in ("one", "two", "three")]
+    full = len(render(choose(rules[:2], "")))
+    assert used(choose(rules, "", budget=full + 200)) == ["one", "two"]
+    assert used(choose(rules, "", budget=full + 200, use=["x/three"]))[0] == "three"
 
 
 def test_the_agent_is_told_what_applies_and_did_not_fit_however_full_the_block_is():
@@ -614,6 +632,7 @@ def test_what_ends_and_what_comes_back_is_said_by_name(session):
 def test_after_a_compaction_what_applies_is_given_again_at_once(playbook, hook):  # noqa: F811
     hook("SessionStart", source="startup")
     hook("UserPromptSubmit", prompt="STAGE: build\nROLE: builder\n\nThe first line of a commit.")
+    hook("Stop", last_assistant_message="Done.")
     assert "<prompt " not in str(hook("UserPromptSubmit", prompt="Go on."))
     said = hook("SessionStart", source="compact")["hookSpecificOutput"]["additionalContext"]
     given = re.findall(r'<prompt id="playbook/(.+?)"', said)
@@ -627,6 +646,46 @@ def test_after_a_compaction_what_applies_is_given_again_at_once(playbook, hook):
     assert len(heard) == len(set(heard))
     hook("SessionStart", source="resume")
     assert "<prompt " not in str(hook("UserPromptSubmit", prompt="Go on."))
+    assert "<prompt " in str(hook("SessionStart", source="compact"))
+    assert "<prompt " not in str(hook("UserPromptSubmit", prompt="Go on."))
+
+
+@pytest.mark.parametrize("sign", ["PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"])
+def test_what_did_not_reach_the_agent_is_given_again(playbook, hook, sign):  # noqa: F811
+    def given():
+        return str(hook("UserPromptSubmit", prompt="STAGE: build\nROLE: builder\n\nGo on.")).count("<prompt ")
+
+    hook("SessionStart", source="startup")
+    # Another plugin holds the message back each time, so nothing shows that the agent works on it.
+    assert (given(), given(), given()) == (4, 4, 4)
+    hook(sign, tool_name="Bash", tool_input={"command": "ls"}, last_assistant_message="Done.")
+    assert (given(), given()) == (0, 0)
+
+
+def test_what_was_lost_with_one_message_does_not_arrive_with_the_next(session, playbook):
+    commits = "the first line of a commit"
+    session.accept(session.choose(commits), sure=False)
+    session = Session(find(playbook), "s1")
+    session.accept(session.choose("Go on."), sure=False)
+    session.arrived()
+    assert "commits" in used(Session(find(playbook), "s1").choose(commits)) and "commits" in used(
+        session.choose(commits)
+    )
+    session.accept(session.choose(commits), sure=False)
+    Session(find(playbook), "s1").arrived()
+    assert used(Session(find(playbook), "s1").choose(commits)) == []
+
+
+def test_what_applies_is_given_anew_after_some_messages(playbook, session):
+    first = used(session.before_response("the first line of a commit", context=BUILDER)[0])
+    assert "commits" in first
+    numbers = []
+    for _ in range(25):
+        chosen, _ = Session(find(playbook), "s1").before_response("Go on.")
+        numbers.append(len(chosen.used))
+        assert used(chosen) in ([], ["in-every-step", "building", "builder", "before-you-hand-over-your-change"])
+        assert "playbook/commits" in [prompt["id"] for prompt in sent(playbook)["prompts"]]
+    assert [n for n, number in enumerate(numbers) if number] == [9, 19]
 
 
 def test_after_a_compaction_each_of_several_repositories_gives_its_rules_again(playbook, hook, tmp_path):  # noqa: F811

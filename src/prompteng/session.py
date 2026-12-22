@@ -24,6 +24,7 @@ from .library import Prompt, load
 from .verifier import Decision
 
 _STAND_DOWN = 3  # failures in a row before the verifier is left alone for the session
+_AGAIN = 10  # messages after which what applies is given anew: a rewound conversation may have lost it unnoticed
 _UNUSED = 30 * 24 * 3600  # seconds after which a session's file is cleared away
 STOOD_DOWN = f"Not verified: the verifier failed {_STAND_DOWN} times in a row and is not asked again in this session."
 
@@ -59,6 +60,7 @@ def _command(config: Config, name: str) -> tuple[str, str]:
 
 def _entry(prompt: Prompt) -> dict:
     """A prompt as the verifier is told of it."""
+    purpose = {"for": {name: list(values) for name, values in prompt.where}, "kind": prompt.kind, "rule": prompt.rule}
     return {
         "id": prompt.id,
         "title": prompt.title,
@@ -66,14 +68,14 @@ def _entry(prompt: Prompt) -> dict:
         "lines": list(prompt.lines),
         "digest": prompt.digest,
         "text": prompt.body,
-        **prompt.purpose,
+        **{name: value for name, value in purpose.items() if value},
     }
 
 
 def _same(entry: dict, prompt: Prompt) -> bool:
     """Whether the agent was given this prompt as it is now, in its text and in what it is for."""
-    purpose = {name: entry[name] for name in ("for", "kind", "rule") if name in entry}
-    return entry["digest"] == prompt.digest and purpose == prompt.purpose
+    now = _entry(prompt)
+    return all(entry.get(name) == now.get(name) for name in ("digest", "for", "kind", "rule"))
 
 
 class Session:
@@ -81,8 +83,9 @@ class Session:
 
     A prompt stays in force for the whole session, because the agent still has it in front
     of it: "yes, go ahead" must not lift the rule that made the agent ask. Only one that is for
-    a context ends with that context, and one that was asked for in spite of it with the next. For the same reason a prompt is given once, until the
-    agent's own memory of it is compacted.
+    a context ends with that context, and one that was asked for in spite of it with the next.
+    For the same reason a prompt is given once, until the agent's own memory of it is compacted,
+    and anew after some messages, in case it was lost.
 
     What is kept is a file of JSON lines that is only ever added to, so that hooks running
     side by side cannot undo each other.
@@ -97,6 +100,8 @@ class Session:
         self.context: Context = {}
         self._given: dict[tuple[str, str], dict] = {}  # by id and text, as an id can pass to another text
         self._last: dict[str, dict] = {}  # what the agent still has in front of it under each id
+        self._unsure: set[str] = set()  # those of them that came with the last message, if that may be lost
+        self._messages = 0  # since what applies was last given anew
         self._asked: set[str] = set()  # those that it was given in spite of this context
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
@@ -113,7 +118,14 @@ class Session:
                     self.context |= {each: tuple(values) for each, values in entry["context"].items()}
                     self._asked.clear()
                 elif "compacted" in entry:
-                    self._last.clear()
+                    self._forget_texts()
+                elif "messages" in entry:
+                    self._messages = entry["messages"]
+                    self._unsure = set(entry["unsure"])
+                elif "arrived" in entry:
+                    self._unsure.clear()
+                elif "lost" in entry:
+                    self._drop_unsure()
                 elif "asked" in entry:
                     self._asked.update(entry["asked"])
                 else:
@@ -146,7 +158,20 @@ class Session:
             self._keep({"failures": failures})
 
     def _has(self, prompt: Prompt) -> bool:
+        """Whether the agent still has this prompt in front of it, as far as that can be known."""
+        if self._messages >= _AGAIN or prompt.id in self._unsure:
+            return False
         return prompt.id in self._last and _same(self._last[prompt.id], prompt)
+
+    def _drop_unsure(self) -> None:
+        for name in self._unsure:
+            self._last.pop(name, None)
+        self._unsure.clear()
+
+    def _forget_texts(self) -> None:
+        self._last.clear()
+        self._unsure.clear()
+        self._messages = 0
 
     def give(self, prompts: Iterable[Prompt], asked: Iterable[str] = ()) -> None:
         """Put prompts in force: the agent has been given them. `asked` are the ids that it named itself."""
@@ -160,8 +185,14 @@ class Session:
 
     def compacted(self) -> None:
         """The agent has only a summary of what it was given, so give it again when it applies."""
-        self._last.clear()
+        self._forget_texts()
         self._keep({"compacted": True})
+
+    def arrived(self) -> None:
+        """The agent works on, so what was given for its last message has reached it."""
+        if self._unsure:
+            self._unsure.clear()
+            self._keep({"arrived": True})
 
     def restart(self) -> None:
         """Give a verifier that stood down another chance, and clear away what is long unused."""
@@ -173,7 +204,7 @@ class Session:
         """Begin anew: the agent no longer has any prompt in front of it."""
         self.context, self.failures = {}, 0
         self._given.clear()
-        self._last.clear()
+        self._forget_texts()
         self._asked.clear()
         if self._file:
             self._file.unlink(missing_ok=True)
@@ -226,8 +257,16 @@ class Session:
         }
         return self._ask("message", list(prompts.values()), chosen.context, role="user", text=message)
 
-    def accept(self, chosen: Chosen) -> None:
-        """The agent gets these prompts, and works in their context from now on."""
+    def accept(self, chosen: Chosen, sure: bool = True) -> None:
+        """The agent gets these prompts, and works in their context from now on.
+
+        Without `sure` they count as given only once it has `arrived`, and come again with the next message if not.
+        """
+        if self._messages >= _AGAIN:
+            self.compacted()
+        elif self._unsure:
+            self._drop_unsure()
+            self._keep({"lost": True})
         # Only what changed is kept, so that two changes at the same moment do not undo each other.
         if new := {name: values for name, values in chosen.context.items() if self.context.get(name) != values}:
             self.context = chosen.context
@@ -235,6 +274,10 @@ class Session:
             self._keep({"context": new})
         here = (*chosen.used, *chosen.before)
         self.give([choice.prompt for choice in chosen.used], [each.prompt.id for each in here if not each.fits])
+        self._messages += 1
+        unsure = [] if sure else [choice.prompt.id for choice in chosen.used]
+        self._unsure = set(unsure)
+        self._keep({"messages": self._messages, "unsure": unsure})
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None

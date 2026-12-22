@@ -218,7 +218,8 @@ class _Project:
         """Put the prompts in force, once it is known that the agent gets them."""
         try:
             if self.session and self.chosen:
-                self.session.accept(self.chosen)
+                # Another plugin can still hold the message back, and then the agent never sees them.
+                self.session.accept(self.chosen, sure=self.event == "SessionStart")
         except Exception as error:
             self._fail(error)
 
@@ -253,6 +254,8 @@ class _Project:
             if chosen.warning:
                 reply["systemMessage"] = f"{chosen.warning} {reply.get('systemMessage', '')}".strip()
             return reply
+        if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"):
+            session.arrived()
         if event == "PreToolUse":
             decision = session.before_action(tool, arguments)
         elif event == "PostToolUse":

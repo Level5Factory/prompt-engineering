@@ -51,6 +51,8 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
    uvx --from git+https://github.com/Level5Factory/prompt-engineering@COMMIT prompteng split docs/agent-guide.md --check
    ```
 
+An agent gets each prompt once in a session, and the ones that apply again after a compaction and after ten messages. If you rewind a conversation, run `/compact`, because [no hook tells of it](../README.md#claude-code).
+
 Then turn on the [Claude Code plugin](../README.md#claude-code), once for each person or account and not for each repository.
 
 ## What works where
