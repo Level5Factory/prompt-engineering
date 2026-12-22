@@ -22,8 +22,8 @@ from .choose import Chosen, render
 from .config import ConfigError, named
 from .context import clip, known_values
 from .library import load, missing
-from .session import STOOD_DOWN, Session
-from .verifier import NOT_CONFIGURED, Decision
+from .session import STANDS_DOWN, STOOD_DOWN, Session
+from .verifier import NOT_CONFIGURED, NOTHING_ASKED, Decision
 from .workspace import TRUST, Workspace, touched, trusted
 
 # Claude Code replaces a longer string by a preview, so prompts and findings stay under 10,000.
@@ -88,7 +88,12 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
     if decision.action == "allow":
         # What stays true for the whole session is said at its start, or once a turn, not at every step.
         silent = decision.note == NOT_CONFIGURED or decision.note == STOOD_DOWN and event != "Stop"
-        return {"systemMessage": decision.note} if decision.note and not silent else {}
+        if not decision.note or silent or decision.note.startswith(NOTHING_ASKED):
+            return {}
+        # Not every place where Claude Code runs shows its messages, so the agent passes on that the checks stopped.
+        told = decision.note.endswith(STANDS_DOWN) and event != "Stop"
+        passed_on = _context(event, f"{decision.note} Tell the person that the checks have stopped.") if told else {}
+        return {"systemMessage": decision.note} | passed_on
     text = clip(
         f"The verifier answered {decision.action}.\n{decision.explain()}" if decision.verified else decision.note,
         _FINDINGS // share,

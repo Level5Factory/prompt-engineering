@@ -6,7 +6,7 @@ You commit only the prompts, and a settings file if you need one. The tool stays
 
 ## Set it up
 
-You need Python 3.11 or later. [`uvx`](https://docs.astral.sh/uv/) runs the tool without installing it. Set `COMMIT` to the full name of a commit of this repository, so that a change here reaches you only when you choose it:
+You need Python 3.11 or later. [`uvx`](https://docs.astral.sh/uv/) runs the tool without installing it. Set `COMMIT` to a [release](https://github.com/Level5Factory/prompt-engineering/releases) of this repository such as `v0.1.0a1`, or to the full name of a commit, so that a change here reaches you only when you choose it:
 
 ```sh
 COMMIT=...

@@ -8,7 +8,7 @@ A lightweight tool that an AI agent uses to get the right instructions at the ri
 
 There is no language model inside and nothing to install besides Python 3.11 or later: the same message always brings the same prompts.
 
-> **What works today.** Splitting, prepending and the four checks work. [agent-verifier](https://github.com/Level5Factory/agent-verifier) does not answer these checks yet: its harness protocol is [issue #6](https://github.com/Level5Factory/agent-verifier/issues/6). Until then a command of your own can answer them, and with none configured every result says that it was not verified.
+> **What works today.** Splitting, prepending and the four checks work. [agent-verifier](https://github.com/Level5Factory/agent-verifier) answers the checks once you [connect the two](#connect-agent-verifier). The packs that it ships judge messages and responses. **None of them looks at an action yet**, so that takes a pack of your own. With no verifier configured, every result says that it was not verified.
 
 ## Try it
 
@@ -135,11 +135,47 @@ timeout = 2.0               # seconds
 unavailable = "allow"       # when it gives no answer: "allow" and say so, or "deny"
 ```
 
-With `"allow"`, a verifier that fails three times in a row is left alone for the rest of the session, and you are told once a turn.
+With `"allow"`, a verifier that gives no answer three times in a row is left alone until your next message. You are told, and so is the agent, which passes it on where Claude Code does not show you such notes.
 
 ## The verifier
 
-The command is run once per check. It reads one JSON event from standard input and writes one JSON decision to standard output, as agent-verifier's [architecture](https://github.com/Level5Factory/agent-verifier/blob/main/docs/ARCHITECTURE.md) sets out in section 6. The names of the fields are a proposal until that protocol is written.
+The command is run once per check. It reads one JSON event from standard input and writes one JSON decision to standard output, in the form of [agent-verifier's harness protocol](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PROTOCOL.md). So agent-verifier answers it, or a command of your own.
+
+### Connect agent-verifier
+
+1. Install it where the agent runs, with the packs that you want:
+
+   ```sh
+   pip install git+https://github.com/Level5Factory/agent-verifier
+   pip install 'git+https://github.com/Level5Factory/agent-verifier#subdirectory=packs/disclosure'
+   ```
+
+2. Name its command in `prompteng.toml`. With `--config .` it says so when `verifier.toml` is missing. Without that, it would take it that you want no checks.
+
+   ```toml
+   [verifier]
+   command = ["verify", "--config", ".", "decide"]
+   ```
+
+3. Say in `verifier.toml`, beside it, what is checked at which step. The names of the suites are those of the events below:
+
+   ```toml
+   [pack.disclosure]                      # words that never go out
+   settings = { terms = ["blue heron"] }
+
+   [pack.our-actions]                     # a pack of your own, kept in this repository
+   path = "tools/our_actions"
+
+   [suite.turn-end]
+   all = ["disclosure"]
+
+   [suite.before-tool]
+   all = ["our-actions"]
+   ```
+
+**What is checked then.** Only the steps that have a suite, and only by packs that read such a step. On 22 December 2026, `disclosure` and `records` read messages and responses, and no pack of agent-verifier reads an action. For actions, [write a pack](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PACKS.md) with a check for the surface `tool`. A step without a suite goes on and counts as not verified, and nothing is said of it. With a suite that cannot judge the step you are told each time, and the `unavailable` setting applies. To see what is checked, run `prompteng verify` with a text or an action that has to be denied.
+
+### What it is asked
 
 | Check | `event` | Besides `prompts`, `context`, `session` and `time_ns` |
 | --- | --- | --- |
@@ -152,6 +188,7 @@ The command is run once per check. It reads one JSON event from standard input a
 
 ```json
 {
+  "version": 1,
   "event": "before-tool",
   "tool": { "name": "Bash", "input": { "command": "git push origin main" } },
   "prompts": [{ "id": "handbook/branches", "source": "handbook.md", "lines": [12, 12], "…": "…" }],
@@ -170,11 +207,16 @@ The answer is `allow`, `warn`, `ask` or `deny`, with findings that say why and w
 }
 ```
 
-An exit code other than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. An `ask` or a `deny` holds whatever else is wrong with the answer, also when the command hangs after it. After a `deny`, `prepend --json` and MCP still return the text, beside the decision that says not to use it.
+Two answers have no decision, `"decision": null`:
+
+- With `"outcome": "nothing"` and the exit code 0 or 4, no check is set up for this step. It goes on, and the result says that it was not verified. The same holds for an `allow` with `"ran": 0`.
+- With `"outcome": "unchecked"`, the verifier could not judge the step, for the reason in `why`. Then the `unavailable` setting applies. The verifier is asked again at the next step, however often this happens.
+
+Any other exit code than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. `errors` beside an `ask` names the checks that could not finish. You are told of them, and with `unavailable = "deny"` the step is held back. An `ask` or a `deny` holds whatever else is wrong with the answer, also when the command hangs after it. After a `deny`, `prepend --json` and MCP still return the text, beside the decision that says not to use it.
 
 ## What is stored
 
-For a named session, the prompts it was given, its context, a count of the verifier's failures, the names of the repositories that were there when it began, and which of them the agent works in, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
+For a named session, the prompts it was given, its context, how often in a row the verifier gave no answer, the names of the repositories that were there when it began, and which of them the agent works in, in `~/.local/state/prompteng/` (or under `XDG_STATE_HOME`). Messages, responses and actions are not stored. A file unused for 30 days is removed when a Claude Code session starts.
 
 ## Working on it
 

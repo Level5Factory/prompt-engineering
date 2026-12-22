@@ -1,10 +1,8 @@
 """Ask the verifier about one event, and read its decision.
 
 The form of the exchange is in this file and in session.py, in `_entry` and `Session._ask`
-with the methods that call it. It follows the harness protocol in agent-verifier's architecture (docs/ARCHITECTURE.md,
-section 6): one JSON event on standard input, one JSON decision on standard output.
-That document names the decisions and the moments. The field names are this project's
-proposal until the protocol is written (agent-verifier #6).
+with the methods that call it. It follows version 1 of agent-verifier's harness protocol
+(docs/PROTOCOL.md there): one JSON event on standard input, one JSON decision on standard output.
 """
 
 from __future__ import annotations
@@ -17,6 +15,8 @@ from pathlib import Path
 
 ACTIONS = ("allow", "warn", "ask", "deny")
 NOT_CONFIGURED = "Not verified: no verifier is configured in prompteng.toml."
+NOTHING_ASKED = "Not verified: no check is set up for this step."
+_NO_CHECK = 4  # the exit code that says the same
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,7 @@ class Decision:
     findings: tuple[dict, ...] = ()
     verified: bool = True
     note: str = ""  # why it was not verified
+    errors: tuple[dict, ...] = ()  # the checks that could not finish, although another one held the step back
 
     def as_dict(self) -> dict:
         return {
@@ -32,25 +33,33 @@ class Decision:
             "verified": self.verified,
             "findings": list(self.findings),
             "note": self.note,
+            "errors": list(self.errors),
         }
 
     def explain(self) -> str:
-        """The findings as lines: the rule, why it holds, and the fix."""
+        """The findings as lines: the rule, why it holds, and the fix. Then the checks that broke."""
         lines = [self.note] if self.note else []
         for finding in self.findings:
             line = f"- {finding.get('rule', 'unnamed rule')}"
             if where := finding.get("where") or finding.get("part"):
-                line += f" ({where})"
+                line += f" ({where}, line {finding['line']})" if finding.get("line") else f" ({where})"
             if why := finding.get("why") or finding.get("derivation"):
                 line += f": {str(why).rstrip('.')}."
             if fix := finding.get("fix"):
                 line += f" Fix: {str(fix).rstrip('.')}."
             lines.append(line)
+        for each in self.errors:
+            why = str(each.get("error", "no reason given")).rstrip(".")
+            lines.append(f"- {each.get('check', 'unnamed check')} could not finish: {why}. It might have denied this.")
         return "\n".join(lines) or f"The verifier answered {self.action} and gave no reason."
 
 
 class Unavailable(Exception):
-    """The verifier gave no usable answer."""
+    """The verifier gave no decision."""
+
+    def __init__(self, why: str, answered: bool = False) -> None:
+        super().__init__(why)
+        self.answered = answered  # it said so itself, and so is at work
 
 
 def _held(text: str) -> dict | None:
@@ -67,6 +76,12 @@ def _held(text: str) -> dict | None:
                 held = held or value
         at = text.find("{", end)
     return held
+
+
+def _objects(answer: object, name: str) -> tuple[dict, ...] | None:
+    """A list of objects in an answer. None if it has another form."""
+    found = answer.get(name, []) if isinstance(answer, dict) else []
+    return tuple(found) if isinstance(found, list) and all(isinstance(each, dict) for each in found) else None
 
 
 def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> Decision:
@@ -88,11 +103,15 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
     # A step that the verifier holds back stays held, whatever else is wrong with its answer.
     held = answer if isinstance(answer, dict) else _held(said.decode(errors="replace"))
     action = held.get("decision") if held else None
-    findings = held.get("findings", []) if isinstance(held, dict) else []
-    if not isinstance(findings, list) or not all(isinstance(finding, dict) for finding in findings):
-        findings = None
+    findings = _objects(held, "findings")
     if action in ("ask", "deny"):
-        return Decision(action, tuple(findings or ()))
+        return Decision(action, findings or (), errors=_objects(held, "errors") or ())
+    if isinstance(answer, dict) and action is None and not fault:
+        why = str(answer.get("why") or "it gave no reason")[:200].rstrip(".")
+        if answer.get("outcome") == "nothing" and code in (0, _NO_CHECK):
+            return Decision("allow", verified=False, note=f"{NOTHING_ASKED} {name}: {why}.")
+        if answer.get("outcome") == "unchecked":
+            raise Unavailable(f"{name} could not judge this step: {why}", answered=True)
     if code != 0:
         last = (errors.decode(errors="replace").strip().splitlines() or ["no message"])[-1]
         raise Unavailable(f"{name} stopped with exit code {code}: {last[:200]}")
@@ -102,4 +121,6 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
         raise Unavailable(f"{name} gave no decision of {', '.join(ACTIONS)} in JSON")
     if findings is None:
         raise Unavailable(f"{name} gave findings that are not a list of objects")
-    return Decision(action, tuple(findings))
+    if action == "allow" and answer.get("ran") == 0:  # its settings kept every check from this step
+        return Decision("allow", verified=False, note=f"{NOTHING_ASKED} {name}: none of its checks is for it.")
+    return Decision(action, findings)

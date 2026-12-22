@@ -129,6 +129,18 @@ def test_a_verifier_that_stood_down_is_mentioned_once_a_turn(hook):
     assert "not asked again" in hook("Stop", last_assistant_message="Done.")["systemMessage"]
 
 
+def test_the_agent_passes_on_that_the_checks_have_stopped(hook):
+    replies = [hook("PreToolUse", **bash("crash")) for _ in range(4)]
+    told = [reply.get("hookSpecificOutput", {}).get("additionalContext", "") for reply in replies]
+    assert ["Tell the person" in text for text in told] == [False, False, True, False]
+    assert "permissionDecision" not in replies[2]["hookSpecificOutput"]
+
+
+def test_a_step_that_nobody_wants_checked_is_not_mentioned(hook, project):
+    (project / "verifier.py").write_text("print('{\"decision\": null, \"outcome\": \"nothing\"}'); raise SystemExit(4)")
+    assert hook("PreToolUse", **bash("ls")) == {} == hook("Stop", last_assistant_message="Done.")
+
+
 def test_text_that_cannot_be_encoded_still_reaches_the_verifier(hook):
     output = hook("PreToolUse", **bash("\ud83d rm -rf /"))["hookSpecificOutput"]
     assert output["permissionDecision"] == "deny"
