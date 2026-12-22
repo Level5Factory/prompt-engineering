@@ -59,6 +59,63 @@ def test_with_no_verifier_nothing_is_called_verified(project, session):
     assert "no verifier is configured" in decision.note
 
 
+@pytest.mark.parametrize(
+    "more",
+    [
+        "; sys.stdout.flush(); time.sleep(5)",
+        "; sys.stdout.flush(); sys.stdout.buffer.write(bytes([255]))",
+        "; sys.stderr.buffer.write(bytes([255]))",
+        "; sys.stderr.buffer.write(bytes([255])); sys.exit(1)",
+        "; print('and a line of its log')",
+        "; print({'its': 'log'}, '{', chr(123))",
+    ],
+)
+def test_what_goes_wrong_after_a_denial_does_not_undo_it(project, session, more):
+    settings(project, timeout=1)
+    for action in ("deny", "allow"):
+        answer = json.dumps({"decision": action, "findings": [{"rule": "planted"}]})
+        before = "print('a line of {its} log'); " if "log" in more else ""
+        (project / "verifier.py").write_text(f"import sys, time; {before}print({answer!r}){more}")
+        decision = Session(find(project), "s1").after_response("x")
+        # An answer that is not whole is no pass, but the noise of another channel does not count.
+        whole = action == "deny" or "stderr" in more and "exit" not in more
+        assert (decision.action, decision.verified) == (action, whole)
+
+
+def test_the_strictest_of_several_answers_holds(project, session):
+    for said, action in ((("ask", "deny"), "deny"), (("allow", "ask"), "ask"), (("deny", "allow"), "deny")):
+        lines = "; ".join(f"print({json.dumps({'decision': each})!r})" for each in said)
+        (project / "verifier.py").write_text(lines)
+        assert Session(find(project), "s1").after_response("x").action == action
+
+
+def test_a_failure_that_ends_late_does_not_undo_an_answer(project, session):
+    for _ in range(2):
+        Session(find(project), "s1").after_response("crash")
+    late = Session(find(project), "s1")
+    Session(find(project), "s1").after_response("fine")
+    late.after_response("crash")
+    assert Session(find(project), "s1").failures == 1
+
+
+def test_a_line_that_was_cut_short_takes_no_other_with_it(project, session, tmp_path):
+    file = next((tmp_path / "state" / "prompteng").iterdir(), None) if (tmp_path / "state").exists() else None
+    assert file is None
+    session.before_response("push this fix to main")
+    file = next((tmp_path / "state" / "prompteng").iterdir())
+    with file.open("a") as state:
+        state.write('{"id": "handbook/bran')
+    Session(find(project), "s1").give(prompt for prompt in load(project / "prompts") if prompt.topic == "Tone")
+    assert [entry["title"].split(" > ")[-1] for entry in Session(find(project), "s1").in_force][-1] == "Tone"
+
+
+def test_a_session_of_an_earlier_version_goes_on(project, session, tmp_path):
+    session.before_response("push this fix to main")
+    file = next((tmp_path / "state" / "prompteng").iterdir())
+    file.write_text(file.read_text() + '{"messages": 3}\n{"of a later version": 1}\n')
+    assert "handbook/branches" in [entry["id"] for entry in Session(find(project), "s1").in_force]
+
+
 @pytest.mark.parametrize("fault", ["crash", "sleep", "babble"])
 @pytest.mark.parametrize("unavailable", ["allow", "deny"])
 def test_a_verifier_that_fails_is_reported_and_counts_as_the_settings_say(project, session, fault, unavailable):
@@ -84,11 +141,11 @@ def test_failures_far_apart_do_not_add_up(project, session):
 
 
 @pytest.mark.parametrize("findings", ["null", '["text"]', '"text"'])
-@pytest.mark.parametrize("code", [0, 1])
-def test_a_step_the_verifier_holds_stays_held_whatever_else_is_wrong(project, session, findings, code):
+@pytest.mark.parametrize("code, form", [(0, "%s"), (1, "%s"), (0, "[%s]")])
+def test_a_step_the_verifier_holds_stays_held_whatever_else_is_wrong(project, session, findings, code, form):
     for word, verified in (("deny", True), ("ask", True), ("allow", False)):
         answer = f'{{"decision": "{word}", "findings": {findings}}}'
-        (project / "verifier.py").write_text(f"print({answer!r}); raise SystemExit({code})")
+        (project / "verifier.py").write_text(f"print({form % answer!r}); raise SystemExit({code})")
         decision = Session(find(project), "s1").after_response("x")
         assert (decision.action, decision.verified) == (word, verified)
 

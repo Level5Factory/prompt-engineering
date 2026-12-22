@@ -1,7 +1,7 @@
 """Ask the verifier about one event, and read its decision.
 
-The form of the exchange is in this file and in `Session._ask`, and nowhere else. It
-follows the harness protocol in agent-verifier's architecture (docs/ARCHITECTURE.md,
+The form of the exchange is in this file and in session.py, in `_entry` and `Session._ask`
+with the methods that call it. It follows the harness protocol in agent-verifier's architecture (docs/ARCHITECTURE.md,
 section 6): one JSON event on standard input, one JSON decision on standard output.
 That document names the decisions and the moments. The field names are this project's
 proposal until the protocol is written (agent-verifier #6).
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,36 +53,51 @@ class Unavailable(Exception):
     """The verifier gave no usable answer."""
 
 
+def _held(text: str) -> dict | None:
+    """The strictest answer that holds a step back, among other text such as the lines of a log."""
+    held = None
+    at = text.find("{")
+    while at >= 0:
+        end = at + 1
+        with suppress(ValueError):
+            value, end = json.JSONDecoder().raw_decode(text, at)
+            if value.get("decision") == "deny":
+                return value
+            if value.get("decision") == "ask":
+                held = held or value
+        at = text.find("{", end)
+    return held
+
+
 def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> Decision:
-    name = command[0]
+    name, fault = command[0], ""
+    question = json.dumps(event).encode()  # in ASCII, so that no text can fail to be encoded
     try:
-        done = subprocess.run(
-            command,
-            input=json.dumps(event),  # in ASCII, so that no text can fail to be encoded
-            capture_output=True,
-            encoding="utf-8",
-            timeout=timeout,
-            cwd=cwd,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        raise Unavailable(f"{name} gave no answer within {timeout:g} s") from None
-    except (OSError, UnicodeError) as error:
+        done = subprocess.run(command, input=question, capture_output=True, timeout=timeout, cwd=cwd, check=False)
+        said, code, errors = done.stdout, done.returncode, done.stderr
+    except subprocess.TimeoutExpired as late:
+        said, code, errors = late.stdout or b"", 0, b""
+        fault = f"{name} gave no answer within {timeout:g} s"
+    except OSError as error:
         raise Unavailable(f"{name} could not be run: {error}") from error
     try:
-        answer = json.loads(done.stdout)
+        answer = json.loads(said.decode())
     except ValueError:
         answer = None
-    action = answer.get("decision") if isinstance(answer, dict) else None
-    findings = answer.get("findings", []) if isinstance(answer, dict) else []
+        fault = fault or f"{name} gave no decision of {', '.join(ACTIONS)} in JSON"
+    # A step that the verifier holds back stays held, whatever else is wrong with its answer.
+    held = answer if isinstance(answer, dict) else _held(said.decode(errors="replace"))
+    action = held.get("decision") if held else None
+    findings = held.get("findings", []) if isinstance(held, dict) else []
     if not isinstance(findings, list) or not all(isinstance(finding, dict) for finding in findings):
         findings = None
-    # A step that the verifier holds back stays held, whatever else is wrong with its answer.
     if action in ("ask", "deny"):
         return Decision(action, tuple(findings or ()))
-    if done.returncode != 0:
-        last = (done.stderr.strip().splitlines() or ["no message"])[-1]
-        raise Unavailable(f"{name} stopped with exit code {done.returncode}: {last[:200]}")
+    if code != 0:
+        last = (errors.decode(errors="replace").strip().splitlines() or ["no message"])[-1]
+        raise Unavailable(f"{name} stopped with exit code {code}: {last[:200]}")
+    if fault:
+        raise Unavailable(fault)
     if action not in ACTIONS:
         raise Unavailable(f"{name} gave no decision of {', '.join(ACTIONS)} in JSON")
     if findings is None:

@@ -32,7 +32,7 @@ _STOP = frozenset(
 )
 _TITLE_WEIGHT = 3  # a word in a title counts as this many in the body
 _K1, _B = 1.2, 0.75  # the usual BM25 settings
-_ALWAYS, ASKED = "always", "asked for"
+_ALWAYS, ASKED, _EARLIER = "always", "asked for", "an earlier message brought it in"
 _NEAR_BEST = 0.5  # a prompt must score this share of the best one
 _KNOWN = 400  # characters for the values that there are, when one is not recognised
 
@@ -130,8 +130,9 @@ def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Cho
 
 
 def _holds(message: list[str], phrase: str) -> bool:
+    """Whether a message has these words in a row. A phrase without any, such as an emoji, is never found."""
     wanted = _words(phrase)
-    return any(message[i : i + len(wanted)] == wanted for i in range(len(message) - len(wanted) + 1))
+    return bool(wanted) and any(message[i : i + len(wanted)] == wanted for i in range(len(message) - len(wanted) + 1))
 
 
 def choose(
@@ -142,6 +143,7 @@ def choose(
     limit: int = 5,
     least: float = 0.6,
     use: Iterable[str] | None = None,
+    earlier: Iterable[str] = (),
     how: str = "run `prompteng show ID`",
     project: str = "",
     context: Context | None = None,
@@ -154,6 +156,7 @@ def choose(
     knows which it wants. Those come on top of `budget`, which is in characters of the finished block,
     and `limit` counts the prompts that were found by words. `how` tells the agent
     how to read a prompt that was left out, and `project` whose prompts they are.
+    `earlier` names those that the words of an earlier message brought in, and that still wait to be given.
     `given` holds the ids of the prompts that the agent still has in front of it, each with
     whether it was in force until now, and `ended` those of the ones that no longer apply.
     """
@@ -166,8 +169,8 @@ def choose(
         if fit[prompt.id] is not False and (prompt.always or prompt.where and fit[prompt.id])
     ]
     taken = {choice.prompt.id for choice in picked}
+    by_id = {prompt.id: prompt for prompt in prompts}
     if use is not None:
-        by_id = {prompt.id: prompt for prompt in prompts}
         if unknown := [name for name in asked if name not in by_id]:
             raise LibraryError(f"no prompt named {', '.join(unknown)}")
         found = [Choice(by_id[name], ASKED) for name in asked if name not in taken]
@@ -184,6 +187,9 @@ def choose(
         # Out of its context a prompt can mislead, so there it takes a phrase and not only shared words.
         anywhere = [prompt for prompt in prompts if not prompt.where and prompt.id not in taken]
         found += [choice for choice in _by_words(anywhere, message, least) if choice.prompt.id not in by_phrase]
+        taken |= {choice.prompt.id for choice in found}
+        waited = [name for name in earlier if name in by_id and name not in taken]
+        found += [Choice(by_id[name], _EARLIER) for name in waited if fit[name] is not False]
     used: list[Choice] = []
     left_out: list[Choice] = []
     before: list[Choice] = []
@@ -218,10 +224,9 @@ def choose(
         if name in asked:
             continue
         if name in given:
-            if choice.must or room > 0:
-                before.append(choice)
-                again += [] if choice.must and given[name] else [name]
-                room -= not choice.must
+            before.append(choice)  # also beyond the limit, as it takes only its name
+            again += [] if choice.must and given[name] else [name]
+            room -= not choice.must
             continue
         enters = (choice.must or room > 0) and len(render(result(choice))) <= budget
         (used if enters else left_out).append(choice)

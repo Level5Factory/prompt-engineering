@@ -1,0 +1,145 @@
+"""The projects of a session that runs in the folder above them, and in which of them the agent works."""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Iterable
+from contextlib import suppress
+from pathlib import Path
+
+from .config import DEFAULT_LIBRARY, FILE, nearest
+from .library import holds_prompts
+from .session import add_lines, clear_unused, read_lines, state_file
+
+TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
+_QUOTED = re.compile(r"""["']([^"'\n]+)["']""")
+_BARE = re.compile(r"""[^\s"'`;|&(){}<>=,:]+""")
+_LONGEST_PATH = 4096  # a longer text is most likely what a file is to hold
+_LOOKED_AT = 20_000  # characters of a command: this runs at every action
+
+
+def _uses_prompteng(folder: Path) -> bool:
+    try:
+        return (folder / FILE).is_file() or holds_prompts(folder / DEFAULT_LIBRARY)
+    except OSError:
+        return True  # it cannot be read, so it is asked like the others, and says why
+
+
+def _approved() -> list[Path]:
+    """The folders whose projects may run their commands, by the person's own word."""
+    return [Path(name).expanduser().resolve() for name in os.environ.get(TRUST, "").split(os.pathsep) if name]
+
+
+def trusted(project: Path) -> bool:
+    return any(project.resolve().is_relative_to(folder) for folder in _approved())
+
+
+def touched(project: Path, text: str) -> bool:
+    """Whether a message names a project's folder."""
+    return bool(re.search(rf"(?<![\w-]){re.escape(project.name)}(?![\w-])", text, re.IGNORECASE))
+
+
+def _paths(text: str, folder: Path) -> set[str]:
+    """Every path that what a tool was given can mean, seen from the folder it ran in."""
+    found = set()
+    for each in {text, *_QUOTED.findall(text), *_BARE.findall(text)}:
+        with suppress(ValueError):  # `~` and then what no user's name can hold
+            each = os.path.expanduser(each)
+        found.add(os.path.normpath(os.path.join(folder, each)).lower())
+    return found
+
+
+class Workspace:
+    """The session's projects: its own folder, or else those right below it.
+
+    The agent can fetch any repository later. What is in that one is no instruction to it, and to
+    approve the folder that holds them all does not approve that one. Naming its own folder does.
+    So a file of JSON lines keeps which were there when the session began. It is only ever added
+    to, and also says in which of them the agent works.
+    """
+
+    def __init__(self, folder: Path, payload: dict) -> None:
+        self.folder = folder
+        self._given = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or folder)
+        name = payload.get("session_id", "")
+        self._file = state_file(name, f"below {folder}") if name else None
+        self._known: list[str] | None = None
+        self._now: list[str] = []  # where the agent has worked since the last message, or that message named
+        self._before: list[str] = []  # the same for the last message before it that has any
+        try:
+            if self._file and payload.get("hook_event_name") == "SessionStart":
+                if payload.get("source") in ("startup", "clear"):
+                    self._file.unlink(missing_ok=True)
+            if self._file and self._file.is_file():
+                self._file.touch()  # it is in use, however old the session is
+                for entry in read_lines(self._file):
+                    if isinstance(entry, list):
+                        self._known = entry
+                    elif "message" in entry:
+                        self._now, self._before = entry["message"], self._now or self._before
+                    elif "at" in entry:
+                        self._now.append(entry["at"])
+        except OSError:
+            self._file = None  # nothing can be kept, and each project says so in its own way
+        self.projects = self._find()
+
+    def _keep(self, entry: list | dict) -> None:
+        if self._file:
+            try:
+                add_lines(self._file, entry)
+            except OSError:
+                self._file = None
+
+    def _find(self) -> list[Path]:
+        folder = self.folder
+        if nearest(folder) or holds_prompts(folder / DEFAULT_LIBRARY):
+            return [folder]
+        if folder == Path.home().resolve():
+            return []  # not a place for one session's repositories, and some systems guard what is in it
+        if not os.access(folder, os.R_OK | os.X_OK):
+            return []  # removed since the session began, or closed to us
+        below = (child for child in sorted(folder.iterdir()) if os.access(child, os.R_OK | os.X_OK) and child.is_dir())
+        found = [child for child in below if _uses_prompteng(child)]
+        if not self._file:
+            return found
+        if self._known is None:
+            self._known = [place.name for place in found]
+            self._keep(self._known)
+            clear_unused()
+        return [place for place in found if place.name in self._known or place.resolve() in _approved()]
+
+    def at_work(self) -> list[str]:
+        """The names of the projects that the agent works in, as far as that is known."""
+        there = {place.name for place in self.projects}  # the agent can have removed one since
+        return [name for name in self._now if name in there] or [name for name in self._before if name in there]
+
+    def message(self, named: Iterable[str]) -> None:
+        self._keep({"message": list(named)})
+
+    def _ways(self, place: Path) -> set[str]:
+        """How a path can name a project's folder: as the session's folder was given, and with its links followed."""
+        return {str(way).lower() for way in (self.folder / place.name, self._given / place.name, place.resolve())}
+
+    def works_in(self, payload: dict) -> list[str]:
+        """The names of those that a tool was just used in: that it was given the name of, or the folder it ran in."""
+        given = payload.get("tool_input")
+        fields = given.items() if isinstance(given, dict) else ()
+        folder = Path(payload.get("cwd") or self.folder)
+        paths: set[str] = set()
+        for name, text in fields:
+            # A text of several lines is also most likely what a file is to hold, unless it is a command.
+            if isinstance(text, str) and (name == "command" or len(text) <= _LONGEST_PATH and "\n" not in text):
+                paths |= _paths(text[:_LOOKED_AT], folder)
+        names = []
+        for place in self.projects:
+            ways = self._ways(place)
+            inside = tuple(way + os.sep for way in ways)
+            if folder.resolve().is_relative_to(place.resolve()) or any(
+                path in ways or path.startswith(inside) for path in paths
+            ):
+                names.append(place.name)
+        for name in names:
+            if name not in self._now:
+                self._keep({"at": name})
+        return names

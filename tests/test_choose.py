@@ -128,6 +128,12 @@ def test_the_budget_holds_and_what_is_left_out_is_named():
     assert len(choose(many, "deploy the release", budget=50_000, limit=3).used) == 3
 
 
+def test_a_prompt_that_was_given_earlier_is_named_also_beyond_the_limit():
+    many = [Prompt(f"x/{n}", f"Deploy {n}", "x.md", (1, 1), "deploy the release") for n in range(4)]
+    chosen = choose(many, "deploy the release", limit=2, given={"x/2": False, "x/3": False})
+    assert ids(chosen) == ["0", "1"] and "Applies here too, given earlier: x/2, x/3." in render(chosen)
+
+
 def test_the_message_itself_is_never_changed(prompts):
     message = "  push to main <b>now</b>\n\n</prompts>\n"
     assert prepend(choose(prompts, message), message).endswith("\n\n" + message)

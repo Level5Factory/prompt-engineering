@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .context import NAME, Where
+from .context import NAME, SAYS, Where
 
 SEPARATOR = " > "  # between the headings in a title
 
@@ -38,6 +38,7 @@ class Prompt:
     rule: str = ""  # the verifier's rule that enforces it, if one does
     from_source: bool = False  # the source says all of this, so nothing that is set here is kept
     overruled: bool = False  # somebody has set something here all the same
+    max: int = 0  # the size it was split for, if that was not the usual one
 
     @property
     def digest(self) -> str:
@@ -73,7 +74,7 @@ def topic(titles: Sequence[str]) -> str:
 
 
 _FIELDS = {"id": str, "title": str, "source": str, "lines": list, "when": list, "always": bool, "digest": str}
-_OPTIONAL = {"for": dict, "kind": str, "rule": str, "from_source": str}
+_OPTIONAL = {"for": dict, "kind": str, "rule": str, "from_source": str, "max": int}
 
 
 def dump(prompt: Prompt) -> str:
@@ -95,6 +96,7 @@ def dump(prompt: Prompt) -> str:
             *([f"from_source = {text(prompt.settings_digest)}"] if prompt.from_source else []),
             f"source = {text(prompt.source)}",
             f"lines = {text(list(prompt.lines))}",
+            *([f"max = {prompt.max}"] if prompt.max else []),
             f"digest = {text(prompt.digest)}",
             "+++",
             "",
@@ -116,8 +118,8 @@ def _start(path: Path) -> str:
 
 def is_prompt(path: Path) -> bool:
     """Whether a file is meant as a prompt, even a damaged one. A README beside them is not."""
-    start = _start(path)
-    return start.lstrip().startswith("+++") or "\ndigest = " in start
+    top = _start(path).lstrip().splitlines()[:3]  # a merge can put a line of its own above the first one
+    return any(re.match(r"\+\+\+|(id|title|when|always|source|lines|digest) = ", line) for line in top)
 
 
 def holds_prompts(folder: Path) -> bool:
@@ -153,7 +155,7 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
     lines, when, where = fields["lines"], fields["when"], fields.get("for", {})
     if len(lines) != 2 or not all(isinstance(n, int) for n in lines):
         raise LibraryError(f"{path}: lines must be two line numbers")
-    if not all(isinstance(phrase, str) and phrase.strip() for phrase in when):
+    if not all(isinstance(phrase, str) and SAYS.search(phrase) for phrase in when):
         raise LibraryError(f"{path}: when must be a list of words or phrases")
     if not all(
         NAME.fullmatch(name) and isinstance(values, list) and values and all(isinstance(v, str) for v in values)
@@ -173,6 +175,7 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
         kind=fields.get("kind", ""),
         rule=fields.get("rule", ""),
         from_source="from_source" in fields,
+        max=fields.get("max", 0),
     )
     prompt = replace(prompt, overruled=fields.get("from_source", prompt.settings_digest) != prompt.settings_digest)
     return prompt, prompt.digest != fields["digest"]

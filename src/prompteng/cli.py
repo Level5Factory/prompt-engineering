@@ -7,27 +7,69 @@ import json
 import os
 import re
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 from . import __doc__ as about
 from . import config as settings
 from .choose import prepend, render
 from .context import Context, ContextError, describe, from_pairs
-from .library import LibraryError, Prompt, is_prompt, load, missing
+from .library import LibraryError, Prompt, is_prompt, load, load_file, missing
 from .session import Session
-from .split import apply, front_matter, plan, split_text
+from .split import SIZE, apply, front_matter, plan, split_text
 
 
 def _split(args: argparse.Namespace, config: settings.Config) -> int:
-    path = Path(args.file).resolve()
-    source = Path(os.path.relpath(path, config.root)).as_posix()
-    name = args.name or re.sub(r"[\W_]+", "-", path.stem.lower()).strip("-")
-    if not re.fullmatch(r"[\w-]+", name):
-        raise LibraryError(f"{name!r} cannot name a folder; pass --name with letters, digits and hyphens")
+    held = _sources(config, whole=not args.file)
+    if args.file:
+        path = Path(args.file).resolve()
+        source = Path(os.path.relpath(path, config.root)).as_posix()
+        name = args.name or re.sub(r"[\W_]+", "-", path.stem.lower()).strip("-")
+        if not re.fullmatch(r"[\w-]+", name):
+            raise LibraryError(f"{name!r} cannot name a folder; pass --name with letters, digits and hyphens")
+        # A file that was moved keeps the size that it was split with at its old place.
+        gone = (size for (folder, old), size in held.items() if folder == name and not (config.root / old).is_file())
+        return _split_one(args, config, held, name, source, args.max or held.get((name, source)) or next(gone, SIZE))
+    if args.name or args.max or args.always:
+        raise LibraryError("--name, --max and --always are for one file, so name it")
+    if not held:
+        print(f"no prompts in {config.library}, so there is nothing to split again")
+        return int(args.check)  # they were deleted, or the settings name another folder
+    return max([_split_one(args, config, held, *each, size) for each, size in held.items()], default=0)
+
+
+Sources = dict[tuple[str, str], int]
+
+
+def _sources(config: settings.Config, whole: bool) -> Sources:
+    """What was split into the project's own folder: each name and file, and the size of its prompts.
+
+    A damaged prompt is a fault only where the `whole` folder is asked for. It may be of another source.
+    """
+    found: Sources = {}
+    for path in sorted(config.library.rglob("*.md")):
+        with suppress(*() if whole else (LibraryError,)):
+            if is_prompt(path):
+                prompt, _ = load_file(path)
+                found[prompt.id.split("/", 1)[0], prompt.source] = prompt.max or SIZE
+    return found
+
+
+def _split_one(
+    args: argparse.Namespace, config: settings.Config, held: Sources, name: str, source: str, size: int
+) -> int:
+    path = config.root / source
+    if not path.is_file():
+        raise LibraryError(f"{source}: no such file. If it is gone for good, delete {config.library / name}")
     text = path.read_text(encoding="utf-8")
-    prompts = split_text(text, name, source, args.max, config.contexts)
+    prompts = split_text(text, name, source, size, config.contexts)
     if not prompts:
         raise LibraryError(f"{source} has no instructions to split")
+    others = [(folder, other) for folder, other in held if other != source]
+    for folder, other in others:
+        # The prompts of a file that was moved pass to the new one, with the settings made in them.
+        if folder == name and (config.root / other).is_file() and not args.force:
+            raise LibraryError(f"{config.library / name} already holds {other}; pass --name to keep {source} apart")
     changes = plan(prompts, config.library / name, args.always)
     if args.check:
         for prompt in changes.write:
@@ -43,13 +85,16 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
         f"{source}: {len(prompts)} prompts in {config.library / name} "
         f"({len(changes.write)} written, {len(changes.remove)} removed)"
     )
+    for folder, other in others:
+        if folder != name and not (config.root / other).is_file():
+            print(f"note: {other} is gone, but its prompts are still in use. If it was moved, delete {config.library / folder}")
     if skipped := front_matter(text.splitlines()):
         print(f"note: lines 1-{skipped} are the file's own settings and were left out")
     for prompt, now in changes.dropped:
         said, says = _settings(prompt) or "nothing", _settings(now) or "nothing" if now else "its text is gone"
         print(f"note: what was set by hand in {prompt.id} is not kept: {said}. Now: {says}")
     for prompt in prompts:
-        if len(prompt.body) > args.max:
+        if len(prompt.body) > size:
             print(f"note: {prompt.id} is one block of {len(prompt.body)} characters and was kept whole")
     return 0
 
@@ -91,8 +136,8 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
         if args.id:
             raise LibraryError("give ids, or a context with -c, and not both")
         session = Session(config, args.session)
-        chosen = session.choose("", context=_changes(args, config))
-        session.accept(chosen)
+        chosen = session.catch_up(context=_changes(args, config))
+        session.accept(chosen, message=False)
         if chosen.warning:
             print(chosen.warning, file=sys.stderr)
         print(render(chosen) or "Nothing more applies in this context.")
@@ -169,9 +214,9 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     split = commands.add_parser("split", help="break an instruction file into prompts, or bring them up to date")
-    split.add_argument("file")
+    split.add_argument("file", nargs="?", help="without it, every file that was split before")
     split.add_argument("--name", help="folder and start of each id (default: the file's name)")
-    split.add_argument("--max", type=int, default=2000, help="characters a prompt should stay under (default 2000)")
+    split.add_argument("--max", type=int, help=f"characters a prompt should stay under (default: as before, or {SIZE})")
     split.add_argument("--always", metavar="REGEX", help="mark prompts whose title matches to go with every message")
     split.add_argument("--check", action="store_true", help="change nothing; exit 1 when the prompts are out of date")
     split.add_argument("--force", action="store_true", help="replace prompts that were edited by hand")

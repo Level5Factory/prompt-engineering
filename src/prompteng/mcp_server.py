@@ -5,15 +5,33 @@ Needs the official SDK, which `pip install 'prompteng[mcp]'` brings.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+import functools
+from collections.abc import Callable
+from typing import Any, Literal, TypeVar
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from .choose import prepend
-from .config import Config
-from .context import from_pairs
-from .library import load, missing
+from .config import Config, ConfigError
+from .context import ContextError, from_pairs
+from .library import LibraryError, load, missing
 from .session import Session
+
+_Tool = TypeVar("_Tool", bound=Callable[..., Any])
+
+
+def _telling(tool: _Tool) -> _Tool:
+    """Tell the agent what it got wrong. The SDK hides the text of any other error."""
+
+    @functools.wraps(tool)
+    def run(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return tool(*args, **kwargs)
+        except (ConfigError, ContextError, LibraryError) as error:
+            raise ToolError(str(error)) from error
+
+    return run  # type: ignore[return-value]
 
 
 def build(config: Config) -> MCPServer:
@@ -29,11 +47,13 @@ def build(config: Config) -> MCPServer:
         return sessions[agent]
 
     @server.tool()
+    @_telling
     def list_prompts() -> list[dict[str, Any]]:
         """List every prompt's id and title. Pass the ids that apply to prepend_prompts."""
         return [{"id": prompt.id, "title": prompt.title, **prompt.purpose} for prompt in load(*config.libraries)]
 
     @server.tool()
+    @_telling
     def prepend_prompts(
         message: str,
         ids: list[str] | None = None,
@@ -68,6 +88,7 @@ def build(config: Config) -> MCPServer:
         }
 
     @server.tool()
+    @_telling
     def verify(
         event: Literal["before-action", "after-action", "after-response"],
         text: str = "",

@@ -28,6 +28,7 @@ _SETTINGS = re.compile(r"^\s*<!--\s*prompt:\s*(.*?)\s*-->\s*$")  # says what the
 _MEANT = re.compile(r"^\s*<!--\s*prompt\s*:", re.IGNORECASE)  # a slip in one of those must not go unseen
 _COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
+SIZE = 2000  # characters that a prompt should stay under
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
 _TOPIC = 10  # list items are topics of their own from this part of the limit on
 
@@ -250,7 +251,9 @@ def _leads(lines: list[str], fenced: list[bool], start: int, block: int) -> tupl
         first -= 1
     text = " ".join(line.strip() for line in lines[first : index + 1])
     outer = _leads(lines, fenced, start, first) if _ITEM.match(lines[first]) else ()
-    text = _LABEL.sub("", _ITEM.sub("", text)).strip()
+    text = _ITEM.sub("", text).strip()
+    if first == start:
+        text = _LABEL.sub("", text).strip()  # the title has it already; elsewhere it can be the "**Never**" of the list
     if not _introduces(text) or not re.search(r"\w", text) or not _ITEM.match(lines[block]):
         return outer
     sentences = re.split(r"(?<=[.!?])\s+", _LINK.sub(r"\1", text).replace("**", "").strip(" *_"))
@@ -260,20 +263,33 @@ def _leads(lines: list[str], fenced: list[bool], start: int, block: int) -> tupl
 
 
 def _pieces(
-    lines: list[str], fenced: list[bool], section: _Section, path: tuple[str, ...], limit: int, outer: Settings
+    lines: list[str],
+    fenced: list[bool],
+    section: _Section,
+    path: tuple[str, ...],
+    limit: int,
+    outer: Settings,
+    begun: int | None = None,
 ) -> list[tuple[tuple[str, ...], int, int, Settings]]:
+    """The parts of a section, each with its titles. `begun` is where the text began that this one goes on with."""
+    begun = section.start if begun is None else begun
     settings = section.settings.over(outer) if section.settings else outer
     # A heading alone is no piece: its words are in the titles below it. A label's line has text.
     own = section.start + (0 < section.level < _LABEL_LEVEL)
     has_text = not section.children or any(line.strip() for line in lines[own : section.own_end])
     under_one_title = section.level == 0 and len(section.children) == 1 and not has_text
     if _size(lines, section.start, section.end) <= limit and not under_one_title and not section.divided:
-        return [(path, section.start, section.end, settings)]
+        under: list[tuple[str, ...]] = [()]
+        if section.resumed:
+            blocks = _blocks(lines, fenced, section.start, section.end)
+            under = [_leads(lines, fenced, begun, start) for start, _ in blocks]
+        if all(leads[: len(under[0])] == under[0] for leads in under):
+            return [((*path, *under[0]), section.start, section.end, settings)]
     result = []
     if has_text:
         packed: list[tuple[tuple[str, ...], int, int]] = []
         for start, end in _fitting(lines, fenced, section.start, section.own_end, limit):
-            leads = _leads(lines, fenced, section.start, start)
+            leads = _leads(lines, fenced, begun, start)
             above, first, _ = packed[-1] if packed else ((), start, end)
             # What a list's words do not introduce is not put under them.
             if packed and _size(lines, first, end) <= limit and leads[: len(above)] == above:
@@ -282,9 +298,9 @@ def _pieces(
                 packed.append((leads, start, end))
         result += [((*path, *leads), start, end, settings) for leads, start, end in packed]
     for child in section.children:
-        leads = _leads(lines, fenced, section.start, child.start) if child.level >= _ITEM_LEVEL else ()
+        leads = _leads(lines, fenced, begun, child.start) if child.level >= _ITEM_LEVEL else ()
         below = path if child.resumed else (*path, *leads, child.title)
-        result += _pieces(lines, fenced, child, below, limit, settings)
+        result += _pieces(lines, fenced, child, below, limit, settings, begun if child.resumed else None)
     return result
 
 
@@ -292,7 +308,7 @@ def _slug(title: str) -> str:
     return re.sub(r"[\W_]+", "-", title.lower()).strip("-")[:60].strip("-") or "section"
 
 
-def split_text(text: str, name: str, source: str, limit: int = 2000, contexts: Iterable[str] = ()) -> list[Prompt]:
+def split_text(text: str, name: str, source: str, limit: int = SIZE, contexts: Iterable[str] = ()) -> list[Prompt]:
     """The prompts of one file. `name` starts each id; `source` is recorded in each prompt.
 
     `contexts` are the names that a comment such as `<!-- prompt: stage=2.3 -->` may use.
@@ -328,6 +344,7 @@ def split_text(text: str, name: str, source: str, limit: int = 2000, contexts: I
                 body="\n".join(lines[start:end]),
                 **vars(given),
                 from_source=bool(settings),
+                max=0 if limit == SIZE else limit,
             )
         )
     return prompts
@@ -364,10 +381,6 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
             old[prompt.id] = (prompt, edited)
         elif path in paths.values():
             raise LibraryError(f"{path} is in the way: it is not a prompt that split wrote")
-    source = prompts[0].source if prompts else None
-    for prompt, _ in old.values():
-        if source is not None and prompt.source != source:
-            raise LibraryError(f"{folder} already holds {prompt.source}; pass --name to keep {source} apart")
 
     # Settings go with the same text under the same id, then with the same text wherever its
     # id moved to, and only then with the id, where that text was changed and not moved.

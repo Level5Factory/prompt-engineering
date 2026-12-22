@@ -55,6 +55,8 @@ Then run `prompteng split` as usual. If a file has such comments, they decide ev
 
   They end at the first line of any other form. What is below does not count, so a text that somebody pasted there cannot change an agent's role.
 
+  If a program hands your messages over in markup, [say where your own words are](adopting.md#when-a-program-wraps-the-messages). Until then no line of a message that begins with a tag counts.
+
   A message that comes from outside as a whole, such as one of a customer, could still begin with `ROLE:`. Where a program passes such messages on, leave the labels in `[context]` empty, as in `role = ""`, and give the context in one of the ways below.
 
 - **On the command line**: `prompteng prepend -c stage=build -c role=builder 'Add the refund button.'`, or `prompteng show -c stage=review --session NAME` when the stage changes without a message.

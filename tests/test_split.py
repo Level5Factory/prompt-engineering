@@ -1,7 +1,9 @@
 import random
+import shutil
 
 import pytest
 
+from prompteng.choose import _holds
 from prompteng.cli import main
 from prompteng.library import LibraryError, load, load_file
 from prompteng.split import split_text
@@ -191,6 +193,25 @@ def test_check_reports_a_source_that_moved_on(project, capsys):
     assert capsys.readouterr().out == "out of date: handbook/pull-requests\n"
 
 
+def test_without_a_file_every_source_is_split_again_as_it_was(project, capsys):
+    assert main(["split", "--check"]) == 1  # a line of CI must not pass because all prompts are gone
+    assert "nothing to split again" in capsys.readouterr().out
+    (project / "docs").mkdir()
+    (project / "docs" / "team.md").write_text("# Team\n\n## Pay\n\nOn the first.\n\n## Leave\n\nAsk early.")
+    main(["split", "handbook.md", "--max", "400"])
+    main(["split", "docs/team.md", "--name", "people"])
+    assert main(["split", "--check"]) == 0 and main(["split", "handbook.md", "--check"]) == 0
+    assert main(["split", "handbook.md", "--max", "2000", "--check"]) == 1
+    capsys.readouterr()
+    (project / "docs" / "team.md").write_text("# Team\n\n## Pay\n\nOn the last.\n\n## Leave\n\nAsk early.")
+    assert main(["split", "--check"]) == 1
+    assert capsys.readouterr().out.splitlines() == ["out of date: people/team"]
+    assert main(["split"]) == 0 and main(["split", "--check"]) == 0
+    (project / "handbook.md").unlink()
+    assert main(["split", "--check"]) == 2 and "handbook.md: no such file" in capsys.readouterr().err
+    assert main(["split", "--name", "x"]) == 2 and "name it" in capsys.readouterr().err
+
+
 def test_splitting_again_keeps_settings_and_removes_what_is_gone(project):
     main(["split", "handbook.md", "--max", "400", "--always", "always apply"])
     incidents = project / "prompts" / "handbook" / "incidents.md"
@@ -311,6 +332,101 @@ def test_two_sources_do_not_share_a_folder(project, capsys):
     assert main(["split", "docs/handbook.md"]) == 2
     assert "--name" in capsys.readouterr().err
     assert main(["split", "docs/handbook.md", "--name", "docs"]) == 0
+
+
+WORDS = "word " * 60
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"## Data\n**Never** do these:\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nNever do these:\n\n- **Push.** Here {WORDS}\n  - **Inner.** a {WORDS}\n  - **More.** b {WORDS}"
+        f"\n\n  and so on {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nNever do these:\n\n- Drop {WORDS}\n- Hand on:\n\n  - **One.** a {WORDS}\n  - **Two.** b {WORDS}"
+        "\n\n  or a word word of it",
+        f"## Data\n\n**Work.** Never do these:\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+    ],
+)
+def test_no_item_loses_the_words_that_forbid_it(text):
+    prompts = split_text(f"# Rules\n\n{text}\n\n## Other\n\nDo them.", "x", "x.md", 400)
+    held = [prompt for prompt in prompts if "word word" in prompt.body]
+    assert len(held) > 2 and all("Never do these:" in prompt.title or "do these:" in prompt.body for prompt in held)
+    assert not any("Work. Never" in prompt.title or "Never" in prompt.title and "Other" in prompt.title for prompt in prompts)
+
+
+@pytest.mark.parametrize("text", ["", "\n\n", "---\nname: x\n---\n"])
+def test_a_source_without_instructions_is_refused_and_not_split(project, capsys, text):
+    main(["split", "handbook.md"])
+    (project / "handbook.md").write_text(text)
+    for command in (["split", "handbook.md"], ["split", "--check"]):
+        assert main(command) == 2 and "has no instructions to split" in capsys.readouterr().err
+
+
+def test_a_source_that_was_moved_keeps_its_size(project):
+    main(["split", "handbook.md", "--max", "400"])
+    before = {prompt.id for prompt in load(project / "prompts")}
+    (project / "docs").mkdir()
+    (project / "handbook.md").rename(project / "docs" / "handbook.md")
+    assert main(["split", "docs/handbook.md"]) == 0
+    assert {prompt.id for prompt in load(project / "prompts")} == before
+    assert main(["split", "--check"]) == 0
+
+
+def test_a_source_that_was_moved_keeps_its_prompts(project, capsys):
+    main(["split", "handbook.md"])
+    prompt = next((project / "prompts" / "handbook").glob("*.md"))
+    prompt.write_text(prompt.read_text().replace("when = []", 'when = ["ship it"]'))
+    (project / "docs").mkdir()
+    (project / "handbook.md").rename(project / "docs" / "handbook.md")
+    assert main(["split", "docs/handbook.md"]) == 0
+    assert "ship it" in prompt.read_text() and 'source = "docs/handbook.md"' in prompt.read_text()
+    (project / "docs" / "handbook.md").rename(project / "docs" / "team.md")
+    capsys.readouterr()
+    assert main(["split", "docs/team.md"]) == 0
+    assert "docs/handbook.md is gone, but its prompts are still in use" in capsys.readouterr().out
+
+
+def test_another_source_takes_over_only_by_force(project):
+    main(["split", "handbook.md"])
+    (project / "docs").mkdir()
+    (project / "docs" / "handbook.md").write_text("# Other\n\nText.")
+    assert main(["split", "docs/handbook.md"]) == 2 and main(["split", "docs/handbook.md", "--force"]) == 0
+    assert [prompt.source for prompt in load(project / "prompts")] == ["docs/handbook.md"]
+
+
+def test_a_damaged_prompt_stops_only_what_needs_it(project, capsys):
+    main(["split", "handbook.md"])
+    (project / "team.md").write_text("# Team\n\nText.")
+    next((project / "prompts" / "handbook").glob("*.md")).write_text("+++\ndamaged")
+    assert main(["split", "team.md"]) == 0
+    assert main(["split", "--check"]) == 2 and "no front matter" in capsys.readouterr().err
+    # Also where no other prompt tells which file it was split from.
+    assert main(["split", "handbook.md", "--force"]) == 2
+    shutil.rmtree(project / "prompts" / "handbook")
+    (project / "prompts" / "team" / "team.md").write_text("+++\ndamaged")
+    assert main(["split", "--check"]) == 2 and "no front matter" in capsys.readouterr().err
+
+
+def test_a_readme_that_explains_the_format_is_no_prompt(project):
+    main(["split", "handbook.md"])
+    (project / "prompts" / "README.md").write_text('# The format\n\nEach has\n\ndigest = "1"\ntitle = "x"\n')
+    assert len(load(project / "prompts")) > 1
+
+
+@pytest.mark.parametrize("first", ["++", "<<<<<<< HEAD\n+++", "id: x\n"])
+def test_a_prompt_whose_first_line_is_damaged_is_not_passed_over(project, first):
+    main(["split", "handbook.md"])
+    path = next((project / "prompts").rglob("*.md"))
+    path.write_text(path.read_text().replace("+++", first, 1))
+    with pytest.raises(LibraryError, match="no front matter"):
+        load(project / "prompts")
+
+
+def test_a_phrase_without_a_letter_or_digit_is_refused(project, capsys):
+    (project / "x.md").write_text('<!-- prompt: when="🚀" -->\n# Ship\n\nShip it.')
+    assert main(["split", "x.md"]) == 2 and "no letter or digit" in capsys.readouterr().err
+    assert not _holds(["ship"], "🚀")
 
 
 @pytest.mark.parametrize(

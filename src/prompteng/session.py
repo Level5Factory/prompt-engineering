@@ -13,18 +13,24 @@ import shlex
 import sys
 import time
 from collections.abc import Iterable
+from contextlib import suppress
 from dataclasses import replace
+from itertools import chain
 from pathlib import Path
+from typing import Any
+from uuid import uuid4
 
 from . import verifier
 from .choose import Chosen, choose
 from .config import Config
 from .context import Context, fits, follow, from_message
 from .library import Prompt, load
+from .message import Said, read
 from .verifier import Decision
 
 _STAND_DOWN = 3  # failures in a row before the verifier is left alone for the session
 _AGAIN = 10  # messages after which what applies is given anew: a rewound conversation may have lost it unnoticed
+_CLAIM = 60  # seconds that a hook has for giving the agent what waits
 _UNUSED = 30 * 24 * 3600  # seconds after which a session's file is cleared away
 STOOD_DOWN = f"Not verified: the verifier failed {_STAND_DOWN} times in a row and is not asked again in this session."
 
@@ -40,10 +46,31 @@ def state_file(name: str, place: str) -> Path:
     return _state_folder() / f"{digest}.jsonl"
 
 
+def add_lines(file: Path, *entries: object) -> None:
+    """Add JSON lines to a file. Another hook may do so at this moment, and one may have been cut short before."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with file.open("ab+") as opened:
+        if opened.tell():
+            opened.seek(-1, os.SEEK_END)
+            if opened.read(1) != b"\n":
+                opened.write(b"\n")
+        opened.write("".join(json.dumps(entry) + "\n" for entry in entries).encode())
+
+
+def read_lines(file: Path) -> list[Any]:
+    """The JSON values in a file. A line that was cut short is left out."""
+    entries = []
+    for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
+        with suppress(ValueError):
+            entries.append(json.loads(line))
+    return entries
+
+
 def clear_unused() -> None:
     for file in _state_folder().glob("*.jsonl"):
-        if file.stat().st_mtime < time.time() - _UNUSED:
-            file.unlink(missing_ok=True)
+        with suppress(OSError):  # another session clears it at this moment, or the folder is closed to us
+            if file.stat().st_mtime < time.time() - _UNUSED:
+                file.unlink(missing_ok=True)
 
 
 def _command(config: Config, name: str) -> tuple[str, str]:
@@ -106,30 +133,34 @@ class Session:
         self._moved = False
         self._messages = 0  # since what applies was last given anew
         self._begun = False  # whether there was a message at all
+        self.waiting: list[str] | None = None  # what messages brought in, while the agent does not have it
+        self._waited: list[str] = []  # what did so until the last message, if that one may be lost
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
         if self._file and self._file.is_file():
-            for line in self._file.read_text(encoding="utf-8").splitlines():
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue  # a line cut short
+            for entry in read_lines(self._file):
                 if "failures" in entry:
                     self.failures = entry["failures"]
+                elif "failed" in entry:
+                    self.failures += 1
                 elif "context" in entry:
                     self._enter(self.context | {each: tuple(values) for each, values in entry["context"].items()})
                 elif "compacted" in entry:
                     self._forget_texts()
                 elif "messages" in entry:
                     self._messages, self._begun = entry["messages"], True
-                    self._unsure, self._unsaid = set(entry["unsure"]), set(entry["unsaid"])
-                    self._moved = entry["moved"]
+                    # The file can be of an earlier version, which did not know all of these.
+                    self._unsure, self._unsaid = set(entry.get("unsure", ())), set(entry.get("unsaid", ()))
+                    self._moved, self.waiting = entry.get("moved", False), None
+                    self._waited = entry.get("waited", [])
+                elif "waiting" in entry:
+                    self.waiting = entry["waiting"]
                 elif "arrived" in entry:
                     self._settle()
                 elif "lost" in entry:
                     self._drop_unsure()
-                else:
+                elif "digest" in entry:
                     self._add(entry)
 
     def _add(self, entry: dict) -> None:
@@ -154,14 +185,16 @@ class Session:
 
     def _keep(self, *entries: dict) -> None:
         if self._file and entries:
-            self._file.parent.mkdir(parents=True, exist_ok=True)
-            with self._file.open("a", encoding="utf-8") as file:
-                file.write("".join(json.dumps(entry) + "\n" for entry in entries))
+            add_lines(self._file, *entries)
 
-    def _count(self, failures: int) -> None:
-        if failures != self.failures:
-            self.failures = failures
-            self._keep({"failures": failures})
+    def _count(self, failed: bool) -> None:
+        # A step and not the sum, as another hook may have had an answer since this one read the file.
+        if failed:
+            self.failures += 1
+            self._keep({"failed": True})
+        elif self.failures:
+            self.failures = 0
+            self._keep({"failures": 0})
 
     def _has(self, prompt: Prompt) -> bool:
         """Whether the agent still has this prompt in front of it, as far as that can be known."""
@@ -172,7 +205,7 @@ class Session:
     def _settle(self) -> None:
         self._unsure.clear()
         self._unsaid.clear()
-        self._moved = False
+        self._moved, self._waited = False, []
 
     def _drop_unsure(self) -> None:
         for name in self._unsure:
@@ -201,8 +234,8 @@ class Session:
         self._keep({"compacted": True})
 
     def arrived(self) -> None:
-        """The agent works on, so what was given for its last message has reached it."""
-        if self._unsure or self._unsaid or self._moved:
+        """The agent works on, so what was given for its last message has reached it. What still waits has not."""
+        if self.waiting is None and (self._unsure or self._unsaid or self._moved or self._waited):
             self._settle()
             self._keep({"arrived": True})
 
@@ -214,12 +247,16 @@ class Session:
 
     def forget(self) -> None:
         """Begin anew: the agent no longer has any prompt in front of it."""
-        self.context, self.failures, self._begun = {}, 0, False
+        self.context, self.failures, self._begun, self.waiting = {}, 0, False, None
         self._given.clear()
         self._forget_texts()
         self._settle()
         if self._file:
             self._file.unlink(missing_ok=True)
+
+    def heard(self, message: str) -> Said:
+        """The words of a message that count, as the project's settings say."""
+        return read(message, self.config.words, self.config.speakers)
 
     def choose(
         self,
@@ -228,14 +265,19 @@ class Session:
         use: Iterable[str] | None = None,
         budget: int | None = None,
         context: Context | None = None,
+        earlier: Iterable[str] = (),
     ) -> Chosen:
         """The prompts for a message, within the project's settings and, if given, a smaller budget.
 
         `context` is what changes in it, beside what the message says at its top. The rest stays,
         so that a new stage keeps the role, but for what the settings put within something that changes.
+        `earlier` names prompts that the words of an earlier message brought in.
         """
-        config = self.config
-        changes = from_message(message, config.contexts) | (context or {})
+        config, said = self.config, self.heard(message)
+        changes: Context = {}
+        for top in said.tops:
+            changes |= from_message(top, config.contexts)
+        changes |= context or {}
         context = follow(self.context, changes, config.within)
         prompts = load(*config.libraries)
         named = {name for prompt in prompts for name, _ in prompt.where}
@@ -244,10 +286,11 @@ class Session:
         now = {entry["id"] for entry in self._applying(context)}
         chosen = choose(
             prompts,
-            message,
+            said.words,
             budget=config.budget if budget is None else min(budget, config.budget),
             limit=config.limit,
             use=use,
+            earlier=earlier,
             how=self.how,
             project=config.project,
             context=context,
@@ -271,15 +314,16 @@ class Session:
         }
         return self._ask("message", list(prompts.values()), chosen.context, role="user", text=message)
 
-    def accept(self, chosen: Chosen, sure: bool = True) -> None:
+    def accept(self, chosen: Chosen, sure: bool = True, message: bool = True) -> None:
         """The agent gets these prompts, and works in their context from now on.
 
         Without `sure` they count as given only once it has `arrived`, and come again with the next message if not.
         The context changes all the same, as the message may also have been interrupted after the agent had it, and
         the person did say it. So the next message says again what that put in or out of force. A prompt that only the
         words of a lost message brought in stays in force, so the verifier is at most too strict.
+        Without `message` they come between two messages.
         """
-        until_now = {entry["id"] for entry in self.in_force}
+        until_now, waited = {entry["id"] for entry in self.in_force}, self._owed()
         if self._messages >= _AGAIN:
             self.compacted()
         elif self._unsure:
@@ -290,24 +334,70 @@ class Session:
             self._enter(chosen.context)
             self._keep({"context": new})
         self.give(choice.prompt for choice in (*chosen.used, *chosen.before))
-        self._messages, self._begun = self._messages + 1, True
+        self._messages, self._begun, self.waiting = self._messages + message, True, None
         if sure:
             self._settle()
         else:
             self._unsure = {choice.prompt.id for choice in chosen.used}
             self._unsaid |= until_now ^ {entry["id"] for entry in self.in_force}
             self._moved |= bool(new)
-        unsure, unsaid = sorted(self._unsure), sorted(self._unsaid)
-        self._keep({"messages": self._messages, "unsure": unsure, "unsaid": unsaid, "moved": self._moved})
+            self._waited = waited
+        state = {"unsure": sorted(self._unsure), "unsaid": sorted(self._unsaid)}
+        self._keep({"messages": self._messages, **state, "moved": self._moved, "waited": self._waited})
+
+    def hold(self, chosen: Chosen) -> None:
+        """Keep what a message brought in until the agent works in this project, and tell it nothing yet.
+
+        The context changes at once. What that puts in or out of force is said together with the prompts.
+        """
+        earlier = self._owed()
+        self.accept(replace(chosen, used=(), before=()), sure=False)
+        self._wait([choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out)], earlier)
+
+    def _wait(self, *names: Iterable[str]) -> None:
+        self.waiting = list(dict.fromkeys(chain(*names)))
+        self._keep({"waiting": self.waiting})
+
+    def _owed(self) -> list[str]:
+        """What earlier messages brought in and the agent does not have, as far as that can be known."""
+        return list(dict.fromkeys([*self._waited, *(self.waiting or ())]))
+
+    def claims(self) -> bool:
+        """Whether it is this hook that gives what waits. Tools can end at the same moment, each with a hook."""
+        if not self._file:
+            return True
+        token = uuid4().hex
+        self._keep({"claim": token, "at": time.time()})
+        entries = [entry for entry in read_lines(self._file) if isinstance(entry, dict)]
+        last = max((index for index, entry in enumerate(entries) if "waiting" in entry), default=0)
+        # A hook that was stopped after its claim must not keep the prompts from the agent for good. So the first claim
+        # after its time has passed holds, and one that came too early changes nothing for those after it.
+        holds, since = "", 0.0
+        for entry in entries[last:]:
+            if "claim" in entry and (not holds or abs(entry["at"] - since) > _CLAIM):
+                holds, since = entry["claim"], entry["at"]
+        return holds == token
+
+    def catch_up(self, budget: int | None = None, context: Context | None = None) -> Chosen:
+        """What the agent needs now that it works here: what the last messages brought in, and what applies anyway."""
+        return self.choose("", budget=budget, context=context, earlier=self._owed())
+
+    def for_message(self, message: str, budget: int) -> Chosen:
+        """The prompts for a message to this project: its own, and then what earlier ones brought in and still waits."""
+        return self.choose(message, budget=budget, earlier=self._owed())
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None
     ) -> tuple[Chosen, Decision]:
         """Choose the prompts for a message, check both, and put the prompts in force."""
-        chosen = self.choose(message, use=use, context=context)
+        waiting = self.waiting
+        chosen = self.choose(message, use=use, context=context, earlier=waiting or ())
         decision = self.check_message(message, chosen)
         if decision.action != "deny":  # else the agent never sees them
             self.accept(chosen)
+            if use is not None and waiting:  # the agent asked for others by name
+                given = {choice.prompt.id for choice in chosen.used}
+                self._wait(name for name in waiting if name not in given)
         return chosen, decision
 
     def after_response(self, text: str) -> Decision:
@@ -338,10 +428,10 @@ class Session:
         try:
             decision = verifier.ask(config.verifier, question, timeout=config.timeout, cwd=config.root)
         except verifier.Unavailable as error:
-            self._count(self.failures + 1)
+            self._count(failed=True)
             note = f"Not verified: {error}."
             if config.unavailable == "allow" and self.failures >= _STAND_DOWN:
                 note += f" After {_STAND_DOWN} failures in a row it is not asked again in this session."
             return Decision(config.unavailable, verified=False, note=note)
-        self._count(0)
+        self._count(failed=False)
         return decision
