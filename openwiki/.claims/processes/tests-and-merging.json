@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fdd7f399b61719cbd61179b8346da5fe8f126098169ce10290c49404d0422a97",
+  "pageVersion": "sha256:42eeefd095708e41cf6bba7eee9fb1f87fe8d7f0ab1fdc75838a4869f1e3903d",
   "claims": [
     {
-      "id": "claim_43117417d1d04b1f84508f92ab04e6bb",
+      "id": "claim_5d5eaa30059d45e694879a238170fe4a",
       "statement": "The tests use a stand-in verifier that is a real program. It keeps the last event, and certain words make it deny, ask, warn or fail.",
       "evidence": [
         {
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "claim_97cce33e66c84371b2cf030f15355e9d",
+      "id": "claim_dbabfe4c4f7b49d596433359c56d0959",
       "statement": "Splitting is tested on 200 made-up files at four limits.",
       "evidence": [
         {
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_2c800355cbcc4536948b01057f2f01f1",
+      "id": "claim_0411590a3c8d4d398a268c0f7df5eba1",
       "statement": "Settings and marked headings that the README and the guides show are tested as they are.",
       "evidence": [
         {
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "claim_6955b82ff92b4c758129ba5e82ea5f9c",
+      "id": "claim_22e329be4c274114b54b59d0c6666074",
       "statement": "A setting of a section has the same name in Settings and in Prompt, because split copies them by name.",
       "evidence": [
         {
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "claim_ab1633ee24ec4a5d9891e400b55d893e",
+      "id": "claim_9ef3833c86c543ac963f5323df65d980",
       "statement": "The name of a setting of a section is a reserved word that no context can have.",
       "evidence": [
         {
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "claim_5259fd08b02d47fcb9b337e7c2f09ed1",
+      "id": "claim_3727e5f6308348cca0a052d43c8699ce",
       "statement": "The verifier is told of the settings that purpose names.",
       "evidence": [
         {
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "claim_3278f200c69543eb942dc35910e30f70",
+      "id": "claim_9fe2f676e334480f911a461bd2c3bb54",
       "statement": "An event without its own branch in _answer cannot be held back.",
       "evidence": [
         {
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "claim_6b02eb5aa3b64e169b4210ab63c3ddb5",
+      "id": "claim_f38b8190cf8d483fbbc2bd1cd05f3b75",
       "statement": "The settings digest covers the settings of a prompt, so a new item in it changes the digest of each prompt whose source has settings.",
       "evidence": [
         {
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "claim_9cec6ff615c64dbbabcd77f78ced5e48",
+      "id": "claim_60b36e1a001741a3bdf8d63435d09c61",
       "statement": "A change to pyproject.toml is left to a person.",
       "evidence": [
         {
@@ -95,6 +95,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:37:44.309Z"
+    "at": "2026-12-22T14:47:58.842Z"
   }
 }

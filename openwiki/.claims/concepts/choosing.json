@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:cebbbf970cb3b530c8ed43156fa4a797ad7ed1ecb5ae2bf1bfa72041fbb78971",
+  "pageVersion": "sha256:74b90b00daa8ce173439584130cf82bfbd82b566ed9f5f1c7852d40297ec87f9",
   "claims": [
     {
-      "id": "claim_9167da71f30d45afaef15bb76463abf5",
+      "id": "claim_782eac45a0d94d04a950f9c124cb622d",
       "statement": "What applies whatever the message says is collected first, sorted by how many names a prompt sets. Then come prompts with a phrase that is in the message, then those that share words with it, unless the agent asks for prompts by id.",
       "evidence": [
         {
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "claim_685ea79b98fc472783bbb50fe78633c7",
+      "id": "claim_e6e979e1bbc3495a9bae5db71b0c2949",
       "statement": "Whether a prompt fits the context is yes, no, or not known when one of its names was never given. A name that was ended counts as no, and a prompt for no context gets a yes.",
       "evidence": [
         {
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_b1a4c303f1c64a63858e0a0e2616a957",
+      "id": "claim_651e2de3d01a43f983f0c592e80e4998",
       "statement": "Labels are read only at the top of a message, so that a text pasted further down cannot change the role of an agent.",
       "evidence": [
         {
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "claim_0ccda7b9f00c4381b4388edc0fc049bd",
+      "id": "claim_31ffd15208334d7287969d90a8429187",
       "statement": "from_pairs, which reads what -c and MCP give, refuses more than LONGEST characters for one name.",
       "evidence": [
         {
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "claim_f52b37189c8d4705b597a0cafedebd23",
+      "id": "claim_73fe3586210f4ae8ba1c2b058ec0ac63",
       "statement": "When a value becomes another one or is ended, what lies within it ends too, step by step, unless the same change gives it.",
       "evidence": [
         {
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "claim_3eccd3ec581040fdbb119f7d0dbec208",
+      "id": "claim_f1d9355ed40a453d9794c255ef57e95b",
       "statement": "A value counts as not recognised if no prompt is for it, although there are prompts for other values of its name.",
       "evidence": [
         {
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "claim_2a3c5ea29e954454a032fa93eb91edbd",
+      "id": "claim_e2489cc861914c608571fd8171f19ecb",
       "statement": "A prompt needs one word of its heading, or two or more shared words that weigh enough together, and a share of the best score.",
       "evidence": [
         {
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "claim_0392376dfcc14aa0aae0fea7af464ff7",
+      "id": "claim_ffb6a9c5faec4440a927dc84484cdb6b",
       "statement": "A phrase has to be in the message as whole words in the same order.",
       "evidence": [
         {
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "claim_01a7c4d93bb1481fafe8170ef5abc010",
+      "id": "claim_a404b19719654b5bb62bddec95ce54fa",
       "statement": "The budget is for the finished block, and the limit only for what the message brought in. What the agent asks for by id comes on top of both. A prompt that does not fit does not stop a later one that does.",
       "evidence": [
         {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "id": "claim_fb38ab1f6ce841fb92e660f73e72bdfa",
+      "id": "claim_dc032fd54c9745f88908deefb9c25891",
       "statement": "When the block is too long, prompts that the message brought in go first, then the names one by one, then what applies whatever the message says.",
       "evidence": [
         {
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "id": "claim_cd6b83450ac64114abfcd6bf99292089",
+      "id": "claim_45958436876f499b93109fd6865e2cf3",
       "statement": "If something that applies whatever the message says did not fit, the agent is told to read it before it goes on.",
       "evidence": [
         {
@@ -115,6 +115,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:37:44.309Z"
+    "at": "2026-12-22T14:47:58.842Z"
   }
 }

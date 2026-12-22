@@ -10,6 +10,7 @@
 - **Tests plant a fault.** Each test must be able to fail. Run `python -m pytest -q` before a merge.
 - **For any repository.** Nothing has to be installed or changed here to use the tool elsewhere. What a new user must know goes in `docs/adopting.md`.
 - **Nothing confidential.** Examples are invented. Nothing from another repository that uses the tool appears here.
+- **The wiki.** `openwiki/` says how the code works inside. Before you update it, read `openwiki/INSTRUCTIONS.md`, because OpenWiki's init deletes everything else there. OpenWiki writes the section below by itself. Where it differs from the rules up here, these hold: run all the tests before a merge.
 
 <!-- OPENWIKI:START -->
 

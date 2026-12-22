@@ -9,7 +9,7 @@ links:
     to: concepts-sessions-and-checks
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:37:44.309Z
+    at: 2026-12-22T14:47:58.842Z
 sources:
   - id: openwiki-source-59054acd3a7eb26a27ec7487
     resource: repo://hooks/hooks.json
@@ -23,7 +23,7 @@ sources:
     resource: repo://src/prompteng/config.py
   - id: openwiki-source-69eba376af75057717f60ec8
     resource: repo://src/prompteng/mcp_server.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:37:44.309Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
 ---
 
 # The ways in
@@ -50,7 +50,7 @@ All three use the same [`Session`](../concepts/sessions-and-checks.md). They dif
 
 **Size.** Claude Code replaces a text of more than 10,000 characters by a preview. So the hook gives at most 8,500 characters of prompts and 1,200 of findings, even if `budget` is larger. After a compaction, up to 1,500 of the 8,500 are kept for the list of prompts. So a prompt can be left out there that fits with a message.
 
-**Faults.** An error in the hook is shown to the person, and the agent goes on. With `unavailable = "deny"` the step is held back instead, as if the verifier had denied it. That also works if `prompteng.toml` has a mistake: `config.py` then looks for that setting in the plain text, so that a mistake in another line does not turn `deny` into `allow`. A mistake in that line itself can. A file that cannot be opened does, and so does a fault before the projects are found.
+**Faults.** An error in the hook is shown to the person, and the agent goes on. With `unavailable = "deny"` the step is held back instead, as if the verifier had denied it. That also works if `prompteng.toml` has a mistake: `config.py` then looks for that setting in the plain text, so that a mistake in another line does not turn `deny` into `allow`. A mistake in that line itself can. A `prompteng.toml` that cannot be opened does, and so does a fault before the projects are found. These are known faults.
 
 **Above several projects.** A folder is a project if it has a `prompteng.toml`, or a `prompts/` folder that `split` wrote. Cloud sessions often start in a folder above several repositories. If that folder is no project itself, and none above it has a `prompteng.toml`, each project right below it answers for itself. The home folder is not searched.
 
@@ -65,7 +65,7 @@ All three use the same [`Session`](../concepts/sessions-and-checks.md). They dif
 
 One process can serve an agent and its subagents, each under its own name in `agent`. It keeps nothing on disk.
 
-The process cannot see when a new conversation begins. So every call gives the texts again, unless the agent says with `kept` that it still has them. `start` begins the session anew. A context name that the settings do not have is refused before that, so that such a slip forgets nothing. An unknown prompt id is refused only after it. In both cases the agent learns no more than that the call failed. The reason is on the server's standard error.
+The process cannot see when a new conversation begins. So every call gives the texts again, unless the agent says with `kept` that it still has them. `start` begins the session anew. A context name that the settings do not have is refused before that, so that such a slip forgets nothing. An unknown prompt id is refused only after it. In both cases the agent learns no more than that the call failed, and the reason is only on the server's standard error. That is a known fault.
 
 ## The command line
 

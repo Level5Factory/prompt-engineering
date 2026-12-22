@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b049d004391b2c9d85a09ea1c25c17960d46c27fd34479b1871248c04c24a35f",
+  "pageVersion": "sha256:331a5419503f6d5c955d52ab12fb2931bdcaf7f56a104e875a8760e330dd4f96",
   "claims": [
     {
-      "id": "claim_2d7422a8aaf24cf4a110b0d355bbd1b5",
+      "id": "claim_0fb4ae5e910c4bf1892f2dd9e7c11142",
       "statement": "When the context changes, a prompt that is for one ends, unless nothing in the new context speaks against it.",
       "evidence": [
         {
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "claim_e146b7d6be3b480b93a290bf71cda414",
+      "id": "claim_afca259c6c6049d0b5959a31f4a04f4a",
       "statement": "For a message the verifier is told what would be in force if it goes through.",
       "evidence": [
         {
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_a965aa80f39e48c28c142f5debb9fde0",
+      "id": "claim_f53a3fab1a234ebca0dc4572807481a6",
       "statement": "After a deny before_response puts nothing in force.",
       "evidence": [
         {
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "claim_228ec693ba494a4a88de14cf2c39a41a",
+      "id": "claim_af6c43df82ba4daaa135fd9d05bc42d8",
       "statement": "A text is given again after a number of messages, if it may not have reached the agent, and if the prompt has changed.",
       "evidence": [
         {
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "claim_25a368dcffed4434ab98db04fda441c6",
+      "id": "claim_d7589f88a7934093bcee3934239ca98a",
       "statement": "Over MCP a call without kept counts as one after a compaction, so every text is given again.",
       "evidence": [
         {
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "claim_d0dbdbfd73994a09be77dcd8180331a6",
+      "id": "claim_fbf207355e46405ab2823f06a2d13113",
       "statement": "Without sure, accept puts the prompts and the context in force at once, but notes the texts as unsure, and what the change put in or out of force as something to say again.",
       "evidence": [
         {
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "claim_060b93b7bd444f21827147217849e5d3",
+      "id": "claim_c18ba88849bc40b0b97c741c7462e17f",
       "statement": "A message through the hook counts as having reached the agent with its next action or response. What a subagent does is not counted.",
       "evidence": [
         {
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "claim_9b66c4485c294e63a5890ba7ca692a9d",
+      "id": "claim_75faa865d3904f57bbeedfa2dc5ac49d",
       "statement": "The file of a session is named by a hash of two names, the session's and that of the place.",
       "evidence": [
         {
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "claim_e9cad9ee76a64ff9b9792650398c4419",
+      "id": "claim_4cd97fe34ddb493e89cbdf912f4962e7",
       "statement": "Each process replays the lines of the file by their keys, and takes a line with no known key for a prompt.",
       "evidence": [
         {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "id": "claim_e122ea18a07449b09c3489776f363f6b",
+      "id": "claim_174a2bbe60f14245ba975462847bc3dd",
       "statement": "An ask or a deny holds even if the exit code is not 0 or the findings have a wrong form, but only if the verifier ended in time with an output that can be read.",
       "evidence": [
         {
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "id": "claim_30b06e43d08e4327ae0739056af2a2af",
+      "id": "claim_1f314e527c1c44b0bbca48ea1382b855",
       "statement": "An allow or a warn counts only with exit code 0 and with findings in the right form. Everything else, except an ask or a deny, counts as no answer.",
       "evidence": [
         {
@@ -113,7 +113,7 @@
       ]
     },
     {
-      "id": "claim_ae9897b66f03445c9d12821234575838",
+      "id": "claim_65b79ff9231d42d0904bf67988c4fd1f",
       "statement": "Without an answer the setting unavailable decides, and the result is not marked as verified.",
       "evidence": [
         {
@@ -123,7 +123,7 @@
       ]
     },
     {
-      "id": "claim_f44852c8b607423d9e879f8d8207d4a4",
+      "id": "claim_06c50544d6124b4494c7bc5857e83d54",
       "statement": "After too many failures in a row the verifier is no longer asked, but only if unavailable is allow.",
       "evidence": [
         {
@@ -135,6 +135,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:37:44.309Z"
+    "at": "2026-12-22T14:47:58.842Z"
   }
 }

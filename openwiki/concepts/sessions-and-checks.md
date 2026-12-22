@@ -11,7 +11,7 @@ links:
     to: level5factory-agent-verifier/concepts-design
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:37:44.309Z
+    at: 2026-12-22T14:47:58.842Z
 sources:
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py
@@ -21,7 +21,7 @@ sources:
     resource: repo://src/prompteng/session.py
   - id: openwiki-source-f7be2a3d4c543839e57a160d
     resource: repo://src/prompteng/verifier.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:37:44.309Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
 ---
 
 # Sessions and checks
@@ -70,10 +70,10 @@ There are four checks: before a response, before and after an action, and after 
 
 The answer is read in this order:
 
-1. The verifier has to start, and to end in time, and all that it writes has to be UTF-8, on standard error too. If not, that is no answer, even if it had printed a `deny`.
+1. The verifier has to start, and to end in time, and all that it writes has to be UTF-8, on standard error too. If not, that is no answer, even if it had printed a `deny`. That a `deny` can get lost this way is a known fault.
 2. An `ask` or a `deny` holds, even with an exit code other than 0, or with findings that are not a list of objects.
 3. With any other decision, an exit code other than 0 means no answer.
-4. An output without one of the four decisions in JSON is no answer. An `allow` or a `warn` with findings in a wrong form is none either.
+4. An output that is not one JSON object with one of the four decisions is no answer, even if a `deny` stands in it beside other text. An `allow` or a `warn` with findings in a wrong form is none either.
 5. What is left is an `allow` or a `warn` that counts as verified.
 
 If there is no answer, the setting `unavailable` decides between `allow` and `deny`, and the result says that it was not verified and why. Without a verifier the step is allowed, and the result says the same.

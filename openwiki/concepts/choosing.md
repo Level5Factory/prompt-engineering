@@ -9,13 +9,13 @@ links:
     to: processes-splitting
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:37:44.309Z
+    at: 2026-12-22T14:47:58.842Z
 sources:
   - id: openwiki-source-0f561ca7c1792953aa94924f
     resource: repo://src/prompteng/choose.py
   - id: openwiki-source-6a337467c611e1c588a6d4bb
     resource: repo://src/prompteng/context.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:37:44.309Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
 ---
 
 # How prompts are chosen
@@ -30,7 +30,7 @@ generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:37:44.309Z" 
 
 An agent can name prompts by id instead. These replace 2 and 3, and come before 1.
 
-To see why a prompt came, run `prompteng prepend --json` with the message, and with the context in `-c`. It gives the reason for each prompt that came, and lists what was left out, given before or ended. A prompt that is in none of these lists was brought in by nothing, or its context kept it out. Leave out the `--session` of a running agent, because the command counts as a message there and changes what the session remembers.
+To see why a prompt came, run `prompteng prepend --json` with the message, and with the context in `-c`. It gives the reason for each prompt that came, and lists what was left out, given before or ended. A prompt that is in none of these lists was brought in by nothing, its context kept it out, or the agent has it already and `limit` was reached. Leave out the `--session` of a running agent, because the command counts as a message there and changes what the session remembers.
 
 An edit of the source has no effect until the next split. `prompteng split FILE --check` tells you if one is due, if you give it the same `--max` and `--name` as the split.
 

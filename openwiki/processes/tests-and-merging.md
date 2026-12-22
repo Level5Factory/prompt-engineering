@@ -9,7 +9,7 @@ links:
     to: components-ways-in
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:37:44.309Z
+    at: 2026-12-22T14:47:58.842Z
 sources:
   - id: openwiki-source-4da3293eda4b985c138127a5
     resource: repo://.github/workflows/review-and-merge.yml
@@ -29,7 +29,7 @@ sources:
     resource: repo://tests/test_context.py
   - id: openwiki-source-0db3414bef63808b90af2fcb
     resource: repo://tests/test_split.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:37:44.309Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
 ---
 
 # Tests and merging
@@ -64,7 +64,7 @@ Two workflows run on it.
 
 `checks.yml` runs the tests with Python 3.11, the oldest that is promised. It also calls the shared checks of the organization, which include the tests with a current Python. They follow the main branch of their repository, so they can change without a commit here.
 
-`review-and-merge.yml` names the checks that have to pass, has Claude review the change, and merges it if the review approves. [Its guide](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/review-and-merge.md) says which changes do not merge by themselves, such as large ones. Here `pyproject.toml` is one of them. If the review runs with an API key, it has about 96,000 tokens for the change and what goes with it, and does not take on more. So keep pull requests small.
+`review-and-merge.yml` names the checks that have to pass, has Claude review the change, and merges it if the review approves. [Its guide](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/review-and-merge.md) says which changes do not merge by themselves, such as large ones. Here `pyproject.toml` is one of them. With an API key, the review does not take on a change that is too large for `max-tokens` in `review-and-merge.yml`, so keep pull requests small. OpenWiki's notes count too: about 1,000 characters for each range of lines that a statement in this wiki cites.
 
 ## Updating this wiki
 

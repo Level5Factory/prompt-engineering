@@ -6,7 +6,7 @@ description: Where split cuts a file, what it leaves out, how titles and ids com
 tags: [split, library]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T14:37:44.309Z
+    at: 2026-12-22T14:47:58.842Z
 sources:
   - id: openwiki-source-fc592d0a73fc791f08d87038
     resource: repo://src/prompteng/cli.py
@@ -16,7 +16,7 @@ sources:
     resource: repo://src/prompteng/library.py
   - id: openwiki-source-fce9125fd5f95e9127559bd7
     resource: repo://src/prompteng/split.py
-generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:37:44.309Z" }
+generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T14:47:58.842Z" }
 ---
 
 # Splitting a file into prompts
@@ -38,7 +38,7 @@ A section goes on until the next one of the same or a higher level, and a label 
 
 A section becomes one prompt if it has at most `--max` characters (2,000 unless you say otherwise) and nothing below it has settings of its own. If not, its own text is packed into pieces of up to that size, and each section below it is treated in the same way.
 
-These pieces are made of blocks: paragraphs, list items, tables and fenced code. A heading, a label alone on its line and words that end with a colon stay with the block after them, unless that starts a section of its own. Of a block that is too long, only a list item can be divided: at the items inside it, at its own paragraphs after those, and at all of its own paragraphs if it begins its section. What is still longer than `--max` is kept whole, and the command says so.
+These pieces are made of blocks: paragraphs, list items, tables and fenced code. A heading, a label alone on its line and words that end with a colon stay with the block after them, unless that starts a section of its own. Of a block that is too long, only a list item can be divided: at the items inside it, at its own paragraphs after those, and at all of its own paragraphs if it begins its section or is the first item inside a divided one. What is still longer than `--max` is kept whole, and the command says so.
 
 ## What is in no prompt's text
 
@@ -52,7 +52,7 @@ A line is never reworded, and never in two prompts. Three things are in no text:
 
 A title is made of the headings and bold labels above the text, joined by ` > `. Where there is none, as before the first heading, the name of the split stands in for it.
 
-When a list is divided, the words that introduce it and end with a colon go into the title of each part that is cut off from them. Without them, an item under "Never do these:" would say the opposite of what was meant. Of a long introduction only the last sentences go in, up to 200 characters, or the last one alone if it is longer.
+When a list is divided, the words that introduce it and end with a colon go into the title of each part that is cut off from them. Without them, an item under "Never do these:" would say the opposite of what was meant. That still happens in two cases, which are known faults. Bold words at the start are lost if they do not start a section, as in `**Never** do these:` right below a heading. And items that go on after a divided inner list get none of the words. Of a long introduction only the last sentences go in, up to 200 characters, or the last one alone if it is longer.
 
 An id is the name of the split and the nearest heading or label, as in `handbook/branches`. If two are the same, the second gets `-2`. So an id belongs to a place and not to a text: a new section of the same name further up moves the ids on. Code that has to know a text again also compares its `digest`.
 

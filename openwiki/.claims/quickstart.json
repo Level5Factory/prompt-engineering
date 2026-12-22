@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:49b33f07839eda8944f901ed9b079b2687772814161ae2d341a72f449fe1c0f9",
+  "pageVersion": "sha256:da425aa6ca6053b3bb792036f34c2df5344f8f835a1d3373199395f7aaafde64",
   "claims": [
     {
-      "id": "claim_73a86a4d6d77429e80cf771af3236be1",
+      "id": "claim_427417d202f14c7c9c8bd58ce251e319",
       "statement": "A Session chooses the prompts for a message, asks the verifier about both, and puts the prompts in force unless the answer is deny.",
       "evidence": [
         {
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "claim_ee78f9e3f028494ebae8094ddee23127",
+      "id": "claim_fa61ab1cb12d4ef29a04beff14d7a71d",
       "statement": "Without a verifier a step is allowed and counts as not verified.",
       "evidence": [
         {
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "claim_dfd506aabc1144adbaff07c69e0d7f20",
+      "id": "claim_fae37ea313df46b3b20ff97b95bf6d5d",
       "statement": "Prompts that an agent names by id take the place of those that the words of the message would bring in.",
       "evidence": [
         {
@@ -35,6 +35,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T14:37:44.309Z"
+    "at": "2026-12-22T14:47:58.842Z"
   }
 }

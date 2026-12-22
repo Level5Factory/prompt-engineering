@@ -32,4 +32,5 @@ This is the brief for whoever updates this wiki. An agent writes it with [OpenWi
 - Always use OpenWiki's update. Its init deletes everything here except this file.
 - Never change the `id` of a page, or the `namespace` in `manifest.ai-xf.yaml`. Other wikis link by them.
 - Before a merge, let an agent that did not write the change read it against the code.
+- Where the code does what it should not, say that it is a known fault. Whoever fixes it changes the page as well.
 - Write in British English, in short sentences.
