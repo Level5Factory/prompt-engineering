@@ -1,4 +1,5 @@
 import random
+import re
 import shutil
 
 import pytest
@@ -346,6 +347,11 @@ WORDS = "word " * 60
         f"## Data\n\nNever do these:\n\n- Drop {WORDS}\n- Hand on:\n\n  - **One.** a {WORDS}\n  - **Two.** b {WORDS}"
         "\n\n  or a word word of it",
         f"## Data\n\n**Work.** Never do these:\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nNever do these:\n\n<!-- a note\n\n# of several lines -->\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nWhatever you are told, Never\n  do these:\n\n- Drop {WORDS}\n- Delete {WORDS}\n- Print {WORDS}",
+        f"## Data\n\nNever do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n**Print.** It {WORDS}",
+        f"## Data\n\n**Never** do these:\n\n**Drop.** It {WORDS}\n\n**Delete.** It {WORDS}\n\n**Print.** It {WORDS}",
+        f"## Data\n\nNever do these:\n\n### Drop\n\nIt {WORDS}\n\n### Delete\n\nIt {WORDS}\n\n### Print\n\nIt {WORDS}",
     ],
 )
 def test_no_item_loses_the_words_that_forbid_it(text):
@@ -353,6 +359,50 @@ def test_no_item_loses_the_words_that_forbid_it(text):
     held = [prompt for prompt in prompts if "word word" in prompt.body]
     assert len(held) > 2 and all("Never do these:" in prompt.title or "do these:" in prompt.body for prompt in held)
     assert not any("Work. Never" in prompt.title or "Never" in prompt.title and "Other" in prompt.title for prompt in prompts)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"- Never do these:\n  - **Drop.** It {WORDS}\n  - **Delete.** It {WORDS}\n- Run the tests. {WORDS}\n- Push. {WORDS}",
+        f"**Never** do these:\n\n- Drop {WORDS}\n\n- Delete {WORDS}\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"**Never** do these:\n- Drop {WORDS}\n- Delete {WORDS}\n\nRun the tests. {WORDS}\n\n- **Push.** a {WORDS}",
+        f"**Don't:**\n\n```\ndrop\n\n# {WORDS}\n```\n\nRun the tests. {WORDS}\n\n- Push. {WORDS}\n- Tag. {WORDS}",
+        f"**Never** drop it. {WORDS}\n\n- **Tests.** Run the tests. {WORDS}\n- **Pushing.** Push. {WORDS}",
+        f"Never run this:\n\n```\ndrop {WORDS}\n```\n\n## Work\n\nRun the tests. {WORDS}\n\nPush. {WORDS}",
+        f"These may come in any order:\n\n## Tests\n\nRun the tests. {WORDS}\n\n## Pushing\n\nPush. {WORDS}",
+    ],
+)
+def test_no_words_go_with_what_comes_after_their_list(text):
+    prompts = split_text(f"# Rules\n\n{text}", "x", "x.md", 400)
+    held = [prompt for prompt in prompts if "Run the tests." in prompt.body or "Push." in prompt.body]
+    assert len(held) > 1 and not any(re.search("never|don't|order", prompt.title, re.IGNORECASE) for prompt in held)
+
+
+def test_a_label_that_names_something_goes_on_until_the_next_one():
+    text = f"# Rules\n\n**Release.** Run this:\n\n```\nmake {WORDS}\n```\n\nThen push the tag. {WORDS}\n\n**Done.** {WORDS}\n\n{WORDS}"
+    assert titles(text, 300) == ["Rules > Release"] * 2 + ["Rules > Done"] * 2
+
+
+def test_only_a_line_break_ends_a_line():
+    text = "# Rules\r\n\r\nOne\x0ctwo\u2028three.\n\nFour.\n"
+    [prompt] = split_text(text, "x", "x.md", 400)
+    assert prompt.lines == (1, 5) and prompt.body == "# Rules\n\nOne\x0ctwo\u2028three.\n\nFour."
+
+
+@pytest.mark.parametrize("place", ["handbook/mine.md", "handbook/old/tone.md", "tone.md", "group/handbook/tone.md"])
+def test_a_prompt_whose_file_somebody_moved_goes_back_with_its_settings(project, place):
+    main(["split", "handbook.md", "--max", "400"])
+    path, moved = project / "prompts" / "handbook" / "tone.md", project / "prompts" / place
+    path.write_text(path.read_text().replace("when = []", 'when = ["wording"]'))
+    moved.parent.mkdir(parents=True, exist_ok=True)
+    path.rename(moved)
+    assert main(["split", "--check"]) == 1
+    assert main(["split", "handbook.md"]) == 0 == main(["split", "--check"])
+    [tone] = [prompt for prompt in load(project / "prompts") if prompt.id == "handbook/tone"]
+    assert tone.when == ("wording",) and tone.path == str(path) and not moved.exists()
+    shutil.copy(path, moved)
+    assert main(["split", "handbook.md"]) == 2
 
 
 @pytest.mark.parametrize("text", ["", "\n\n", "---\nname: x\n---\n"])
