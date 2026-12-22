@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from collections.abc import Iterable
@@ -10,7 +9,7 @@ from pathlib import Path
 
 from .config import DEFAULT_LIBRARY, FILE, nearest
 from .library import holds_prompts
-from .session import clear_unused, state_file
+from .session import add_lines, clear_unused, read_lines, state_file
 
 TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
 
@@ -58,11 +57,10 @@ class Workspace:
                     self._file.unlink(missing_ok=True)
             if self._file and self._file.is_file():
                 self._file.touch()  # it is in use, however old the session is
-                first, *others = self._file.read_text(encoding="utf-8").splitlines()
-                self._known = json.loads(first)
-                for line in others:
-                    entry = json.loads(line)
-                    if "message" in entry:
+                for entry in read_lines(self._file):
+                    if isinstance(entry, list):
+                        self._known = entry
+                    elif "message" in entry:
                         self._now, self._before = entry["message"], self._now or self._before
                     elif "at" in entry:
                         self._now.append(entry["at"])
@@ -73,9 +71,7 @@ class Workspace:
     def _keep(self, entry: list | dict) -> None:
         if self._file:
             try:
-                self._file.parent.mkdir(parents=True, exist_ok=True)
-                with self._file.open("a", encoding="utf-8") as file:  # another hook may do so at this moment
-                    file.write(json.dumps(entry) + "\n")
+                add_lines(self._file, entry)
             except OSError:
                 self._file = None
 

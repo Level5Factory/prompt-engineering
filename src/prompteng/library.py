@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .context import NAME, Where
+from .context import NAME, SAYS, Where
 
 SEPARATOR = " > "  # between the headings in a title
 
@@ -118,8 +118,8 @@ def _start(path: Path) -> str:
 
 def is_prompt(path: Path) -> bool:
     """Whether a file is meant as a prompt, even a damaged one. A README beside them is not."""
-    start = _start(path)
-    return start.lstrip().startswith("+++") or "\ndigest = " in start
+    start = _start(path).lstrip()
+    return start.startswith("+++") or bool(re.match(r"(id|title|when|always|source|lines|digest) = ", start))
 
 
 def holds_prompts(folder: Path) -> bool:
@@ -155,7 +155,7 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
     lines, when, where = fields["lines"], fields["when"], fields.get("for", {})
     if len(lines) != 2 or not all(isinstance(n, int) for n in lines):
         raise LibraryError(f"{path}: lines must be two line numbers")
-    if not all(isinstance(phrase, str) and phrase.strip() for phrase in when):
+    if not all(isinstance(phrase, str) and SAYS.search(phrase) for phrase in when):
         raise LibraryError(f"{path}: when must be a list of words or phrases")
     if not all(
         NAME.fullmatch(name) and isinstance(values, list) and values and all(isinstance(v, str) for v in values)

@@ -2,6 +2,7 @@ import random
 
 import pytest
 
+from prompteng.choose import _holds
 from prompteng.cli import main
 from prompteng.library import LibraryError, load, load_file
 from prompteng.split import split_text
@@ -330,6 +331,40 @@ def test_two_sources_do_not_share_a_folder(project, capsys):
     assert main(["split", "docs/handbook.md"]) == 2
     assert "--name" in capsys.readouterr().err
     assert main(["split", "docs/handbook.md", "--name", "docs"]) == 0
+
+
+def test_a_source_that_was_moved_keeps_its_prompts(project, capsys):
+    main(["split", "handbook.md"])
+    prompt = next((project / "prompts" / "handbook").glob("*.md"))
+    prompt.write_text(prompt.read_text().replace("when = []", 'when = ["ship it"]'))
+    (project / "docs").mkdir()
+    (project / "handbook.md").rename(project / "docs" / "handbook.md")
+    assert main(["split", "docs/handbook.md"]) == 0
+    assert "ship it" in prompt.read_text() and 'source = "docs/handbook.md"' in prompt.read_text()
+    (project / "docs" / "handbook.md").rename(project / "docs" / "team.md")
+    capsys.readouterr()
+    assert main(["split", "docs/team.md"]) == 0
+    assert "docs/handbook.md is gone, but its prompts are still in use" in capsys.readouterr().out
+
+
+def test_another_source_takes_over_only_by_force(project):
+    main(["split", "handbook.md"])
+    (project / "docs").mkdir()
+    (project / "docs" / "handbook.md").write_text("# Other\n\nText.")
+    assert main(["split", "docs/handbook.md"]) == 2 and main(["split", "docs/handbook.md", "--force"]) == 0
+    assert [prompt.source for prompt in load(project / "prompts")] == ["docs/handbook.md"]
+
+
+def test_a_readme_that_explains_the_format_is_no_prompt(project):
+    main(["split", "handbook.md"])
+    (project / "prompts" / "README.md").write_text('# The format\n\nEach has\n\ndigest = "1"\ntitle = "x"\n')
+    assert len(load(project / "prompts")) > 1
+
+
+def test_a_phrase_without_a_letter_or_digit_is_refused(project, capsys):
+    (project / "x.md").write_text('<!-- prompt: when="🚀" -->\n# Ship\n\nShip it.')
+    assert main(["split", "x.md"]) == 2 and "no letter or digit" in capsys.readouterr().err
+    assert not _holds(["ship"], "🚀")
 
 
 @pytest.mark.parametrize(

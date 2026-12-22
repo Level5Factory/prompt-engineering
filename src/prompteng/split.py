@@ -366,10 +366,6 @@ def plan(prompts: list[Prompt], folder: Path, always: str | None = None) -> Chan
             old[prompt.id] = (prompt, edited)
         elif path in paths.values():
             raise LibraryError(f"{path} is in the way: it is not a prompt that split wrote")
-    source = prompts[0].source if prompts else None
-    for prompt, _ in old.values():
-        if source is not None and prompt.source != source:
-            raise LibraryError(f"{folder} already holds {prompt.source}; pass --name to keep {source} apart")
 
     # Settings go with the same text under the same id, then with the same text wherever its
     # id moved to, and only then with the id, where that text was changed and not moved.

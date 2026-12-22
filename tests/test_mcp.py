@@ -40,6 +40,9 @@ def test_an_agent_can_list_prepend_and_verify(project):
             found = await call("prepend_prompts", message="push this fix to main")
             named = await call("prepend_prompts", message="The site is down!", ids=["handbook/incidents"])
             await client.call_tool("prepend_prompts", {"message": "x", "start": True, "context": {"rol": "slip"}})
+            for wrong, says in (({"context": {"rol": "slip"}}, "names role"), ({"ids": ["x/y"]}, "no prompt named x/y")):
+                refused = await client.call_tool("prepend_prompts", {"message": "x", **wrong})
+                assert says in refused.content[0].text
             held = await call("verify", event="before-action", tool="Bash", input={"command": "rm -rf /"})
             assert "handbook/incidents" in [prompt["id"] for prompt in sent(project)["prompts"]]  # nothing is forgotten
             again = [

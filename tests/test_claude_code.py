@@ -155,6 +155,16 @@ def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, una
         assert "not verified" in reply["systemMessage"]
 
 
+@pytest.mark.parametrize("slip", ["unavailable = deny", 'unavailble = "deny"', "unavailable = 'deny"])
+def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
+    settings(project, unavailable="deny")
+    path = project / "prompteng.toml"
+    path.write_text(path.read_text().replace('unavailable = "deny"', slip))
+    assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
+    path.write_text(path.read_text().replace(slip, '# unavailable = "deny"\nunavailble = "allow"'))
+    assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
+
+
 def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path, monkeypatch):
     other = tmp_path / "other"
     other.mkdir()

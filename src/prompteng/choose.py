@@ -130,8 +130,9 @@ def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Cho
 
 
 def _holds(message: list[str], phrase: str) -> bool:
+    """Whether a message has these words in a row. A phrase without any, such as an emoji, is never found."""
     wanted = _words(phrase)
-    return any(message[i : i + len(wanted)] == wanted for i in range(len(message) - len(wanted) + 1))
+    return bool(wanted) and any(message[i : i + len(wanted)] == wanted for i in range(len(message) - len(wanted) + 1))
 
 
 def choose(

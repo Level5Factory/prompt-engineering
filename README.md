@@ -62,7 +62,7 @@ The plugin runs `python3`, which has to be 3.11 or later, and takes about 0.1 s 
 - At the start of a session the agent gets the list of prompts, so that it can read one that the words of a message did not bring in, and the values of each context.
 - After the conversation was compacted, the prompts that always apply and those for the context are given again at once.
 - Claude Code's [documentation](https://code.claude.com/docs/en/hooks) names no hook for a conversation that you rewind. The agent has then lost the prompts given after that point, and prompteng counts them as given. Run `/compact` after a rewind, and what applies is given again. Otherwise that happens after ten messages.
-- A session can run in a folder above several repositories, as cloud sessions do. Then the prompts come from the ones that a message names, or else from those that the agent has worked in since the message before. Another one gives its prompts when the agent first uses a tool there. While nothing tells which it is about, a message brings the prompts of all. The strictest verifier decides, also about a message that names another repository. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. A repository that is fetched later stays out of it, unless you name its own folder. Until then its `unavailable` setting applies, as for one that gives no answer.
+- A session can run in a folder above several repositories, as cloud sessions do. Then the prompts come from the ones that a message names, or else from those that the agent has worked in since the message before. Another one gives its prompts when the agent first uses a tool there. While nothing tells which it is about, a message brings the prompts of all. The strictest verifier decides, also about a message that names another repository. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. A repository that is fetched later stays out of it, unless you name its own folder. Until then its `unavailable` setting applies, as for one that gives no answer. With `"deny"` that holds back every step of the session, whichever repository it is in.
 - An allowed action still goes through your usual permissions. The verifier can hold an action back, and never approves one for you.
 - A response that the verifier denies goes back to the agent once. If it is denied again, the turn ends and you see why.
 
@@ -109,7 +109,7 @@ An agent that has read the list can also choose for itself, with `prompteng prep
 
 Words are a rough guide: they miss a prompt that says the same thing in other words. When that happens, add a `when` phrase.
 
-**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps the settings you made in the prompts, unless the source has its own above its headings, and refuses to overwrite a prompt that was edited by hand. Other Markdown files in the folder are left alone. In CI, `prompteng split --check` fails when any of the prompts are out of date. Without a file name, `split` goes through every file that was split before, each with the size it was given.
+**Change the source, not the prompts.** Run `prompteng split` again after an edit: it keeps the settings you made in the prompts, unless the source has its own above its headings, and refuses to overwrite a prompt that was edited by hand. If the file was moved and kept its name, its prompts pass to the new place. Other Markdown files in the folder are left alone. In CI, `prompteng split --check` fails when any of the prompts are out of date. Without a file name, `split` goes through every file that was split before, each with the size it was given.
 
 ## Settings
 
@@ -118,7 +118,7 @@ Words are a rough guide: they miss a prompt that says the same thing in other wo
 ```toml
 library = "prompts"     # the folder of prompts, or a list: your own first, then shared ones
 budget = 8000           # characters of prompts per message, at most
-limit = 5               # prompts per message that were found by its words
+limit = 5               # prompts per message that were found by its words or by a `when` phrase
 
 [context]               # names of your own, each with the label of the line that gives it in a message
 stage = "STAGE"
@@ -170,7 +170,7 @@ The answer is `allow`, `warn`, `ask` or `deny`, with findings that say why and w
 }
 ```
 
-An exit code other than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. An `ask` or a `deny` holds whatever else is wrong with the answer.
+An exit code other than 0, an answer in any other form, or none in time counts as unavailable, never as a pass. An `ask` or a `deny` holds whatever else is wrong with the answer, also when the command hangs after it. After a `deny`, `prepend --json` and MCP still return the text, beside the decision that says not to use it.
 
 ## What is stored
 

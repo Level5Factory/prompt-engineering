@@ -48,6 +48,11 @@ def _split_one(args: argparse.Namespace, config: settings.Config, name: str, sou
     prompts = split_text(text, name, source, size, config.contexts)
     if not prompts:
         raise LibraryError(f"{source} has no instructions to split")
+    others = [(folder, other) for folder, other in _sources(config) if other != source]
+    for folder, other in others:
+        # The prompts of a file that was moved pass to the new one, with the settings made in them.
+        if folder == name and (config.root / other).is_file() and not args.force:
+            raise LibraryError(f"{config.library / name} already holds {other}; pass --name to keep {source} apart")
     changes = plan(prompts, config.library / name, args.always)
     if args.check:
         for prompt in changes.write:
@@ -63,6 +68,9 @@ def _split_one(args: argparse.Namespace, config: settings.Config, name: str, sou
         f"{source}: {len(prompts)} prompts in {config.library / name} "
         f"({len(changes.write)} written, {len(changes.remove)} removed)"
     )
+    for folder, other in others:
+        if folder != name and not (config.root / other).is_file():
+            print(f"note: {other} is gone, but its prompts are still in use. If it was moved, delete {config.library / folder}")
     if skipped := front_matter(text.splitlines()):
         print(f"note: lines 1-{skipped} are the file's own settings and were left out")
     for prompt, now in changes.dropped:

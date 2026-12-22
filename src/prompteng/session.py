@@ -13,8 +13,10 @@ import shlex
 import sys
 import time
 from collections.abc import Iterable
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from . import verifier
 from .choose import Chosen, choose
@@ -39,6 +41,26 @@ def state_file(name: str, place: str) -> Path:
     """Where a session keeps what it knows of one place."""
     digest = hashlib.sha256(f"{name}\n{place}".encode("utf-8", "replace")).hexdigest()[:32]
     return _state_folder() / f"{digest}.jsonl"
+
+
+def add_lines(file: Path, *entries: object) -> None:
+    """Add JSON lines to a file. Another hook may do so at this moment, and one may have been cut short before."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with file.open("ab+") as opened:
+        if opened.tell():
+            opened.seek(-1, os.SEEK_END)
+            if opened.read(1) != b"\n":
+                opened.write(b"\n")
+        opened.write("".join(json.dumps(entry) + "\n" for entry in entries).encode())
+
+
+def read_lines(file: Path) -> list[Any]:
+    """The JSON values in a file. A line that was cut short is left out."""
+    entries = []
+    for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
+        with suppress(ValueError):
+            entries.append(json.loads(line))
+    return entries
 
 
 def clear_unused() -> None:
@@ -112,28 +134,27 @@ class Session:
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
         if self._file and self._file.is_file():
-            for line in self._file.read_text(encoding="utf-8").splitlines():
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue  # a line cut short
+            for entry in read_lines(self._file):
                 if "failures" in entry:
                     self.failures = entry["failures"]
+                elif "failed" in entry:
+                    self.failures += 1
                 elif "context" in entry:
                     self._enter(self.context | {each: tuple(values) for each, values in entry["context"].items()})
                 elif "compacted" in entry:
                     self._forget_texts()
                 elif "messages" in entry:
                     self._messages, self._begun = entry["messages"], True
-                    self._unsure, self._unsaid = set(entry["unsure"]), set(entry["unsaid"])
-                    self._moved, self.waiting = entry["moved"], None
+                    # The file can be of an earlier version, which did not know all of these.
+                    self._unsure, self._unsaid = set(entry.get("unsure", ())), set(entry.get("unsaid", ()))
+                    self._moved, self.waiting = entry.get("moved", False), None
                 elif "waiting" in entry:
                     self.waiting = entry["waiting"]
                 elif "arrived" in entry:
                     self._settle()
                 elif "lost" in entry:
                     self._drop_unsure()
-                else:
+                elif "digest" in entry:
                     self._add(entry)
 
     def _add(self, entry: dict) -> None:
@@ -158,14 +179,16 @@ class Session:
 
     def _keep(self, *entries: dict) -> None:
         if self._file and entries:
-            self._file.parent.mkdir(parents=True, exist_ok=True)
-            with self._file.open("a", encoding="utf-8") as file:
-                file.write("".join(json.dumps(entry) + "\n" for entry in entries))
+            add_lines(self._file, *entries)
 
-    def _count(self, failures: int) -> None:
-        if failures != self.failures:
-            self.failures = failures
-            self._keep({"failures": failures})
+    def _count(self, failed: bool) -> None:
+        # A step and not the sum, as another hook may have had an answer since this one read the file.
+        if failed:
+            self.failures += 1
+            self._keep({"failed": True})
+        elif self.failures:
+            self.failures = 0
+            self._keep({"failures": 0})
 
     def _has(self, prompt: Prompt) -> bool:
         """Whether the agent still has this prompt in front of it, as far as that can be known."""
@@ -365,10 +388,10 @@ class Session:
         try:
             decision = verifier.ask(config.verifier, question, timeout=config.timeout, cwd=config.root)
         except verifier.Unavailable as error:
-            self._count(self.failures + 1)
+            self._count(failed=True)
             note = f"Not verified: {error}."
             if config.unavailable == "allow" and self.failures >= _STAND_DOWN:
                 note += f" After {_STAND_DOWN} failures in a row it is not asked again in this session."
             return Decision(config.unavailable, verified=False, note=note)
-        self._count(0)
+        self._count(failed=False)
         return decision

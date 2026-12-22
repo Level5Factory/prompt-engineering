@@ -17,6 +17,7 @@ Context = dict[str, Values]
 Where = tuple[tuple[str, Values], ...]  # as in a context: every name has to fit, with one of its values
 
 LONGEST = 100  # characters that a line or an option may give for one name; more is a text, and not a value
+SAYS = re.compile(r"[^\W_]")  # a phrase needs a letter or a digit, as only words are compared
 NAME = re.compile(r"(?!(?:kind|rule|when|always)$)[a-z][a-z0-9_-]*")
 
 
@@ -167,6 +168,8 @@ def read_settings(text: str, names: Iterable[str]) -> Settings:
                 raise ContextError(f"{part!r}: a section has one {name}, and this one is {words[name]!r} already")
             words[name] = value
         elif name == "when":
+            if not SAYS.search(value):
+                raise ContextError(f"{part!r}: only words are compared, and this has no letter or digit")
             when.append(value)
         else:
             # A name that is given twice has the values of both, as with `-c`.
