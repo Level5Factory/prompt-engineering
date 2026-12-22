@@ -60,7 +60,6 @@ def _command(config: Config, name: str) -> tuple[str, str]:
 
 def _entry(prompt: Prompt) -> dict:
     """A prompt as the verifier is told of it."""
-    purpose = {"for": {name: list(values) for name, values in prompt.where}, "kind": prompt.kind, "rule": prompt.rule}
     return {
         "id": prompt.id,
         "title": prompt.title,
@@ -68,7 +67,7 @@ def _entry(prompt: Prompt) -> dict:
         "lines": list(prompt.lines),
         "digest": prompt.digest,
         "text": prompt.body,
-        **{name: value for name, value in purpose.items() if value},
+        **prompt.purpose,
     }
 
 
@@ -98,11 +97,14 @@ class Session:
         self.how = how or f"run `{program} show ID{session}`"
         self.how_context = f"run `{program} show -c NAME=VALUE{session}`"
         self.context: Context = {}
-        self._given: dict[tuple[str, str], dict] = {}  # by id and text, as an id can pass to another text
+        self._given: dict[tuple[str, str], dict] = {}  # those in force, by id and text: an id can pass to another text
         self._last: dict[str, dict] = {}  # what the agent still has in front of it under each id
-        self._unsure: set[str] = set()  # those of them that came with the last message, if that may be lost
+        # What came with the last message, if that may be lost: texts, ids that it put in or out of force,
+        # and whether it changed the context.
+        self._unsure: set[str] = set()
+        self._unsaid: set[str] = set()
+        self._moved = False
         self._messages = 0  # since what applies was last given anew
-        self._asked: set[str] = set()  # those that it was given in spite of this context
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
@@ -115,19 +117,17 @@ class Session:
                 if "failures" in entry:
                     self.failures = entry["failures"]
                 elif "context" in entry:
-                    self.context |= {each: tuple(values) for each, values in entry["context"].items()}
-                    self._asked.clear()
+                    self._enter(self.context | {each: tuple(values) for each, values in entry["context"].items()})
                 elif "compacted" in entry:
                     self._forget_texts()
                 elif "messages" in entry:
                     self._messages = entry["messages"]
-                    self._unsure = set(entry["unsure"])
+                    self._unsure, self._unsaid = set(entry["unsure"]), set(entry["unsaid"])
+                    self._moved = entry["moved"]
                 elif "arrived" in entry:
-                    self._unsure.clear()
+                    self._settle()
                 elif "lost" in entry:
                     self._drop_unsure()
-                elif "asked" in entry:
-                    self._asked.update(entry["asked"])
                 else:
                     self._add(entry)
 
@@ -136,15 +136,20 @@ class Session:
 
     @property
     def in_force(self) -> list[dict]:
-        return self._applying(self.context)
+        return list(self._given.values())
 
     def _applying(self, context: Context) -> list[dict]:
+        """What stays in force in a context. In the same one that is all, also what was asked for in spite of it."""
+
         def where(entry: dict) -> tuple:
             return tuple((name, tuple(values)) for name, values in entry.get("for", {}).items())
 
-        asked = self._asked if context == self.context else ()
-        given = self._given.values()
-        return [entry for entry in given if entry["id"] in asked or fits(where(entry), context) is not False]
+        return [entry for entry in self.in_force if context == self.context or fits(where(entry), context) is not False]
+
+    def _enter(self, context: Context) -> None:
+        """Work in another context. What ends with the old one is in force again only once the agent is told so."""
+        self._given = {(entry["id"], entry["digest"]): entry for entry in self._applying(context)}
+        self.context = context
 
     def _keep(self, *entries: dict) -> None:
         if self._file and entries:
@@ -163,6 +168,11 @@ class Session:
             return False
         return prompt.id in self._last and _same(self._last[prompt.id], prompt)
 
+    def _settle(self) -> None:
+        self._unsure.clear()
+        self._unsaid.clear()
+        self._moved = False
+
     def _drop_unsure(self) -> None:
         for name in self._unsure:
             self._last.pop(name, None)
@@ -173,15 +183,16 @@ class Session:
         self._unsure.clear()
         self._messages = 0
 
-    def give(self, prompts: Iterable[Prompt], asked: Iterable[str] = ()) -> None:
-        """Put prompts in force: the agent has been given them. `asked` are the ids that it named itself."""
-        new = [_entry(prompt) for prompt in prompts if not self._has(prompt)]
+    def give(self, prompts: Iterable[Prompt]) -> None:
+        """Put prompts in force: the agent has been given them, now or before."""
+        new = [
+            _entry(prompt)
+            for prompt in prompts
+            if (prompt.id, prompt.digest) not in self._given or not self._has(prompt)
+        ]
         for entry in new:
             self._add(entry)
         self._keep(*new)
-        if more := sorted(set(asked) - self._asked):
-            self._asked.update(more)
-            self._keep({"asked": more})
 
     def compacted(self) -> None:
         """The agent has only a summary of what it was given, so give it again when it applies."""
@@ -190,8 +201,8 @@ class Session:
 
     def arrived(self) -> None:
         """The agent works on, so what was given for its last message has reached it."""
-        if self._unsure:
-            self._unsure.clear()
+        if self._unsure or self._unsaid or self._moved:
+            self._settle()
             self._keep({"arrived": True})
 
     def restart(self) -> None:
@@ -205,7 +216,7 @@ class Session:
         self.context, self.failures = {}, 0
         self._given.clear()
         self._forget_texts()
-        self._asked.clear()
+        self._settle()
         if self._file:
             self._file.unlink(missing_ok=True)
 
@@ -227,7 +238,8 @@ class Session:
         context = follow(self.context, changes, config.within)
         prompts = load(*config.libraries)
         named = {name for prompt in prompts for name, _ in prompt.where}
-        until_now = [entry["id"] for entry in self.in_force]
+        # What the last message changed is said again if it may be lost, whether it put a prompt in or out of force.
+        until_now = [entry["id"] for entry in self.in_force if entry["id"] not in self._unsaid]
         now = {entry["id"] for entry in self._applying(context)}
         chosen = choose(
             prompts,
@@ -239,7 +251,7 @@ class Session:
             project=config.project,
             context=context,
             given={prompt.id: prompt.id in until_now for prompt in prompts if self._has(prompt)},
-            ended=[name for name in until_now if name not in now],
+            ended=[name for name in (*until_now, *sorted(self._unsaid)) if name not in now],
         )
         given = {choice.prompt.id for choice in (*chosen.used, *chosen.before)}
         ended = tuple(name for name in dict.fromkeys(chosen.ended) if name not in given)
@@ -247,7 +259,8 @@ class Session:
         # That is said until the session has its first prompts, and not with every message after them.
         unnamed = "" if self._last else ", ".join(sorted(named - config.contexts.keys()))
         # What is not recognised is said once, and not with every message after it.
-        return replace(chosen, ended=ended, unnamed=unnamed, missed=chosen.missed if context != self.context else "")
+        missed = chosen.missed if self._moved or context != self.context else ""
+        return replace(chosen, ended=ended, unnamed=unnamed, missed=missed)
 
     def check_message(self, message: str, chosen: Chosen) -> Decision:
         """Check a message with its prompts, which are not in force before the agent is given them."""
@@ -261,7 +274,11 @@ class Session:
         """The agent gets these prompts, and works in their context from now on.
 
         Without `sure` they count as given only once it has `arrived`, and come again with the next message if not.
+        The context changes all the same, as the message may also have been interrupted after the agent had it, and
+        the person did say it. So the next message says again what that put in or out of force. A prompt that only the
+        words of a lost message brought in stays in force, so the verifier is at most too strict.
         """
+        until_now = {entry["id"] for entry in self.in_force}
         if self._messages >= _AGAIN:
             self.compacted()
         elif self._unsure:
@@ -269,15 +286,18 @@ class Session:
             self._keep({"lost": True})
         # Only what changed is kept, so that two changes at the same moment do not undo each other.
         if new := {name: values for name, values in chosen.context.items() if self.context.get(name) != values}:
-            self.context = chosen.context
-            self._asked.clear()
+            self._enter(chosen.context)
             self._keep({"context": new})
-        here = (*chosen.used, *chosen.before)
-        self.give([choice.prompt for choice in chosen.used], [each.prompt.id for each in here if not each.fits])
+        self.give(choice.prompt for choice in (*chosen.used, *chosen.before))
         self._messages += 1
-        unsure = [] if sure else [choice.prompt.id for choice in chosen.used]
-        self._unsure = set(unsure)
-        self._keep({"messages": self._messages, "unsure": unsure})
+        if sure:
+            self._settle()
+        else:
+            self._unsure = {choice.prompt.id for choice in chosen.used}
+            self._unsaid |= until_now ^ {entry["id"] for entry in self.in_force}
+            self._moved |= bool(new)
+        unsure, unsaid = sorted(self._unsure), sorted(self._unsaid)
+        self._keep({"messages": self._messages, "unsure": unsure, "unsaid": unsaid, "moved": self._moved})
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None

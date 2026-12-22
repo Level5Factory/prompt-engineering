@@ -65,7 +65,6 @@ class Choice:
     prompt: Prompt
     why: str
     must: bool = False  # applies here whatever the message says
-    fits: bool = True  # goes with the context, as far as that is known
 
 
 @dataclass(frozen=True)
@@ -171,7 +170,7 @@ def choose(
         by_id = {prompt.id: prompt for prompt in prompts}
         if unknown := [name for name in asked if name not in by_id]:
             raise LibraryError(f"no prompt named {', '.join(unknown)}")
-        found = [Choice(by_id[name], ASKED, fits=fit[name] is not False) for name in asked if name not in taken]
+        found = [Choice(by_id[name], ASKED) for name in asked if name not in taken]
     else:
         words = _words(message)
         found = []
@@ -180,7 +179,7 @@ def choose(
         for prompt in prompts:
             phrase = next((phrase for phrase in prompt.when if _holds(words, phrase)), None)
             if phrase is not None and prompt.id not in taken and fits(prompt.where, said) is not False:
-                found.append(Choice(prompt, f'the message says "{phrase}"', fits=fit[prompt.id] is not False))
+                found.append(Choice(prompt, f'the message says "{phrase}"'))
         by_phrase = {choice.prompt.id for choice in found}
         # Out of its context a prompt can mislead, so there it takes a phrase and not only shared words.
         anywhere = [prompt for prompt in prompts if not prompt.where and prompt.id not in taken]

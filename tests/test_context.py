@@ -676,6 +676,55 @@ def test_what_was_lost_with_one_message_does_not_arrive_with_the_next(session, p
     assert used(Session(find(playbook), "s1").choose(commits)) == []
 
 
+def told(reply):
+    """What a reply says of the prompts by name: which have a text, which apply again and which no longer do."""
+    text = reply.get("hookSpecificOutput", {}).get("additionalContext", "").replace("playbook/", "")
+    names = [re.search(f"^{start}: (.+)[.]$", text, re.MULTILINE) for start in ("Applies .+ earlier", "No longer .+")]
+    return re.findall('<prompt id="(.+?)"', text), *(found[1].split(", ") if found else [] for found in names)
+
+
+@pytest.mark.parametrize("lost", [1, 2, 11])
+def test_a_context_that_changed_with_a_lost_message_is_told_again(playbook, hook, lost):  # noqa: F811
+    hook("UserPromptSubmit", prompt="STAGE: build\nROLE: builder\n\nhello")
+    hook("Stop", last_assistant_message="Done.")
+    hook("UserPromptSubmit", prompt="ROLE: reviewer\n\nhello")
+    for _ in range(lost):
+        texts, _, ended = told(hook("UserPromptSubmit", prompt="Go on."))
+        assert "reviewer" in texts and "builder" in ended
+    hook("Stop", last_assistant_message="Done.")
+    assert told(hook("UserPromptSubmit", prompt="Go on."))[1:] == ([], [])
+
+
+def test_a_context_that_came_back_with_a_lost_message_is_told_again(playbook, hook):  # noqa: F811
+    for role in ("builder", "reviewer"):
+        hook("UserPromptSubmit", prompt=f"STAGE: build\nROLE: {role}\n\nhello")
+        hook("Stop", last_assistant_message="Done.")
+    hook("UserPromptSubmit", prompt="ROLE: builder\n\nhello")
+    for _ in range(2):
+        texts, again, ended = told(hook("UserPromptSubmit", prompt="Go on."))
+        assert texts == [] and "builder" in again and "reviewer" in ended
+    hook("Stop", last_assistant_message="Done.")
+    assert told(hook("UserPromptSubmit", prompt="Go on.")) == ([], [], [])
+
+
+@pytest.mark.parametrize("told", [lambda session: session.accept(session.choose("")), Session.forget])
+def test_a_change_that_the_agent_surely_knows_is_not_told_again(session, told):
+    session.accept(session.choose("", context=BUILDER))
+    session.accept(session.choose("", context=REVIEWER), sure=False)
+    assert "playbook/builder" in session.choose("").ended
+    told(session)
+    assert session.choose("").ended == ()
+
+
+def test_a_value_that_was_missed_in_a_lost_message_is_told_again(playbook, hook):  # noqa: F811
+    hook("UserPromptSubmit", prompt="hello")
+    hook("Stop", last_assistant_message="Done.")
+    for message in ("ROLE: bilder\n\nhello", "Go on.", "Go on."):
+        assert "No prompt is for role=bilder" in str(hook("UserPromptSubmit", prompt=message))
+    hook("Stop", last_assistant_message="Done.")
+    assert "No prompt is for" not in str(hook("UserPromptSubmit", prompt="Go on."))
+
+
 def test_what_applies_is_given_anew_after_some_messages(playbook, session):
     first = used(session.before_response("the first line of a commit", context=BUILDER)[0])
     assert "commits" in first
@@ -753,6 +802,24 @@ def test_a_prompt_is_in_force_only_in_its_context(session, playbook):
         assert "playbook/reviewer" in heard and "playbook/builder" not in heard
         assert len(heard) == len(set(heard)) and "playbook/in-every-step" in heard
         session.before_action("Bash", {"command": "ls"})
+
+
+def test_what_has_ended_is_not_in_force_again_before_the_agent_is_told(playbook, session):
+    split(playbook, "# Guide\n\n<!-- prompt: role=builder task=rooms when=paint -->\n## Paint\n\nTwo coats.\n")
+    say = session.before_response
+
+    def heard():
+        session.after_response("Done.")
+        now = [prompt["id"] for prompt in sent(playbook)["prompts"]]
+        Session(find(playbook), "s1").after_response("Done.")
+        assert now == [prompt["id"] for prompt in sent(playbook)["prompts"]]
+        return "guide/paint" in now
+
+    assert "paint" in used(say("paint")[0]) and heard()
+    assert "guide/paint" in say("", context={"role": ("reviewer",)})[0].ended and not heard()
+    say("", context={"role": ("builder",)})
+    assert not heard()  # nobody has said a task yet
+    assert say("", context={"task": ("rooms",)})[0].again == ("guide/paint",) and heard()
 
 
 def test_a_prompt_asked_for_by_id_is_in_force_until_the_context_changes(session, playbook):

@@ -103,7 +103,7 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
     if unknown := [name for name in args.id if name not in by_id]:
         raise LibraryError(f"no prompt named {', '.join(unknown)}")
     if args.session:
-        Session(config, args.session).give([by_id[name] for name in args.id], asked=args.id)
+        Session(config, args.session).give(by_id[name] for name in args.id)
     print("\n\n".join(by_id[name].body for name in args.id))
     return 0
 

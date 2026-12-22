@@ -218,7 +218,7 @@ class _Project:
         """Put the prompts in force, once it is known that the agent gets them."""
         try:
             if self.session and self.chosen:
-                # Another plugin can still hold the message back, and then the agent never sees them.
+                # Another plugin can still hold the message back, and no hook tells of that.
                 self.session.accept(self.chosen, sure=self.event == "SessionStart")
         except Exception as error:
             self._fail(error)
