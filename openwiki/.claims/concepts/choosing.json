@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:9097566efb5dd1ec77a9d3f8f539d8a2394d69a91308206932abceb200acbc9c",
+  "claims": [
+    {
+      "id": "claim_1aa10090a3c34ec8bf59ae52c1b467b4",
+      "statement": "What applies whatever the message says is collected first, sorted by how many names a prompt sets. Then come prompts with a phrase that is in the message, then those that share words with it, unless the agent asks for prompts by id.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/choose.py#L163-L186",
+          "version": "repo-lines-v1:sha256:03b48e6a45ca20cc9755a0a0fae541e2d524083345c75dce701384656241f503:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliYjNiN2IyNTE3MGI0Y2ZjZGNiYmU0YzM5NWNlNWYxZDlkZWU3Y2ZjZDYyOGU5YmMxMDE4YWUwNGQ1ZGM5MzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZjI1MDZkZGFjYmI1Mzg0OTc1ZTZiYzY0ZTNiMDE2OGQ3N2U0M2JkMjZiMTg0MWQ2ZTMwM2E1MzIzN2RmYzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5YmI1OTI2ZTJmNDJjYWNlZTBiNjM4YTJjMzA4MjU5YTMyZjY5MmQwMWVjODEzZTIwMjNmY2ViZjNhMWYzY2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzMTljMWIxNzYxZTg4NTkyYWM0MGZjNWM1MGY0OGIwNTA5NmVhN2VjMzg4YTgyZGRlZDlkNDlmNjM2MTBhODMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_90001c52473e4c67a82d16f07cfd82a3",
+      "statement": "Whether a prompt fits the context is yes, no, or not known when one of its names was never given. A name that was ended counts as no, and a prompt for no context gets a yes.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/context.py#L93-L103",
+          "version": "repo-lines-v1:sha256:3331a05e99215088f00ad4e8411c059fab18377ad99a54452a16d5bbb6b64b85:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiYmU1Y2FjZDBkZjcyMDQ3NWM3Njk4ZmFmYmY0YzRhMzBhOGNjMjMxMTk5ZTRmOGM1Nzg1NTcyMzhiMjUxM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwMDkxYTYzYjUwOWZjYThmNzcwMzM2NWEzMzg3NjU1M2RmZmEwMzc5ZjA5MTc0NjkwYTJkZTJhYzZkNjQ1MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxYTFkZGY1YWU2ZWZlNzQwYTYzNzdjN2IxZmY2MmY0NGI4ODAzNjc5ZjdlNGVjNDAyMmQ2YzRhZjQ5MzczMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlNzk3N2ExYmU5Zjk1MDlhOTQ3ZTk1MzVkYTM3YzIzMGFhMTNiZWNkN2UwMmNmOTFmY2I3MzZjNTI2OWNlNjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_481202c5d2c44cf79529153392d4e956",
+      "statement": "Labels are read only at the top of a message, so that a text pasted further down cannot change the role of an agent.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/context.py#L50-L68",
+          "version": "repo-lines-v1:sha256:4214d3a61bd7cdf23e74d9e64e08f55a2cc8c2f4a4ac232cb378ce0bac11b327:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwZDU0ODU3ZDY5ZWQwZTY5ZjdiZTJmNDgwMmU3NGYzMjZkOGZhYTEzYzI3NTlkMGQ2YWY2MWJlZGQyOGJiMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkMzQ0MTMyZGIxMDg0YmI4MzczNTk3NTVlZDFmZjA4MDRmMzM3ZjI0OGFkMTUxMjIzMDIxMTNjYzVkYmYxY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxZWZiMTY2YjEzOTAzZTk0NzkzNjk1NWE4MjY5MjU4MmUwMzlmMDBlOGQyMjM2ZGJhNDU1YjRiZWU2ZDFhNTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1YTQ5NWM1MzY1MmM4YWIxMDA3MmIzMzY3MjU4M2Y2YzA2NzY4ODUzZGNkMTZlZjZiOWQ0YTRiOTNjZWMwZTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a906875d128d477cb5c0892752eecf57",
+      "statement": "from_pairs, which reads what -c and MCP give, refuses more than LONGEST characters for one name.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/context.py#L42-L47",
+          "version": "repo-lines-v1:sha256:4d9274d96bdec3cf817964e772ee02942e66639f594e22355ffb7492d2e914c6:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNThlOWIwOGJhZTgyZjA1ZjJiODFmM2E5ZDQ1ZDE1YTdiNTAxYTMyYTYzMzU1NjNmZTkyMTA2OTYwN2JhMjA0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjMzYTVhMDZjM2Y4YWY2ZmJhZDRiY2FmNGJkM2Q1ZDA5YzhmNzEwYTgyOWU0NWYxMTEzZGU2MjNjZGNlM2Q5YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmNjYWExNDIyNWE1YzZmMDhmODdkNzE0OWVhMTQxNjliMzEyZDFhMjljMzBkMGUzY2E1YzE0ZDJiMjA4NzQxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTIzNGUzMDdjMTQ0MGI2OTc5ZTU4OGZhZTYwN2ZhNjVjZjMxNzM4YzAxZDc4MWE4MTk2Mjg4NzE0YjRhZTYyMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0f665208e9d14c978f64b32c14d0bb4a",
+      "statement": "When a value becomes another one or is ended, what lies within it ends too, step by step, unless the same change gives it.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/context.py#L80-L86",
+          "version": "repo-lines-v1:sha256:9cd41d6c874c85b61613bc632a5071b63254546b95fe2a169e0796b2c8212e06:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzM5ZTkzNThmMjUxOWI3NWM5YzMxMzkwN2VkODQ0NTBlNDM2YmMzNzUwYmM5NDdkNjA0OGM5MTc4OTgyZTcwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTFmYjhiMDZhNWMxNDdlYzY0NjE5ODkyMjEzNzIzOGIzZDY3MDU4YjZhMzUzNGZiNGExYTFhMDIyNDFjOGM5ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODU4OWM2OWEwZDNhMDczNWMyYmNlMjVlMzA5OTZkNGRiNGVjMjJlZjEyZWQ2NzU5Y2I3ZGRjZWYzODkwM2U4ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWM5NGJmNGE2MWI1MGYwYWVjMzM4YWU2N2Q1NjkzZTg0M2Q1ZGYxODVkODE0Nzc4MDgyZGYyY2U3NTU4MTBhNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7008a87de8e5493b8ec96ebe62272505",
+      "statement": "A value counts as not recognised if no prompt is for it, although there are prompts for other values of its name.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/context.py#L115-L122",
+          "version": "repo-lines-v1:sha256:817e3304938410a3603106ececfca22b48aa15271b87f6c03bd9eb8baa627460:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjlhMTI5M2U3MzBmOTNkYzg5ZmEzMWQ3MjZjMWJlZWYxMGQwZTBkYzEzMDM2NjdkYmUzYTk4MmZlMjdkYjY0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTliMTc0OWM2Y2E4MGMzNGRiNWQ5NjBjNzI4NGViYzNiZjAzMGVjMjExMzYwOWY2MjY5NzgxNzY0YTc3NTUwMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjk3ZjUyZmIwY2ZjOWMwMTcxYjIwMmVlOTMwNjQ3YzgzM2Y2OWZhMjY0MDZmODQxOGZjODI0NWQ0YzdiOGQyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzczNWMwYmVhYWI4OGMyZGE2ZjZhNDUxMGI3NWM0MzNhYjNlNDdkZDdkZWNjYzc2ZTAyYTlhNmI0OThhOGViNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3dec79b36b7a44a5870bc11a403adc09",
+      "statement": "A prompt needs one word of its heading, or two or more shared words that weigh enough together, and a share of the best score.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/choose.py#L118-L128",
+          "version": "repo-lines-v1:sha256:a3beaf9462e6f4a6c17af4307f3f8bde7f0f968c0e1a9cec677ecf4a7794a299:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExYzUwOWI0NjMxYjExNzU3YWRmMzUyNWQyMTUxYmY2ZmMzNGU5MTk0ZDU2YmM5NmI3OTM3MjU2Yzc4YzMwNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4Yzg1ZjQyNTA1YWVkMDdhNWY2YTBmNzMzZWZmNjViYzhmYTBjNDgwNzg3NjkwZjUwZDY5NTUyMGI5ZDBkN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2OWUxMjE0ZjhiMGJjNmU1ZDJlNGMzYjNiNTRjODE4MzEzYzI1ZTM3ZmVhZTU3ZmY5Nzg4MDJlZGZiYTBmMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhODJlYmU5ZWQ0MDdjM2E2YmE0YjAwMzQyOTJiYWE1MmMxMWNlNWFlMjg2MTA3NDAyZGU0NzkyZWVlY2FjZmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_64cd613d8e444780bace977bc4246b24",
+      "statement": "A phrase has to be in the message as whole words in the same order.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/choose.py#L132-L134",
+          "version": "repo-lines-v1:sha256:0b157a81a07e1a6211d974979d6c2a27f8a8fad49c661188b8ae97a92a624449:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzVjOGQwMzZiODBkMGY3YjM0NzNiMGY3YjM3MDlkYWQ5MDVjNDVkMjVkZWJkNzMxZTc5ODU1ODU3NzY4OTlhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRkYzU0YmFmNDQyMzcxZGJiMTU5ZTI5NzM3NzFiYWE5MmRjNTEzMDEyYTVjODUyYjA0ZmJhZmQ1YTY5OWY3NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWE4MmViZTllZDQwN2MzYTZiYTRiMDAzNDI5MmJhYTUyYzExY2U1YWUyODYxMDc0MDJkZTQ3OTJlZWVjYWNmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA3YzFhYzY5Y2RlNjQyNjY5MWNlZWUzNjExYzZkZmUzNTgyNmZhYmFlNjdjYTk0MGI5ZmFhY2YyMDgwNDczNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b6e63dc5dac4ada97723d9b742220fc",
+      "statement": "The budget is for the finished block, and the limit only for what the message brought in. What the agent asks for by id comes on top of both. A prompt that does not fit does not stop a later one that does.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/choose.py#L211-L228",
+          "version": "repo-lines-v1:sha256:316ad7be8036c22766473541a352cc52efe691b5384fd1954a197e2d2c746cb3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1MGEyYTZiOTFjZWI5M2RiNDJjYzcxZjgzNWJmNWIxZDk4YzdhMzA0NWZlNjUyYjhlZDAxNDA0YmI0YmU4ZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0M2M5NDYyN2ZkYjQ5Y2MxOTc4MGM2ODdkMTY3NjFkY2FjNmQzNDBmNzE0MmM0ZjU3NzcwNWVmNjQwNmU4ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0OTAzNjNiMzhmYTdhYzU4OGZiMjI3ZTQzOWY0YjQ5OGI5NDQ1NWMyYmI4OTliNTg5YTI2YmE4YmFjYzNkYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2ZTdlZTgyNzJlOTkxOTU3NzBhMmQ4NGRhZmZlMjRjNDEzNjQ4MjI1M2E1ZWE0YTZkZTE4Yzg4MTU1YTU4OGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_106f7de7aecf4d33ae328a76d1f6ebc5",
+      "statement": "When the block is too long, prompts that the message brought in go first, then the names one by one, then what applies whatever the message says.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/choose.py#L230-L239",
+          "version": "repo-lines-v1:sha256:bd5008e3c211c13b351f73bfd837e18350471a0a4f472abbf85e7e8ebac34e36:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlNjE3MGI3NTViY2JmOGNmMWE0M2Q2MzVmZjU4ODdhYTQ4NDBiMzM1MzBhYThhNzMxOTAwOWI5N2JkMTU4MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0MWMzMGE3N2Q2NmZiZTMwNjMxZGU0YzJkYTQ0ODI4MWVmMjNhM2ZkZmVkY2Y1ZmZiZDE3ZmJkZmNjMTJiZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhMGVlZDdiYTVkM2ZjN2ViOWVhN2ZiYzA1N2JkYTliNmQyZTY5ZDlkMjhhZTgyY2MxODZkNzRlMDhlN2RmZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkYjJjODIwNjEzZjk2NDE4MTljYzkwN2NkM2Q3MzYzYTY1MDYxMTdjNWU3NjBlZGE0ZjI1Y2IzMTEzZmJkMDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_44ae04ff179c4d0992a958656dc90599",
+      "statement": "If something that applies whatever the message says did not fit, the agent is told to read it before it goes on.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/choose.py#L274-L276",
+          "version": "repo-lines-v1:sha256:8b42cf3e3e339d0c4cfeb9fe4e539296f4b57cdd7a932ece6a2233f382884ac6:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhlOWNlYTdiN2UxNGNmMTNmNDdmNDFhMGRjNWUwYTQ4NWE3ZjZmNDZlNzk4YjM4MzEyYThhYTBmNWU0OGFhYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTkzMmE4OWVlOWQ3ODMyN2Y4MTA2NzZiMGQ3ZmE0MDcwYTIxNjJiMTE4OTQwMjUxNzk4YzBiNjEwNDM5ZTczMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjZkMGNiNWRkMzc5MzAwMGYzYmYwOWUzZTdiYTdjZWZhMjM5MzhlZTU4MjhhNDZkOWY3ZDllZWZlYjUyZjJhYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWVkYjk3MDBjZmMwM2FhNDU0NWQ4MTBkMDU4MjhhZjQ3NTFkMDNlM2JkNWE3YzY3Y2VkNzI3MjQ2NGU4YzY4OSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.11.0",
+    "at": "2026-12-22T14:55:22.155Z"
+  }
+}

@@ -355,6 +355,24 @@ def test_no_item_loses_the_words_that_forbid_it(text):
     assert not any("Work. Never" in prompt.title or "Never" in prompt.title and "Other" in prompt.title for prompt in prompts)
 
 
+@pytest.mark.parametrize("text", ["", "\n\n", "---\nname: x\n---\n"])
+def test_a_source_without_instructions_is_refused_and_not_split(project, capsys, text):
+    main(["split", "handbook.md"])
+    (project / "handbook.md").write_text(text)
+    for command in (["split", "handbook.md"], ["split", "--check"]):
+        assert main(command) == 2 and "has no instructions to split" in capsys.readouterr().err
+
+
+def test_a_source_that_was_moved_keeps_its_size(project):
+    main(["split", "handbook.md", "--max", "400"])
+    before = {prompt.id for prompt in load(project / "prompts")}
+    (project / "docs").mkdir()
+    (project / "handbook.md").rename(project / "docs" / "handbook.md")
+    assert main(["split", "docs/handbook.md"]) == 0
+    assert {prompt.id for prompt in load(project / "prompts")} == before
+    assert main(["split", "--check"]) == 0
+
+
 def test_a_source_that_was_moved_keeps_its_prompts(project, capsys):
     main(["split", "handbook.md"])
     prompt = next((project / "prompts" / "handbook").glob("*.md"))

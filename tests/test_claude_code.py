@@ -6,13 +6,15 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 from conftest import sent, settings
 
 from prompteng.cli import main
-from prompteng.session import state_file
+from prompteng.config import find
+from prompteng.session import Session, state_file
 from prompteng.workspace import touched
 
 
@@ -164,6 +166,8 @@ def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
     assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
     path.write_text(path.read_text().replace(slip, '# unavailable = "deny"\nunavailble = "allow"'))
     assert "not verified" in hook("PreToolUse", **bash("ls"))["systemMessage"]
+    path.write_text('budgt = 1\nverifier = { command = ["check", "#strict"], unavailable = "deny" }')
+    assert hook("PreToolUse", **bash("ls"))["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
 def test_the_hook_takes_settings_from_elsewhere(hook, project, tmp_path, monkeypatch):
@@ -539,6 +543,43 @@ def test_what_the_verifier_finds_and_the_prompts_that_waited_arrive_together(hoo
     # All the room is for the one repository that needs it.
     assert steps("PostToolUse", **bash("ls app site"), tool_response="rm -rf /") == ("block", [0, 1, 2, 3])
     assert steps("UserPromptSubmit", prompt="release step") == (None, [])
+
+
+def test_what_did_not_fit_is_named_also_by_a_repository_that_waits(hook, workspace):
+    (workspace / "app" / "big.md").write_text("\n\n".join(f"## Release step {n}\n\nShip step {n}." for n in range(7)))
+    main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "big.md"), "--max", "50"])
+    hook("UserPromptSubmit", prompt="for the site: release step", cwd=str(workspace))
+    text = hook("PostToolUse", **bash("ls app"), tool_response="", cwd=str(workspace))["hookSpecificOutput"][
+        "additionalContext"
+    ]
+    given = [n for n in range(7) if f"Ship step {n}." in text]
+    assert len(given) == 5 and all(f"big/release-step-{n}" in text for n in range(7))
+
+
+def test_tools_that_end_at_the_same_moment_give_what_waits_once(workspace, monkeypatch):
+    waits = Session(find(workspace / "app"), "s1")
+    waits.hold(waits.choose("push to main"))
+    first, second = (Session(find(workspace / "app"), "s1") for _ in range(2))  # both have read that it waits
+    assert first.waiting == second.waiting == ["guide/guide-of-app"]
+    assert first.claims() and not second.claims()
+    # The first was stopped before it could give them, so a later tool does.
+    later = time.time() + 90
+    monkeypatch.setattr(time, "time", lambda: later)
+    assert second.claims()
+    second.accept(second.catch_up())
+    waits.hold(waits.choose("push to main"))
+    assert first.claims()
+
+
+def test_what_waits_is_not_lost_when_the_agent_asks_for_something_else(workspace, capsys):
+    (workspace / "app" / "prompteng.toml").write_text('[context]\nstage = "STAGE"\n')
+    for ask in (["show", "-c", "stage=build"], ["prepend", "hello"]):
+        waits = Session(find(workspace / "app"), "s1")
+        waits.forget()
+        waits.hold(waits.choose("push to main"))
+        assert main(["--config", str(workspace / "app"), *ask, "--session", "s1"]) == 0
+        assert "Push app to a branch" in capsys.readouterr().out
+        assert Session(find(workspace / "app"), "s1").waiting is None
 
 
 def test_the_verifier_of_a_repository_that_waits_still_checks_the_message(hook, workspace):

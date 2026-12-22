@@ -27,7 +27,9 @@ def _split(args: argparse.Namespace, config: settings.Config) -> int:
         name = args.name or re.sub(r"[\W_]+", "-", path.stem.lower()).strip("-")
         if not re.fullmatch(r"[\w-]+", name):
             raise LibraryError(f"{name!r} cannot name a folder; pass --name with letters, digits and hyphens")
-        return _split_one(args, config, held, name, source, args.max or held.get((name, source), SIZE))
+        # A file that was moved keeps the size that it was split with at its old place.
+        gone = (size for (folder, old), size in held.items() if folder == name and not (config.root / old).is_file())
+        return _split_one(args, config, held, name, source, args.max or held.get((name, source)) or next(gone, SIZE))
     if args.name or args.max or args.always:
         raise LibraryError("--name, --max and --always are for one file, so name it")
     if not held:
@@ -133,7 +135,7 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
         if args.id:
             raise LibraryError("give ids, or a context with -c, and not both")
         session = Session(config, args.session)
-        chosen = session.choose("", context=_changes(args, config))
+        chosen = session.catch_up(context=_changes(args, config))
         session.accept(chosen)
         if chosen.warning:
             print(chosen.warning, file=sys.stderr)

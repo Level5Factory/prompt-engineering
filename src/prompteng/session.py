@@ -17,6 +17,7 @@ from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from . import verifier
 from .choose import Chosen, choose
@@ -28,6 +29,7 @@ from .verifier import Decision
 
 _STAND_DOWN = 3  # failures in a row before the verifier is left alone for the session
 _AGAIN = 10  # messages after which what applies is given anew: a rewound conversation may have lost it unnoticed
+_CLAIM = 60  # seconds that a hook has for giving the agent what waits
 _UNUSED = 30 * 24 * 3600  # seconds after which a session's file is cleared away
 STOOD_DOWN = f"Not verified: the verifier failed {_STAND_DOWN} times in a row and is not asked again in this session."
 
@@ -343,18 +345,30 @@ class Session:
         The context changes at once. What that puts in or out of force is said together with the prompts.
         """
         self.accept(replace(chosen, used=(), before=()), sure=False)
-        self.waiting = [choice.prompt.id for choice in (*chosen.used, *chosen.before)]
+        self.waiting = [choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out)]
         self._keep({"waiting": self.waiting})
 
-    def catch_up(self, budget: int | None = None) -> Chosen:
+    def claims(self) -> bool:
+        """Whether it is this hook that gives what waits. Tools can end at the same moment, each with a hook."""
+        if not self._file:
+            return True
+        now, token = time.time(), uuid4().hex
+        self._keep({"claim": token, "at": now})
+        entries = [entry for entry in read_lines(self._file) if isinstance(entry, dict)]
+        last = max((index for index, entry in enumerate(entries) if "waiting" in entry), default=0)
+        # A hook that was stopped after its claim must not keep the prompts from the agent for good.
+        claims = [entry["claim"] for entry in entries[last:] if "claim" in entry and entry["at"] > now - _CLAIM]
+        return claims[:1] == [token]
+
+    def catch_up(self, budget: int | None = None, context: Context | None = None) -> Chosen:
         """What the agent needs now that it works here: what the last message brought in, and what applies anyway."""
-        return self.choose("", budget=budget, earlier=self.waiting or ())
+        return self.choose("", budget=budget, context=context, earlier=self.waiting or ())
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None
     ) -> tuple[Chosen, Decision]:
         """Choose the prompts for a message, check both, and put the prompts in force."""
-        chosen = self.choose(message, use=use, context=context)
+        chosen = self.choose(message, use=use, context=context, earlier=self.waiting or ())
         decision = self.check_message(message, chosen)
         if decision.action != "deny":  # else the agent never sees them
             self.accept(chosen)

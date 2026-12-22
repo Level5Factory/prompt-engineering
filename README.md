@@ -99,7 +99,7 @@ A prompt goes in front of a message when one of these holds:
 - it is marked `always`;
 - it is for the [context](docs/context.md) that the agent works in, such as `for = { stage = ["2.3"], role = ["Builder"] }`. One that is for another context stays out, whatever the message says;
 - one of its `when` phrases is in the message. Use this for words the prompt itself does not contain, such as `when = ["site is down"]`, or for a line that names the stage of the work, such as `when = ["ACTIVE_NODE: 2.3.1"]`;
-- it shares telling words with the message: two or more, or one that is in its title.
+- it shares telling words with the message: two or more, or one that is in its nearest heading or label.
 
 Those of the first two kinds should fit the budget together. When they do not, you are warned which one was left out.
 
@@ -178,7 +178,7 @@ For a named session, the prompts it was given, its context, a count of the verif
 
 ## Working on it
 
-`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). What this repository held before is in its history, at commit [`61382a2`](https://github.com/Level5Factory/prompt-engineering/tree/61382a2a3a49ba1843a9fceaa2e49df2f3f620a2).
+`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). How the tool works inside is in [the wiki](openwiki/quickstart.md). What this repository held before is in its history, at commit [`61382a2`](https://github.com/Level5Factory/prompt-engineering/tree/61382a2a3a49ba1843a9fceaa2e49df2f3f620a2).
 
 ## Licence
 

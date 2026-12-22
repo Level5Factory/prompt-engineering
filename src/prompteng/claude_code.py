@@ -247,7 +247,7 @@ class _Project:
         else:
             return {}
         reply = _answer(event, decision, payload, self.share)
-        if self.late:
+        if self.late and session.claims():
             self.chosen = session.catch_up(room)
             reply = _with_prompts(event, reply, self.chosen)
         return reply

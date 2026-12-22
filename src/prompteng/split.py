@@ -279,8 +279,10 @@ def _pieces(
     has_text = not section.children or any(line.strip() for line in lines[own : section.own_end])
     under_one_title = section.level == 0 and len(section.children) == 1 and not has_text
     if _size(lines, section.start, section.end) <= limit and not under_one_title and not section.divided:
-        blocks = _blocks(lines, fenced, section.start, section.end) if section.resumed else [(section.start, section.end)]
-        under = [_leads(lines, fenced, begun, start) for start, _ in blocks]
+        under: list[tuple[str, ...]] = [()]
+        if section.resumed:
+            blocks = _blocks(lines, fenced, section.start, section.end)
+            under = [_leads(lines, fenced, begun, start) for start, _ in blocks]
         if all(leads[: len(under[0])] == under[0] for leads in under):
             return [((*path, *under[0]), section.start, section.end, settings)]
     result = []
