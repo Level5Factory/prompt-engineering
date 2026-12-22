@@ -140,7 +140,8 @@ def test_the_message_itself_is_never_changed(said, capsys):
 def test_ways_name_elements_from_the_outermost_on(project):
     assert way("a/b[x=1/2][y=z]") == (("a", {}), ("b", {"x": "1/2", "y": "z"}))
     assert read("<x><note>deep refund</note></x> <delivery><note>note</note></delivery>", (NOTE,)).words == "note"
-    for wrong in ("", "/a", "a b", "a[b]", "a/[b=c]"):
+    assert way("""a[x="1 2"][y='z']""") == (("a", {"x": "1 2", "y": "z"}),)
+    for wrong in ("", "/a", "a b", "a[b]", "a/[b=c]", "a[b='c]"):
         assert way(wrong) is None
         (project / "prompteng.toml").write_text(f'[message]\nwords = ["{wrong}"]')
         with pytest.raises(ConfigError, match="words names elements"):

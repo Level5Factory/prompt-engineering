@@ -33,6 +33,7 @@ _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
+_WHICH = "prompteng could not find out which project this step is about: {}"
 _NO_PROMPTS = "prompteng failed after this step was checked, so it has no prompts: {}"
 
 
@@ -220,7 +221,7 @@ class _Project:
             elif payload.get("source") == "compact":
                 # It may work on for hours before the next message, so what always applies comes back now.
                 session.compacted()
-                self.chosen = session.choose("", budget=room - min(_CATALOGUE, room // 4))
+                self.chosen = session.catch_up(room - min(_CATALOGUE, room // 4))
                 again = render(self.chosen)
                 notes.insert(0, self.chosen.warning)
             listed = catalogue(session, room - len(gap) - len(again))
@@ -298,8 +299,12 @@ def answer(text: str, settings: Path | None = None) -> dict:
     below = not settings and places != [folder]
     projects = [_Project(payload, place, below, len(places)) for place in places]
     named: list[str] = []
+    lost = ""  # why it is not known which projects this is about, which keeps none of them from its answer
     if workspace and len(projects) > 1:
-        named = _turn_to(projects, workspace, payload)
+        try:
+            named = _turn_to(projects, workspace, payload)
+        except Exception as error:
+            lost = _WHICH.format(error)
     # Those that want the least go first, so that the room they leave goes to the others.
     left = _PROMPTS
     turns = sorted(projects, key=_Project.wants) if len(projects) > 1 else projects
@@ -316,7 +321,8 @@ def answer(text: str, settings: Path | None = None) -> dict:
             project.settle()
     if len(projects) == 1:
         return projects[0].reply
-    return _join({project.place.name: project.reply for project in projects})
+    reply = _join({project.place.name: project.reply for project in projects})
+    return reply | {"systemMessage": f"{lost} {reply.get('systemMessage', '')}".strip()} if lost else reply
 
 
 def _join(replies: dict[str, dict]) -> dict:

@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from conftest import sent, settings
 
+from prompteng.claude_code import answer
 from prompteng.cli import main
 from prompteng.config import find
 from prompteng.session import Session, state_file
@@ -518,6 +519,7 @@ def test_a_message_that_names_none_is_for_those_the_agent_works_in(told, hook, w
         ("cat {}/apple/x", "", []),
         ("ls", "app", ["app"]),
         ("ls {}", "", []),
+        ("cat ~\0 ~\ud800 app/x", "", ["app"]),
     ],
 )
 def test_in_which_repository_a_tool_was_used(workspace, command, cwd, names):
@@ -527,6 +529,34 @@ def test_in_which_repository_a_tool_was_used(workspace, command, cwd, names):
         {"tool_input": {"command": command.format(workspace)}, "cwd": str(workspace / cwd)}
     )
     assert used == names
+
+
+@pytest.mark.parametrize("name", ["~\0", "~\ud800", "\0/app", "\ud800"])
+def test_no_input_keeps_an_action_from_its_check(hook, workspace, name):
+    given = {"command": f"rm -rf {name}", "path": name}
+    reply = hook("PostToolUse", tool_name="Bash", tool_input=given, tool_response="", cwd=str(workspace))
+    assert reply["decision"] == "block"
+
+
+def test_a_fault_in_finding_the_repository_leaves_all_of_them_verified(workspace, monkeypatch):
+    def broken(*_):
+        raise RuntimeError("planted fault")
+
+    monkeypatch.setattr(Workspace, "works_in", broken)
+    monkeypatch.setattr(Workspace, "at_work", broken)
+    payload = {"session_id": "s1", "cwd": str(workspace), **bash("rm -rf app"), "prompt": "push app to main"}
+    reply = answer(json.dumps(payload | {"hook_event_name": "PostToolUse", "tool_response": ""}))
+    assert reply["decision"] == "block" and "planted fault" in reply["systemMessage"]
+    reply = answer(json.dumps(payload | {"hook_event_name": "UserPromptSubmit"}))
+    assert "Push app to" in str(reply["hookSpecificOutput"]) and "planted fault" in reply["systemMessage"]
+
+
+@pytest.mark.parametrize("field, texts", [("command", 1), ("content", 1), ("content", 40)])
+def test_a_long_input_takes_no_time(workspace, field, texts):
+    given = {f"{field}{n or ''}": " ".join(f"a/{n}" for n in range(200_000)) for n in range(texts)}
+    start = time.monotonic()
+    assert Workspace(workspace, {}).works_in({"tool_input": given, "cwd": str(workspace)}) == []
+    assert time.monotonic() - start < 1
 
 
 def test_a_message_that_is_held_back_does_not_change_where_the_agent_works(told, workspace):
@@ -595,6 +625,19 @@ def test_after_a_compaction_only_the_repository_at_work_gives_its_prompts_again(
     assert given("SessionStart", source="compact") == ["app"]
     assert given("PostToolUse", **bash("ls app"), tool_response="") == []
     assert given("PostToolUse", **bash("ls site"), tool_response="") == ["site"]
+
+
+def test_what_waited_and_came_with_a_lost_message_comes_again_after_a_compaction(hook, workspace):
+    (workspace / "app" / "paint.md").write_text("# Paint\n\nMix it twice.")
+    main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "paint.md")])
+
+    def brings(event, **fields):
+        return "Mix it twice." in str(hook(event, cwd=str(workspace), **fields))
+
+    assert not brings("UserPromptSubmit", prompt="for the site: paint it")
+    assert brings("UserPromptSubmit", prompt="now the same in app")  # interrupted at once
+    assert brings("SessionStart", source="compact")
+    assert not brings("UserPromptSubmit", prompt="now the same in app")
 
 
 @pytest.mark.parametrize(

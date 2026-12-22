@@ -14,19 +14,27 @@ from dataclasses import dataclass
 
 _ATTRIBUTE = r"""([\w:.-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?"""
 _TAG = re.compile(rf"<(/?)([A-Za-z][\w:.-]*)((?:\s+{_ATTRIBUTE})*)\s*(/?)>")
-_STEP = re.compile(r"([A-Za-z][\w:.-]*)((?:\[[\w:.-]+=[^\]]*\])*)")
+_WANTED = r"""\[([\w:.-]+)=(?:"([^"\]]*)"|'([^'\]]*)'|([^"'\]][^\]]*|))\]"""
+_STEP = re.compile(rf"([A-Za-z][\w:.-]*)((?:{_WANTED})*)")
 
 Step = tuple[str, dict[str, str]]  # the name of an element, and the attributes that it must have
 Way = tuple[Step, ...]  # from the outermost element to the one that is meant
 
 
 def way(text: str) -> Way | None:
-    """`delivery/note[from=owner]` as the elements it names, or None if it cannot be read."""
+    """`delivery/note[from=owner]` as the elements it names, or None if it cannot be read.
+
+    The value may stand in quotes.
+    """
     steps = re.split(r"/(?![^\[]*\])", text)
     found = [_STEP.fullmatch(step) for step in steps]
     if not all(found):
         return None
-    return tuple((each[1], dict(re.findall(r"\[([^=\]]+)=([^\]]*)\]", each[2]))) for each in found if each)
+    return tuple(
+        (each[1], {name: one or two or bare for name, one, two, bare in re.findall(_WANTED, each[2])})
+        for each in found
+        if each
+    )
 
 
 @dataclass(frozen=True)

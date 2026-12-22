@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Iterable
+from contextlib import suppress
 from pathlib import Path
 
 from .config import DEFAULT_LIBRARY, FILE, nearest
@@ -14,6 +15,8 @@ from .session import add_lines, clear_unused, read_lines, state_file
 TRUST = "PROMPTENG_TRUST"  # names the folders whose projects may run their verifiers in a session above them
 _QUOTED = re.compile(r"""["']([^"'\n]+)["']""")
 _BARE = re.compile(r"""[^\s"'`;|&(){}<>=,:]+""")
+_LONGEST_PATH = 4096  # a longer text is most likely what a file is to hold
+_LOOKED_AT = 20_000  # characters of a command: this runs at every action
 
 
 def _uses_prompteng(folder: Path) -> bool:
@@ -37,10 +40,14 @@ def touched(project: Path, text: str) -> bool:
     return bool(re.search(rf"(?<![\w-]){re.escape(project.name)}(?![\w-])", text, re.IGNORECASE))
 
 
-def _paths(text: str, folder: Path) -> list[Path]:
+def _paths(text: str, folder: Path) -> set[str]:
     """Every path that what a tool was given can mean, seen from the folder it ran in."""
-    texts = [text, *_QUOTED.findall(text), *_BARE.findall(text)]
-    return [Path(os.path.normpath(folder / os.path.expanduser(each)).lower()) for each in texts]
+    found = set()
+    for each in {text, *_QUOTED.findall(text), *_BARE.findall(text)}:
+        with suppress(ValueError):  # `~` and then what no user's name can hold
+            each = os.path.expanduser(each)
+        found.add(os.path.normpath(os.path.join(folder, each)).lower())
+    return found
 
 
 class Workspace:
@@ -110,30 +117,28 @@ class Workspace:
     def message(self, named: Iterable[str]) -> None:
         self._keep({"message": list(named)})
 
-    def _ways(self, place: Path) -> list[Path]:
+    def _ways(self, place: Path) -> set[str]:
         """How a path can name a project's folder: as the session's folder was given, and with its links followed."""
-        return [Path(str(way / place.name).lower()) for way in {self.folder, self._given}] + [
-            Path(str(place.resolve()).lower())
-        ]
+        return {str(way).lower() for way in (self.folder / place.name, self._given / place.name, place.resolve())}
 
     def works_in(self, payload: dict) -> list[str]:
         """The names of those that a tool was just used in: that it was given the name of, or the folder it ran in."""
         given = payload.get("tool_input")
         fields = given.items() if isinstance(given, dict) else ()
         folder = Path(payload.get("cwd") or self.folder)
-        # A text of several lines is most likely what a file is to hold, unless it is a command.
-        paths = [
-            path
-            for name, text in fields
-            if isinstance(text, str) and ("\n" not in text or name == "command")
-            for path in _paths(text, folder)
-        ]
-        names = [
-            place.name
-            for place in self.projects
-            if folder.resolve().is_relative_to(place.resolve())
-            or any(path.is_relative_to(way) for path in paths for way in self._ways(place))
-        ]
+        paths: set[str] = set()
+        for name, text in fields:
+            # A text of several lines is also most likely what a file is to hold, unless it is a command.
+            if isinstance(text, str) and (name == "command" or len(text) <= _LONGEST_PATH and "\n" not in text):
+                paths |= _paths(text[:_LOOKED_AT], folder)
+        names = []
+        for place in self.projects:
+            ways = self._ways(place)
+            inside = tuple(way + os.sep for way in ways)
+            if folder.resolve().is_relative_to(place.resolve()) or any(
+                path in ways or path.startswith(inside) for path in paths
+            ):
+                names.append(place.name)
         for name in names:
             if name not in self._now:
                 self._keep({"at": name})
