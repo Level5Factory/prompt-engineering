@@ -95,7 +95,8 @@ class Workspace:
 
     def at_work(self) -> list[str]:
         """The names of the projects that the agent works in, as far as that is known."""
-        return self._now or self._before
+        there = {place.name for place in self.projects}  # the agent can have removed one since
+        return [name for name in self._now if name in there] or [name for name in self._before if name in there]
 
     def message(self, named: Iterable[str]) -> None:
         self._keep({"message": list(named)})

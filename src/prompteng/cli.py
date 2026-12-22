@@ -136,7 +136,7 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
             raise LibraryError("give ids, or a context with -c, and not both")
         session = Session(config, args.session)
         chosen = session.catch_up(context=_changes(args, config))
-        session.accept(chosen)
+        session.accept(chosen, message=False)
         if chosen.warning:
             print(chosen.warning, file=sys.stderr)
         print(render(chosen) or "Nothing more applies in this context.")

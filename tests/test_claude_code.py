@@ -385,6 +385,14 @@ def test_a_state_folder_that_cannot_be_written_opens_nothing(hook, workspace, tm
     assert hook("PreToolUse", **bash("ls"), cwd=str(workspace / "plain")) == {}
 
 
+def test_an_old_state_file_that_cannot_be_cleared_away_opens_nothing(hook, workspace, tmp_path):
+    old = tmp_path / "state" / "prompteng" / "old.jsonl"
+    old.mkdir(parents=True)  # a folder cannot be removed as a file can
+    os.utime(old, (0, 0))
+    output = hook("PreToolUse", **bash("rm -rf /"), cwd=str(workspace))["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+
+
 def test_the_room_that_one_repository_leaves_goes_to_the_others(hook, workspace, monkeypatch):
     for name in ("app", "site", "third", "fourth", "fifth"):
         (workspace / name).mkdir(exist_ok=True)
@@ -447,6 +455,36 @@ def test_the_next_message_brings_what_an_earlier_one_was_about(hook, workspace):
     main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "paint.md")])
     assert "Mix it" not in str(hook("UserPromptSubmit", prompt="for the site: paint it", cwd=str(workspace)))
     assert "Mix it twice." in str(hook("UserPromptSubmit", prompt="now the same in app", cwd=str(workspace)))
+
+
+def test_what_waited_comes_again_if_the_message_that_brought_it_was_lost(hook, workspace):
+    (workspace / "app" / "paint.md").write_text("# Paint\n\nMix it twice.")
+    main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "paint.md")])
+
+    def brings(event, **fields):
+        return "Mix it twice." in str(hook(event, cwd=str(workspace), **fields))
+
+    assert not brings("UserPromptSubmit", prompt="for the site: paint it")
+    now = {"prompt": "now the same in app"}
+    assert [brings("UserPromptSubmit", **now) for _ in range(3)] == [True] * 3  # each one interrupted at once
+    assert not brings("UserPromptSubmit", prompt="and now the site")
+    assert brings("PostToolUse", **bash("ls app"), tool_response="")
+    assert not brings("UserPromptSubmit", **now)  # the agent worked on, so it has it
+
+
+def test_only_messages_count_towards_giving_everything_anew(told, workspace):
+    seen = []
+    for _ in range(8):
+        assert "app" not in told("UserPromptSubmit", prompt="push site to main")
+        seen += told("PostToolUse", **bash("ls app"), tool_response="")
+    assert seen == ["app"]
+
+
+def test_a_repository_that_was_removed_does_not_keep_the_others_silent(told, workspace):
+    shutil.copytree(workspace / "app", workspace / "shop")
+    assert told("UserPromptSubmit", prompt="push site to main") == ["site"]
+    shutil.rmtree(workspace / "site")
+    assert told("UserPromptSubmit", prompt="push to main") == ["app"]
 
 
 def test_a_message_that_names_none_is_for_those_the_agent_works_in(told, hook, workspace, monkeypatch):
@@ -571,6 +609,14 @@ def test_what_the_verifier_finds_and_the_prompts_that_waited_arrive_together(hoo
     # All the room is for the one repository that needs it.
     assert steps("PostToolUse", **bash("ls app site"), tool_response="rm -rf /") == ("block", [0, 1, 2, 3])
     assert steps("UserPromptSubmit", prompt="release step") == (None, [])
+
+
+def test_what_the_verifier_holds_stays_held_when_the_prompts_cannot_be_read(hook, workspace):
+    settings(workspace / "site", verifier=False)
+    hook("UserPromptSubmit", prompt="push site to main", cwd=str(workspace))
+    next((workspace / "app" / "prompts").rglob("*.md")).write_text("+++\ndamaged")
+    reply = hook("PostToolUse", **bash("rm -rf app/x"), tool_response="", cwd=str(workspace))
+    assert reply["decision"] == "block" and "planted" in reply["reason"] and "no front matter" in reply["systemMessage"]
 
 
 def test_what_did_not_fit_is_named_also_by_a_repository_that_waits(hook, workspace):

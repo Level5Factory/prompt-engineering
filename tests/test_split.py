@@ -414,6 +414,15 @@ def test_a_readme_that_explains_the_format_is_no_prompt(project):
     assert len(load(project / "prompts")) > 1
 
 
+@pytest.mark.parametrize("first", ["++", "<<<<<<< HEAD\n+++", "id: x\n"])
+def test_a_prompt_whose_first_line_is_damaged_is_not_passed_over(project, first):
+    main(["split", "handbook.md"])
+    path = next((project / "prompts").rglob("*.md"))
+    path.write_text(path.read_text().replace("+++", first, 1))
+    with pytest.raises(LibraryError, match="no front matter"):
+        load(project / "prompts")
+
+
 def test_a_phrase_without_a_letter_or_digit_is_refused(project, capsys):
     (project / "x.md").write_text('<!-- prompt: when="🚀" -->\n# Ship\n\nShip it.')
     assert main(["split", "x.md"]) == 2 and "no letter or digit" in capsys.readouterr().err

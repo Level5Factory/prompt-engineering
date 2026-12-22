@@ -68,8 +68,9 @@ def read_lines(file: Path) -> list[Any]:
 
 def clear_unused() -> None:
     for file in _state_folder().glob("*.jsonl"):
-        if file.stat().st_mtime < time.time() - _UNUSED:
-            file.unlink(missing_ok=True)
+        with suppress(OSError):  # another session clears it at this moment, or the folder is closed to us
+            if file.stat().st_mtime < time.time() - _UNUSED:
+                file.unlink(missing_ok=True)
 
 
 def _command(config: Config, name: str) -> tuple[str, str]:
@@ -133,6 +134,7 @@ class Session:
         self._messages = 0  # since what applies was last given anew
         self._begun = False  # whether there was a message at all
         self.waiting: list[str] | None = None  # what messages brought in, while the agent does not have it
+        self._waited: list[str] = []  # what did so until the last message, if that one may be lost
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
@@ -151,6 +153,7 @@ class Session:
                     # The file can be of an earlier version, which did not know all of these.
                     self._unsure, self._unsaid = set(entry.get("unsure", ())), set(entry.get("unsaid", ()))
                     self._moved, self.waiting = entry.get("moved", False), None
+                    self._waited = entry.get("waited", [])
                 elif "waiting" in entry:
                     self.waiting = entry["waiting"]
                 elif "arrived" in entry:
@@ -202,7 +205,7 @@ class Session:
     def _settle(self) -> None:
         self._unsure.clear()
         self._unsaid.clear()
-        self._moved = False
+        self._moved, self._waited = False, []
 
     def _drop_unsure(self) -> None:
         for name in self._unsure:
@@ -232,7 +235,7 @@ class Session:
 
     def arrived(self) -> None:
         """The agent works on, so what was given for its last message has reached it. What still waits has not."""
-        if self.waiting is None and (self._unsure or self._unsaid or self._moved):
+        if self.waiting is None and (self._unsure or self._unsaid or self._moved or self._waited):
             self._settle()
             self._keep({"arrived": True})
 
@@ -311,15 +314,16 @@ class Session:
         }
         return self._ask("message", list(prompts.values()), chosen.context, role="user", text=message)
 
-    def accept(self, chosen: Chosen, sure: bool = True) -> None:
+    def accept(self, chosen: Chosen, sure: bool = True, message: bool = True) -> None:
         """The agent gets these prompts, and works in their context from now on.
 
         Without `sure` they count as given only once it has `arrived`, and come again with the next message if not.
         The context changes all the same, as the message may also have been interrupted after the agent had it, and
         the person did say it. So the next message says again what that put in or out of force. A prompt that only the
         words of a lost message brought in stays in force, so the verifier is at most too strict.
+        Without `message` they come between two messages.
         """
-        until_now = {entry["id"] for entry in self.in_force}
+        until_now, waited = {entry["id"] for entry in self.in_force}, self._owed()
         if self._messages >= _AGAIN:
             self.compacted()
         elif self._unsure:
@@ -330,28 +334,33 @@ class Session:
             self._enter(chosen.context)
             self._keep({"context": new})
         self.give(choice.prompt for choice in (*chosen.used, *chosen.before))
-        self._messages, self._begun, self.waiting = self._messages + 1, True, None
+        self._messages, self._begun, self.waiting = self._messages + message, True, None
         if sure:
             self._settle()
         else:
             self._unsure = {choice.prompt.id for choice in chosen.used}
             self._unsaid |= until_now ^ {entry["id"] for entry in self.in_force}
             self._moved |= bool(new)
-        unsure, unsaid = sorted(self._unsure), sorted(self._unsaid)
-        self._keep({"messages": self._messages, "unsure": unsure, "unsaid": unsaid, "moved": self._moved})
+            self._waited = waited
+        state = {"unsure": sorted(self._unsure), "unsaid": sorted(self._unsaid)}
+        self._keep({"messages": self._messages, **state, "moved": self._moved, "waited": self._waited})
 
     def hold(self, chosen: Chosen) -> None:
         """Keep what a message brought in until the agent works in this project, and tell it nothing yet.
 
         The context changes at once. What that puts in or out of force is said together with the prompts.
         """
-        earlier = self.waiting or ()
+        earlier = self._owed()
         self.accept(replace(chosen, used=(), before=()), sure=False)
         self._wait([choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out)], earlier)
 
     def _wait(self, *names: Iterable[str]) -> None:
         self.waiting = list(dict.fromkeys(chain(*names)))
         self._keep({"waiting": self.waiting})
+
+    def _owed(self) -> list[str]:
+        """What earlier messages brought in and the agent does not have, as far as that can be known."""
+        return list(dict.fromkeys([*self._waited, *(self.waiting or ())]))
 
     def claims(self) -> bool:
         """Whether it is this hook that gives what waits. Tools can end at the same moment, each with a hook."""
@@ -367,11 +376,11 @@ class Session:
 
     def catch_up(self, budget: int | None = None, context: Context | None = None) -> Chosen:
         """What the agent needs now that it works here: what the last messages brought in, and what applies anyway."""
-        return self.choose("", budget=budget, context=context, earlier=self.waiting or ())
+        return self.choose("", budget=budget, context=context, earlier=self._owed())
 
     def for_message(self, message: str, budget: int) -> Chosen:
         """The prompts for a message to this project: its own, and then what earlier ones brought in and still waits."""
-        return self.choose(message, budget=budget, earlier=self.waiting or ())
+        return self.choose(message, budget=budget, earlier=self._owed())
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None

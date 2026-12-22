@@ -118,8 +118,8 @@ def _start(path: Path) -> str:
 
 def is_prompt(path: Path) -> bool:
     """Whether a file is meant as a prompt, even a damaged one. A README beside them is not."""
-    start = _start(path).lstrip()
-    return start.startswith("+++") or bool(re.match(r"(id|title|when|always|source|lines|digest) = ", start))
+    top = _start(path).lstrip().splitlines()[:3]  # a merge can put a line of its own above the first one
+    return any(re.match(r"\+\+\+|(id|title|when|always|source|lines|digest) = ", line) for line in top)
 
 
 def holds_prompts(folder: Path) -> bool:

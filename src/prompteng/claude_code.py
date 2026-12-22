@@ -155,8 +155,9 @@ class _Project:
         note = _FAILED.format(error)
         if self.deny or isinstance(error, ConfigError) and error.deny:
             self.reply = _answer(self.event, Decision("deny", verified=False, note=note), self.payload, self.share)
-        else:
-            self.reply = {"systemMessage": note}
+        else:  # what the verifier has held back before the fault stays held
+            held = {name: self.reply[name] for name in ("decision", "reason") if name in self.reply}
+            self.reply = held | {"systemMessage": note}
 
     def wants(self) -> int:
         """How many characters it would add to the context if there were no other project."""
@@ -195,7 +196,8 @@ class _Project:
                 self.session.hold(self.chosen)
             elif self.session and self.chosen:
                 # Another plugin can still hold the message back, and no hook tells of that.
-                self.session.accept(self.chosen, sure=self.event != "UserPromptSubmit")
+                message = self.event == "UserPromptSubmit"
+                self.session.accept(self.chosen, sure=not message, message=message)
         except Exception as error:
             self._fail(error)
 
@@ -246,7 +248,7 @@ class _Project:
             decision = session.after_response(payload.get("last_assistant_message") or "")
         else:
             return {}
-        reply = _answer(event, decision, payload, self.share)
+        self.reply = reply = _answer(event, decision, payload, self.share)
         if self.late and session.claims():
             self.chosen = session.catch_up(room)
             reply = _with_prompts(event, reply, self.chosen)
