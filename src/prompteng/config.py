@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
+
+from .context import NAME
 
 FILE = "prompteng.toml"
 DEFAULT_LIBRARY = "prompts"
@@ -27,6 +29,8 @@ class Config:
     verifier: tuple[str, ...] = ()  # the command; empty when none is configured
     timeout: float = 2.0
     unavailable: str = "allow"  # what a verifier that gives no answer means: "allow" or "deny"
+    contexts: dict[str, str] = field(default_factory=dict)  # each with the line in a message that gives it
+    within: dict[str, tuple[str, ...]] = field(default_factory=dict)  # those that end when one of these changes
     given: str = ""  # what `--config` needs to find this project again from another folder
     project: str = ""  # the project's name, in a session that holds several
 
@@ -72,6 +76,7 @@ def _parse(path: Path, text: str) -> Config:
     command = _take(verifier, "command", list, [], f"{where} [verifier]")
     timeout = _take(verifier, "timeout", (int, float), Config.timeout, f"{where} [verifier]")
     unavailable = _take(verifier, "unavailable", str, Config.unavailable, f"{where} [verifier]")
+    named = _take(table, "context", dict, {}, where)
     if unknown := [*table, *(f"verifier.{name}" for name in verifier)]:
         raise ConfigError(f"{where}: unknown setting {', '.join(unknown)}")
     folders = [library] if isinstance(library, str) else library
@@ -85,9 +90,37 @@ def _parse(path: Path, text: str) -> Config:
         raise ConfigError(f'{where} [verifier]: unavailable must be "allow" or "deny"')
     if unavailable == "deny" and not command:
         raise ConfigError(f'{where} [verifier]: unavailable = "deny" needs a command')
+    contexts: dict[str, str] = {}
+    within: dict[str, tuple[str, ...]] = {}
+    for name, value in named.items():
+        if not NAME.fullmatch(name) or not isinstance(value, str | dict):
+            raise ConfigError(f'{where} [context]: {name} cannot be used; write it as in stage = "STAGE"')
+        each = dict(value) if isinstance(value, dict) else {"label": value}
+        contexts[name] = _take(each, "label", str, "", f"{where} [context] {name}")
+        outer = _take(each, "within", (str, list), [], f"{where} [context] {name}")
+        within[name] = (outer,) if isinstance(outer, str) else tuple(outer)
+        if each or not all(isinstance(other, str) and other in named and other != name for other in within[name]):
+            raise ConfigError(
+                f"{where} [context]: {name} cannot be used; it takes a label, and within, which names others from here"
+            )
+    labels = [label.lower() for label in contexts.values() if label]
+    if wrong := [label for label in labels if label != label.strip() or ":" in label or labels.count(label) > 1]:
+        raise ConfigError(
+            f"{where} [context]: no line can give {wrong[0]!r}; each label is for one name, and has no colon"
+        )
     root = path.resolve().parent
     libraries = tuple(root / folder for folder in folders)
-    return Config(root, libraries, budget, limit, tuple(command), float(timeout), unavailable)
+    return Config(
+        root,
+        libraries,
+        budget,
+        limit,
+        tuple(command),
+        float(timeout),
+        unavailable,
+        contexts=contexts,
+        within=within,
+    )
 
 
 def nearest(start: Path) -> Path | None:

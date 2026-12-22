@@ -29,7 +29,9 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
    prompteng prepend 'open a pull request for this fix'
    ```
 
-   If a prompt is missing, add words to its `when` list, such as `when = ["ship it"]`. A later split keeps them.
+   If a prompt is missing, add words to its `when` list, such as `when = ["ship it"]`. A later split keeps them, unless the file has [settings above its headings](context.md). Then add the words there.
+
+   If a part of the file is only for one stage of the work, one role or one kind of situation, [say so above its heading](context.md).
 
 4. **Tell agents that have no plugin.** Add this to `AGENTS.md`, with your commit:
 
@@ -48,6 +50,8 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
    ```sh
    uvx --from git+https://github.com/Level5Factory/prompt-engineering@COMMIT prompteng split docs/agent-guide.md --check
    ```
+
+An agent gets each prompt once in a session, and the ones that apply again after a compaction and after ten messages. If you rewind a conversation, run `/compact`, because [no hook tells of it](../README.md#claude-code).
 
 Then turn on the [Claude Code plugin](../README.md#claude-code), once for each person or account and not for each repository.
 
@@ -71,6 +75,8 @@ Keep the rules that several repositories have in common in one of them, split th
 ```toml
 library = ["prompts", "shared/prompts"]
 ```
+
+If shared prompts are [for a stage, a role or another context](context.md), name it in your own `[context]` too. Until then you are told so, and those prompts come only by a `when` phrase or by `always`.
 
 `split` writes to the first folder only. If a shared folder has no prompts, because the submodule was not fetched, the session says so at its start. The name of the split file starts each id, so two files called `agents.md` need different names: `prompteng split agents.md --name shared-agents`.
 

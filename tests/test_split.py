@@ -232,6 +232,19 @@ def test_moving_a_hand_edit_to_the_source_settles_it(project):
     assert "under 60" in commits.read_text()
 
 
+def test_a_setting_that_goes_with_its_text_is_told_even_when_the_next_one_has_the_same(project, capsys):
+    source = project / "rules.md"
+    source.write_text("# A\n\n## Rules\n\nStyle.\n\n# B\n\n## Rules\n\nSafety.\n")
+    main(["split", "rules.md", "--max", "10"])
+    for file in (project / "prompts" / "rules").glob("rules*.md"):
+        file.write_text(file.read_text().replace("always = false", "always = true"))
+    source.write_text("# B\n\n## Rules\n\nSafety.\n")
+    capsys.readouterr()
+    main(["split", "rules.md", "--max", "10"])
+    assert [prompt.body for prompt in load(project / "prompts") if prompt.always] == ["## Rules\n\nSafety."]
+    assert "set by hand in rules/rules is not kept: always. Now: its text is gone\n" in capsys.readouterr().out
+
+
 def test_settings_follow_their_text_when_ids_move_on(project, capsys):
     source = project / "rules.md"
     source.write_text("# A\n\n## Rules\n\nStyle.\n\n# B\n\n## Rules\n\nSafety.\n")
@@ -244,7 +257,7 @@ def test_settings_follow_their_text_when_ids_move_on(project, capsys):
     assert [prompt.body for prompt in load(project / "prompts") if prompt.always] == ["## Rules\n\nSafety."]
     source.write_text("# A\n\n## Rules\n\nStyle.\n")
     main(["split", "rules.md", "--max", "10"])
-    assert "rules/rules-3 is gone, and with it when = [], always = True" in capsys.readouterr().out
+    assert "set by hand in rules/rules-3 is not kept: always. Now: its text is gone\n" in capsys.readouterr().out
 
 
 def test_twins_keep_their_own_settings_and_nothing_moves_without_a_change(project):

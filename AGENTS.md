@@ -1,6 +1,8 @@
 # prompteng: the rules for agents and contributors working here
 
 - **Light.** The tool needs only Python's standard library. The MCP server alone uses a package, as an extra. There is no language model and no network.
+- **General.** The tool knows nothing about any one use. What a stage, a role or a kind of prompt is, each project says in its own settings and texts. Use cases go in `examples/`.
+- **Few tokens.** What an agent reads is as short as it can be: only what applies, and only once.
 - **Faithful.** Splitting never rewords or drops a line, and prepending never changes the message.
 - **Nothing unverified looks verified.** A verifier that is missing or fails is always reported.
 - **No checks of our own.** What is allowed is the verifier's business. A rule about content belongs in an agent-verifier pack.
