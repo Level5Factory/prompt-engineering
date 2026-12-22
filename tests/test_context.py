@@ -212,6 +212,7 @@ def test_the_values_that_there_are_take_no_more_room_than_they_need():
         'stage = { within = "role" }',
         'stage = { within = "stage" }',
         'stage = { label = "S", inside = "role" }',
+        'stage = { within = [["role"]] }',
     ],
 )
 def test_a_context_that_cannot_be_used_is_refused(playbook, line):
@@ -399,6 +400,29 @@ def test_a_new_stage_keeps_the_role_and_an_empty_value_ends_one(session, playboo
     assert "No longer applies: playbook/a-test-fails." in render(chosen)
     assert '<prompts context="stage=review role=builder">' in render(chosen)
     assert Session(find(playbook), "s1").context == {"stage": ("review",), "role": ("builder",), "situation": ()}
+
+
+@pytest.mark.parametrize("labels", ['stage = "S"\nrole = "s"', 'stage = "S:"', 'stage = " S"'])
+def test_a_label_that_no_line_can_give_is_refused(playbook, labels):
+    (playbook / "prompteng.toml").write_text(f"[context]\n{labels}\n")
+    with pytest.raises(ConfigError, match="no line can give"):
+        find(playbook)
+
+
+def test_names_without_a_label_do_not_get_in_the_way_of_each_other(playbook):
+    (playbook / "prompteng.toml").write_text('[context]\nstage = ""\nrole = ""\n')
+    assert find(playbook).contexts == {"stage": "", "role": ""}
+
+
+def test_a_name_that_is_given_twice_has_both_values(playbook, capsys):
+    source = "# Guide\n\n<!-- prompt: role=builder role=reviewer,builder kind=guardrail -->\n## One\n\nText.\n"
+    assert dict(split(playbook, source)["one"].where) == {"role": ("builder", "reviewer")}
+    labels = {"role": "ROLE"}
+    assert from_message("ROLE: builder\nROLE: reviewer\n\nGo.", labels) == {"role": ("builder", "reviewer")}
+    capsys.readouterr()
+    for twice in "kind=guardrail kind=check", "rule=a/b rule=a/c":
+        (playbook / "guide.md").write_text(source.replace("kind=guardrail", twice))
+        assert main(["split", "guide.md"]) == 2 and "a section has one " in capsys.readouterr().err
 
 
 def test_a_situation_ends_with_the_stage_it_was_in_and_not_when_that_is_only_said_again(session, playbook):

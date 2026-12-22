@@ -31,7 +31,7 @@ Put one comment right above a heading of your guide:
 | Setting | Meaning |
 | --- | --- |
 | `stage=2.3` | For this stage and everything below it, such as 2.3.1, and for no other |
-| `role=builder,reviewer` | For either of them. With several names, all have to fit |
+| `role=builder,reviewer` | For either of them, as with `role=builder role=reviewer`. With several names, all have to fit |
 | `always` | With the first message, whatever it says. Next to a context: also while that context is not known |
 | `when="ship it"` | When a message says this. Can be repeated. Next to a context: also while that context is not known |
 | `kind=guardrail` | A word of your own that tells the agent and the verifier what sort of text this is |

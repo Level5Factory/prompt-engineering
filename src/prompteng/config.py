@@ -99,10 +99,15 @@ def _parse(path: Path, text: str) -> Config:
         contexts[name] = _take(each, "label", str, "", f"{where} [context] {name}")
         outer = _take(each, "within", (str, list), [], f"{where} [context] {name}")
         within[name] = (outer,) if isinstance(outer, str) else tuple(outer)
-        if each or not all(other in named and other != name for other in within[name]):
+        if each or not all(isinstance(other, str) and other in named and other != name for other in within[name]):
             raise ConfigError(
                 f"{where} [context]: {name} cannot be used; it takes a label, and within, which names others from here"
             )
+    labels = [label.lower() for label in contexts.values() if label]
+    if wrong := [label for label in labels if label != label.strip() or ":" in label or labels.count(label) > 1]:
+        raise ConfigError(
+            f"{where} [context]: no line can give {wrong[0]!r}; each label is for one name, and has no colon"
+        )
     root = path.resolve().parent
     libraries = tuple(root / folder for folder in folders)
     return Config(

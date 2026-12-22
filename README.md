@@ -61,6 +61,7 @@ The plugin runs `python3`, which has to be 3.11 or later, and takes about 0.1 s 
 - A hook cannot change what was typed, so Claude Code receives the prompts beside the message rather than inside it.
 - At the start of a session the agent gets the list of prompts, so that it can read one that the words of a message did not bring in, and the values of each context.
 - After the conversation was compacted, the prompts that always apply and those for the context are given again at once.
+- Claude Code's [documentation](https://code.claude.com/docs/en/hooks) names no hook for a conversation that you rewind. The agent has then lost the prompts given after that point, and prompteng counts them as given. Run `/compact` after a rewind, and what applies is given again.
 - A session can run in a folder above several repositories, as cloud sessions do. Then each one that was there when the session began gives its prompts, and the strictest verifier decides. A verifier is a command from its repository, so it runs in such a session only after you approve it: set `PROMPTENG_TRUST` to the folder of that repository, or to the one that holds them all. A repository that is fetched later stays out of it, unless you name its own folder. Until then its `unavailable` setting applies, as for one that gives no answer.
 - An allowed action still goes through your usual permissions. The verifier can hold an action back, and never approves one for you.
 - A response that the verifier denies goes back to the agent once. If it is denied again, the turn ends and you see why.

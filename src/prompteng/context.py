@@ -32,6 +32,11 @@ def _values(text: str) -> Values:
     return tuple(dict.fromkeys(part.strip() for part in text.split(",") if part.strip()))
 
 
+def _more(values: Values, text: str) -> Values:
+    """A name that is given twice has all of these values, as with `-c`."""
+    return tuple(dict.fromkeys((*values, *_values(text))))
+
+
 def _named(name: str, names: Iterable[str]) -> str:
     if name in names:
         return name
@@ -64,7 +69,7 @@ def from_message(message: str, labels: Mapping[str, str]) -> Context:
             # What follows the value is for people: "2.3.1 - Implementation", "Builder (lead)".
             # A whole task written on that line would come back in front of every message, so it is cut.
             value = re.split(r"\s[-–—]\s", re.sub(r"\([^()]*\)", "", text), maxsplit=1)[0]
-            found[name] = _values(clip(value.strip(), LONGEST))
+            found[name] = _more(found.get(name, ()), clip(value.strip(), LONGEST))
     return found
 
 
@@ -163,9 +168,11 @@ def read_settings(text: str, names: Iterable[str]) -> Settings:
         elif not equals or not _values(value):
             raise ContextError(f"{part!r} is not a setting; write NAME=VALUE, or always")
         elif name in words:
+            if words[name]:
+                raise ContextError(f"{part!r}: a section has one {name}, and this one is {words[name]!r} already")
             words[name] = value
         elif name == "when":
             when.append(value)
         else:
-            where[_named(name, names)] = _values(value)
+            where[_named(name, names)] = _more(where.get(name, ()), value)
     return Settings(tuple(where.items()), words["kind"], words["rule"], tuple(when), always)
