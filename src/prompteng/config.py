@@ -65,7 +65,7 @@ def read(path: Path) -> Config:
         return _parse(path, text)
     except ConfigError as error:
         # A slip anywhere in the file must not turn "deny" into "allow".
-        error.deny = bool(re.search(r"""^[ \t]*[^#\s].*=\s*["']*deny\b""", text, re.MULTILINE))
+        error.deny = bool(re.search(r"""^[ \t]*[^#\s].*=\s*["']*deny""", text, re.MULTILINE))
         raise
 
 

@@ -176,8 +176,7 @@ def choose(
         found = [Choice(by_id[name], ASKED) for name in asked if name not in taken]
     else:
         words = _words(message)
-        found = [Choice(by_id[name], _EARLIER) for name in earlier if name in by_id and name not in taken]
-        taken |= {choice.prompt.id for choice in found}
+        found = []
         # Where a context has ended, a phrase can still say that there is a new one.
         said = {name: values for name, values in context.items() if values}
         for prompt in prompts:
@@ -188,6 +187,8 @@ def choose(
         # Out of its context a prompt can mislead, so there it takes a phrase and not only shared words.
         anywhere = [prompt for prompt in prompts if not prompt.where and prompt.id not in taken]
         found += [choice for choice in _by_words(anywhere, message, least) if choice.prompt.id not in by_phrase]
+        taken |= {choice.prompt.id for choice in found}
+        found += [Choice(by_id[name], _EARLIER) for name in earlier if name in by_id and name not in taken]
     used: list[Choice] = []
     left_out: list[Choice] = []
     before: list[Choice] = []

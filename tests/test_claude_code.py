@@ -158,7 +158,7 @@ def test_a_slip_in_the_settings_does_not_open_what_they_close(hook, project, una
         assert "not verified" in reply["systemMessage"]
 
 
-@pytest.mark.parametrize("slip", ["unavailable = deny", 'unavailble = "deny"', "unavailable = 'deny"])
+@pytest.mark.parametrize("slip", ["unavailable = deny", 'unavailble = "deny"', "unavailable = 'deny", 'unavailable = "denyy"'])
 def test_a_slip_in_the_very_line_that_closes_opens_nothing(hook, project, slip):
     settings(project, unavailable="deny")
     path = project / "prompteng.toml"
@@ -433,6 +433,22 @@ def test_only_the_repository_that_a_message_names_gives_its_prompts(told, worksp
     assert told("PostToolUse", **bash("cat app/x"), tool_response="") == []
 
 
+@pytest.mark.parametrize("later", [["now the same in app"], ["go on"], ["thanks", "and site?", "now app"]])
+def test_what_waits_is_kept_until_the_agent_works_there(told, workspace, later):
+    assert told("UserPromptSubmit", prompt="push site to main") == ["site"]
+    assert told("PostToolUse", **bash("ls site"), tool_response="") == []
+    seen = [told("UserPromptSubmit", prompt=message) for message in later]
+    seen.append(told("PostToolUse", **bash("ls app"), tool_response=""))
+    assert [each for each in seen if each] == [["app"]]
+
+
+def test_the_next_message_brings_what_an_earlier_one_was_about(hook, workspace):
+    (workspace / "app" / "paint.md").write_text("# Paint\n\nMix it twice.")
+    main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "paint.md")])
+    assert "Mix it" not in str(hook("UserPromptSubmit", prompt="for the site: paint it", cwd=str(workspace)))
+    assert "Mix it twice." in str(hook("UserPromptSubmit", prompt="now the same in app", cwd=str(workspace)))
+
+
 def test_a_message_that_names_none_is_for_those_the_agent_works_in(told, hook, workspace, monkeypatch):
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(workspace))  # as Claude Code does, wherever the agent goes
     everywhere = {"prompt": "push to main"}
@@ -573,6 +589,8 @@ def test_tools_that_end_at_the_same_moment_give_what_waits_once(workspace, monke
 
 def test_what_waits_is_not_lost_when_the_agent_asks_for_something_else(workspace, capsys):
     (workspace / "app" / "prompteng.toml").write_text('[context]\nstage = "STAGE"\n')
+    (workspace / "app" / "tone.md").write_text("# Tone\n\nWrite plainly.")
+    main(["--config", str(workspace / "app"), "split", str(workspace / "app" / "tone.md")])
     for ask in (["show", "-c", "stage=build"], ["prepend", "hello"]):
         waits = Session(find(workspace / "app"), "s1")
         waits.forget()
@@ -580,6 +598,12 @@ def test_what_waits_is_not_lost_when_the_agent_asks_for_something_else(workspace
         assert main(["--config", str(workspace / "app"), *ask, "--session", "s1"]) == 0
         assert "Push app to a branch" in capsys.readouterr().out
         assert Session(find(workspace / "app"), "s1").waiting is None
+    waits.hold(waits.choose("push to main"))
+    main(["--config", str(workspace / "app"), "prepend", "x", "--use", "tone/tone", "--session", "s1"])
+    assert "Write plainly" in capsys.readouterr().out
+    assert Session(find(workspace / "app"), "s1").waiting == ["guide/guide-of-app"]
+    main(["--config", str(workspace / "app"), "prepend", "x", "--use", "guide/guide-of-app", "--session", "s1"])
+    assert Session(find(workspace / "app"), "s1").waiting == []
 
 
 def test_the_verifier_of_a_repository_that_waits_still_checks_the_message(hook, workspace):

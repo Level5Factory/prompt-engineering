@@ -82,6 +82,13 @@ def test_what_goes_wrong_after_a_denial_does_not_undo_it(project, session, more)
         assert (decision.action, decision.verified) == (action, whole)
 
 
+def test_the_strictest_of_several_answers_holds(project, session):
+    for said, action in ((("ask", "deny"), "deny"), (("allow", "ask"), "ask"), (("deny", "allow"), "deny")):
+        lines = "; ".join(f"print({json.dumps({'decision': each})!r})" for each in said)
+        (project / "verifier.py").write_text(lines)
+        assert Session(find(project), "s1").after_response("x").action == action
+
+
 def test_a_failure_that_ends_late_does_not_undo_an_answer(project, session):
     for _ in range(2):
         Session(find(project), "s1").after_response("crash")

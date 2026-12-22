@@ -54,16 +54,19 @@ class Unavailable(Exception):
 
 
 def _held(text: str) -> dict | None:
-    """An answer that holds a step back, among other text such as the lines of a log."""
+    """The strictest answer that holds a step back, among other text such as the lines of a log."""
+    held = None
     at = text.find("{")
     while at >= 0:
         end = at + 1
         with suppress(ValueError):
             value, end = json.JSONDecoder().raw_decode(text, at)
-            if value.get("decision") in ("ask", "deny"):
+            if value.get("decision") == "deny":
                 return value
+            if value.get("decision") == "ask":
+                held = held or value
         at = text.find("{", end)
-    return None
+    return held
 
 
 def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> Decision:

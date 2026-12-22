@@ -15,6 +15,7 @@ import time
 from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import replace
+from itertools import chain
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -131,7 +132,7 @@ class Session:
         self._moved = False
         self._messages = 0  # since what applies was last given anew
         self._begun = False  # whether there was a message at all
-        self.waiting: list[str] | None = None  # what the last message brought in, while the agent does not have it
+        self.waiting: list[str] | None = None  # what messages brought in, while the agent does not have it
         self.failures = 0
         # One session can hold several projects, each with its own prompts and verifier.
         self._file = state_file(name, str(config.root)) if name and keep else None
@@ -344,8 +345,12 @@ class Session:
 
         The context changes at once. What that puts in or out of force is said together with the prompts.
         """
+        earlier = self.waiting or ()
         self.accept(replace(chosen, used=(), before=()), sure=False)
-        self.waiting = [choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out)]
+        self._wait([choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out)], earlier)
+
+    def _wait(self, *names: Iterable[str]) -> None:
+        self.waiting = list(dict.fromkeys(chain(*names)))
         self._keep({"waiting": self.waiting})
 
     def claims(self) -> bool:
@@ -361,17 +366,25 @@ class Session:
         return claims[:1] == [token]
 
     def catch_up(self, budget: int | None = None, context: Context | None = None) -> Chosen:
-        """What the agent needs now that it works here: what the last message brought in, and what applies anyway."""
+        """What the agent needs now that it works here: what the last messages brought in, and what applies anyway."""
         return self.choose("", budget=budget, context=context, earlier=self.waiting or ())
+
+    def for_message(self, message: str, budget: int) -> Chosen:
+        """The prompts for a message to this project: its own, and then what earlier ones brought in and still waits."""
+        return self.choose(message, budget=budget, earlier=self.waiting or ())
 
     def before_response(
         self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None
     ) -> tuple[Chosen, Decision]:
         """Choose the prompts for a message, check both, and put the prompts in force."""
-        chosen = self.choose(message, use=use, context=context, earlier=self.waiting or ())
+        waiting = self.waiting
+        chosen = self.choose(message, use=use, context=context, earlier=waiting or ())
         decision = self.check_message(message, chosen)
         if decision.action != "deny":  # else the agent never sees them
             self.accept(chosen)
+            if use is not None and waiting:  # the agent asked for others by name
+                given = {choice.prompt.id for choice in chosen.used}
+                self._wait(name for name in waiting if name not in given)
         return chosen, decision
 
     def after_response(self, text: str) -> Decision:

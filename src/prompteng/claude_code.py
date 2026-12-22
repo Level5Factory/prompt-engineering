@@ -162,7 +162,7 @@ class _Project:
         """How many characters it would add to the context if there were no other project."""
         with suppress(Exception):  # it is told when the project answers
             if self.event == "UserPromptSubmit" and not self.aside:
-                return len(render(self._open().choose(self.payload.get("prompt", ""), budget=_PROMPTS)))
+                return len(render(self._open().for_message(self.payload.get("prompt", ""), _PROMPTS)))
             if self.late:
                 return len(render(self._open().catch_up(_PROMPTS)))
             if self.event == "SessionStart":
@@ -222,7 +222,7 @@ class _Project:
             return reply | ({"systemMessage": " ".join(filter(None, notes))} if any(notes) else {})
         if event == "UserPromptSubmit":
             message = payload.get("prompt", "")
-            chosen = session.choose(message, budget=_PROMPTS if self.aside else room)
+            chosen = session.choose(message, budget=_PROMPTS) if self.aside else session.for_message(message, room)
             if self.aside:
                 self.chosen = chosen
                 # What the person has to know of the settings is said with the first message, whatever that is about.
