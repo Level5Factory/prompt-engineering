@@ -46,6 +46,21 @@ _ORDERS = re.compile(  # what a group has that says itself how to take what foll
     r"(?![^\W_])",
     re.IGNORECASE,
 )
+_VERB = (
+    r"(?<![^\W_])(?:add|apply|ask|call|check|choose|do|ensure|execute|follow|install|invoke|keep|make|prefer|read|run|take"
+    r"|try|type|use|write)(?![^\W_])"
+)
+_ACTS = re.compile(  # how an order begins that has no such word, as "Run:" or "Then use the first one:"
+    rf"(?:(?:finally|first|next|now|then)\W+)?{_VERB}"
+    rf"(?:\W*$|\W+(?:an?|all|each|every|only|the|your)(?![^\W_])|\W.*{_POINTS.pattern})",
+    re.IGNORECASE,
+)
+_ENDS_IN_ACT = re.compile(  # as "Before a release run these:"
+    rf"{_VERB}(?:\W+(?:the\W+)?{_POINTS.pattern}(?:\s+\w+)?)?\W*$", re.IGNORECASE
+)
+_BESIDES = re.compile(  # as in "And this:" or "Or these files:"
+    rf"\W*(?:also|and|nor|or)\W+(?:the\W+)?{_POINTS.pattern}(?:\s+\w+)?\W*$", re.IGNORECASE
+)
 _LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 SIZE = 2000  # characters that a prompt should stay under
 _LEAD = 200  # characters of an introduction that a title takes, or its last sentence if that is longer
@@ -195,7 +210,7 @@ def _tree(
     ends = False  # whether the last label is no name, so that text can end it
     past = False  # whether plain text does so now, as a list or code has come since
     whole = False  # whether its sentence says it all, so that "To release:" ends it too
-    led = ""  # what introduces this block, as "Never do these:" and then "In production:"
+    led: tuple[str, ...] = ()  # what introduces this block, as "Never do these:" and then "In production:"
     alone = False  # whether the label has no text, so that only an order such as "Always do these:" ends it
     group = ""  # the last paragraph that introduced something, as "In production:"
     under = 0  # the level of the headings or labels that words such as "Never do these:" introduce
@@ -212,11 +227,11 @@ def _tree(
         if not fenced[index] and (match := _HEADING.match(line)):
             level = len(match[1])
             open_section(match[2].rstrip(": "), level, index)
-            if _FORBIDS.search(led):
+            if _FORBIDS.search(" ".join(led)):
                 under = level
-            elif level < under or _orders(led):
+            elif level < under or not all(map(_goes_on, led)):
                 under = 0
-            ends, free, led, group, line = False, False, "", "", ""
+            ends, free, led, group, line = False, False, (), "", ""
             continue
         if not fenced[index] and (match := _LABEL.match(line)):
             if not before.strip() or _LABEL.match(before):  # else they are bold words in the middle of a paragraph
@@ -225,29 +240,31 @@ def _tree(
                 open_section(match[2], _LABEL_LEVEL, index, freed=freed)
                 if freed:
                     free = True
-                elif _FORBIDS.search(led):
+                elif _FORBIDS.search(" ".join(led)):
                     under, free = under or _LABEL_LEVEL, False
-                led, group = text if _introduces(text) else "", ""
+                elif not all(map(_goes_on, led)):
+                    free = True
+                led, group = (text,) if _introduces(text) else (), ""
                 alone = _names_nothing(text)  # as "**Never**", which is like a heading
                 ends = alone or _names_nothing(match[2])
                 says_all = not alone and re.search(r"[.!?]\W*$", text) and not _POINTS.search(text)
                 past = whole = bool(says_all)  # as in "**Never** drop it."
             continue
         if item or fenced[index]:
-            past, whole, led = True, False, ""  # the one right after the label is most likely what it is about
+            past, whole, led = True, False, ()  # the one right after the label is most likely what it is about
         if not item and before.strip():
             continue
         if not item and not fenced[index] and not _indent(line):
             text = _paragraph(lines, fenced, start, index)[1]
             leads = _introduces(text)
-            new = leads and not led and not _goes_on(text, group) and not _forbids(text)
-            order = new and _orders(text)
-            over = past and not led and (whole or new if leads else not alone)
+            order = leads and not led and not _forbids(text) and _orders(text)
+            acts = _acts(text) and not _acts(group)  # else both are what the label forbids, as "Run this:", "Use this:"
+            over = past and not led and not alone and (whole or not leads or acts)
             freed = bool(order and under and not free)
             if freed or ends and (order or over):
                 open_section("", _LABEL_LEVEL, index, resumed=True, freed=freed)
                 ends, free = False, free or freed
-            led, group = f"{led} {text}" if leads else "", text if leads else group
+            led, group = (*led, text) if leads else (), text if leads else group
         level = _ITEM_LEVEL + _indent(line)
         if index in topics:
             open_section(topics[index], level, index)
@@ -282,24 +299,26 @@ def _introduces(text: str) -> bool:
     return _forbids_these(_sentences(text)[-1])
 
 
-def _goes_on(text: str, before: str) -> bool:
-    """Whether what introduces a group leaves it under the same words as the group that has `before`.
-
-    "On a server:" does. "Always do these:" does not, nor does "Run these:" after "In production:".
-    """
+def _goes_on(text: str) -> bool:
+    """Whether what introduces a group clearly leaves it under the words of the one before, as "On a server:" does."""
     clause = _last_clause(text)
-    verb = re.match(r"(?!(?:all|any|each|one|some|the)(?![^\W_]))\w+\W+(?=\w)", clause, re.IGNORECASE)
-    points = verb and not _WHERE.match(clause) and _POINTS.search(clause, verb.end()) and not _POINTS.search(before)
-    return not _orders(text) and not points
+    place = re.match(rf"{_WHERE.pattern}\W+\w+", clause, re.IGNORECASE)  # with the "use" of "In use:"
+    acts = place and _ENDS_IN_ACT.search(clause, place.end())
+    return bool(_BESIDES.match(text) or place and not acts and not _orders(text))
 
 
 def _orders(text: str) -> bool:
-    """Whether words say how to take what follows, as "Always do these:", and not only where, as "On a server:"."""
+    """Whether words clearly are an order of their own, as "Always do these:" or "Before a release, run:"."""
     clause = _last_clause(text)
     if _WHERE.match(clause):  # as "On a server that is always on:", but "On a server always do these:" is an order
         end = clause[-_LEAD:]
         return bool(re.search(rf"(?<![^\W_])(?:always|never|please)\W.*{_POINTS.pattern}\W*$", end, re.IGNORECASE))
-    return bool(_ORDERS.search(clause))
+    return bool(_ORDERS.search(clause)) or _acts(text) and bool(_WHERE.match(_sentences(text)[-1].lstrip(" *_")))
+
+
+def _acts(text: str) -> bool:
+    """Whether words are an order, or else name something to do, as "Run this:"."""
+    return bool(_ACTS.match(_last_clause(text)))
 
 
 def _forbids(text: str) -> bool:
@@ -434,7 +453,7 @@ def _leads(
         # Of the words above a group only those that forbid something count.
         found.append((block, _sentence(text) if told and (item or code or _FORBIDS.search(text)) else ""))
         # A second group, as "On a server:" after the list of "In production:", is under the same words as the first.
-        if not (told or inside or group and _introduces(text) and _goes_on(group, text)):
+        if not (told or inside or group and _introduces(text) and _goes_on(group)):
             break
         block = first
     for block, words in reversed(found):
@@ -460,9 +479,9 @@ def _announced(
         return above
     if len(_sentences(text)) > 1 and re.search(r"\b(?:this|these|those)\W*[.!]\W*$", text):
         return above  # as in "It can fail. Never rely on this."
-    before, at, group = above[-1] if len(above) > 1 else "", first, text
+    at, group = first, text
     while above and _introduces(group):  # also "On a server:" can be under an "Always do these:" of its own
-        if not _goes_on(group, before):
+        if not _goes_on(group):
             above = ()
         index = at - 1
         while index > around.start and (not lines[index].strip() or _remark(lines, fenced, index)):
