@@ -8,9 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+SEPARATOR = " > "  # between the headings in a title
 
 
 class LibraryError(Exception):
@@ -31,6 +35,23 @@ class Prompt:
     @property
     def digest(self) -> str:
         return hashlib.sha256(self.body.encode()).hexdigest()[:16]
+
+    @property
+    def topic(self) -> str:
+        """The nearest heading or label; empty where there is none."""
+        return topic(self.title.split(SEPARATOR))
+
+    @property
+    def label(self) -> str:
+        """The title from its topic on, for a list of prompts."""
+        parts = self.title.split(SEPARATOR)
+        start = max((index for index, part in enumerate(parts) if part == self.topic), default=0)
+        return SEPARATOR.join(parts[start:])
+
+
+def topic(titles: Sequence[str]) -> str:
+    """The last of these that is a heading or a label. One with a colon only introduces what is under it."""
+    return next((title for title in reversed(titles) if not title.endswith(":")), "")
 
 
 _FIELDS = {"id": str, "title": str, "source": str, "lines": list, "when": list, "always": bool, "digest": str}
@@ -59,11 +80,30 @@ def dump(prompt: Prompt) -> str:
     )
 
 
+def _start(path: Path) -> str:
+    """The first characters of a file, and all of its front matter if it has any."""
+    with path.open(encoding="utf-8-sig", errors="replace") as file:
+        text = file.read(2000)
+        if text.lstrip().startswith("+++"):
+            while "\n+++" not in text.lstrip() and (line := file.readline()):
+                text += line
+        return text
+
+
 def is_prompt(path: Path) -> bool:
     """Whether a file is meant as a prompt, even a damaged one. A README beside them is not."""
-    with path.open(encoding="utf-8-sig", errors="replace") as file:
-        start = file.read(2000)
+    start = _start(path)
     return start.lstrip().startswith("+++") or "\ndigest = " in start
+
+
+def holds_prompts(folder: Path) -> bool:
+    """Whether `split` wrote a prompt somewhere in this folder. Another tool may use the same name.
+
+    A damaged line does not hide a prompt: two of the fields that others do not have are enough.
+    """
+    files = (path for path in folder.rglob("*.md") if path.is_file()) if folder.is_dir() else ()
+    heads = (_start(path).split("\n+++", 1)[0] for path in files)
+    return any(len(set(re.findall(r"^(digest|lines|source|always|when) = ", head, re.MULTILINE))) > 1 for head in heads)
 
 
 def load_file(path: Path) -> tuple[Prompt, bool]:
@@ -101,14 +141,25 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
     return prompt, prompt.digest != fields["digest"]
 
 
-def load(folder: Path) -> list[Prompt]:
-    """Every prompt of the library, in the order of source and line."""
+def missing(folder: Path, *shared: Path) -> str:
+    """Says which shared folders hold no prompts, so that their absence is not taken for silence."""
+    empty = [str(each) for each in shared if not holds_prompts(each)]
+    if not empty:
+        return ""
+    return f"No prompts in {', '.join(empty)}. If it is a Git submodule, run `git submodule update --init`."
+
+
+def load(folder: Path, *shared: Path) -> list[Prompt]:
+    """Every prompt of the project's own folder and of those it shares, by source and line."""
     if not folder.is_dir():
         raise LibraryError(f"{folder}: no such folder; make one with `prompteng split FILE`")
-    prompts = [load_file(path)[0] for path in sorted(folder.rglob("*.md")) if is_prompt(path)]
+    files = [path for each in (folder, *shared) for path in sorted(each.rglob("*.md"))]
+    prompts = [load_file(path)[0] for path in files if is_prompt(path)]
     seen: dict[str, str] = {}
     for prompt in prompts:
         if prompt.id in seen:
-            raise LibraryError(f"{prompt.path}: the id {prompt.id} is already used by {seen[prompt.id]}")
+            raise LibraryError(
+                f"{prompt.path}: the id {prompt.id} is already used by {seen[prompt.id]}; split with --name"
+            )
         seen[prompt.id] = prompt.path
     return sorted(prompts, key=lambda p: (p.source, p.lines, p.id))

@@ -1,0 +1,79 @@
+# Use prompteng in your repository
+
+An agent reads `AGENTS.md` or `CLAUDE.md` in full at the start of every session, however long it is. With prompteng the long part moves to a file of its own, and the agent gets the pieces that apply to each message.
+
+You commit only the prompts, and a settings file if you need one. The tool stays out of your repository. It runs where your agent runs and does not use the network, so private repositories can use it too.
+
+## Set it up
+
+You need Python 3.11 or later. [`uvx`](https://docs.astral.sh/uv/) runs the tool without installing it. Set `COMMIT` to the full name of a commit of this repository, so that a change here reaches you only when you choose it:
+
+```sh
+COMMIT=...
+alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineering@$COMMIT prompteng"
+```
+
+1. **Move the long part out.** Put the detailed rules in a file such as `docs/agent-guide.md`. Leave in `AGENTS.md` only what has to hold at every moment. Text that stays there is loaded anyway, so a prompt made from it would come twice.
+
+2. **Split the file**, in the top folder of your repository:
+
+   ```sh
+   prompteng split docs/agent-guide.md
+   ```
+
+   It divides at headings, then at paragraphs and list items that open with a bold label. A clear heading or label makes a prompt easy to find. Words that introduce a list and end with a colon, such as "Never do these:", go into the title of every prompt from that list.
+
+3. **Try it** with requests that your agents really get:
+
+   ```sh
+   prompteng prepend 'open a pull request for this fix'
+   ```
+
+   If a prompt is missing, add words to its `when` list, such as `when = ["ship it"]`. A later split keeps them.
+
+4. **Tell agents that have no plugin.** Add this to `AGENTS.md`, with your commit:
+
+   ```markdown
+   The detailed rules are in `docs/agent-guide.md`. If this session began with a list of prompts,
+   the ones that apply come with each message. If it did not, run this before each task and follow
+   what it prints, or read that file in full:
+
+       uvx --from git+https://github.com/Level5Factory/prompt-engineering@COMMIT prompteng prepend 'the task in one sentence'
+   ```
+
+5. **Commit** `prompts/`, the guide and `AGENTS.md`.
+
+6. **Keep them in step.** Change the guide, never the prompts, and split again. This line in your CI fails when somebody forgot:
+
+   ```sh
+   uvx --from git+https://github.com/Level5Factory/prompt-engineering@COMMIT prompteng split docs/agent-guide.md --check
+   ```
+
+Then turn on the [Claude Code plugin](../README.md#claude-code), once for each person or account and not for each repository.
+
+## What works where
+
+| Where the agent runs | How it gets the prompts |
+| --- | --- |
+| Claude Code in a terminal, an editor or the desktop app | The plugin, installed on that computer |
+| A cloud session, or a thread in a Project | The plugin, turned on in the claude.ai account. A thread in a Project does not run the hooks in a repository's `.claude/settings.json` |
+| Another agent that speaks MCP | [`prompteng mcp`](../README.md#any-agent-that-speaks-mcp), when the agent calls it |
+| Any other agent | The command in `AGENTS.md`, when the agent runs it |
+
+To see that the plugin is on, start a session and ask the agent which prompts it was given a list of.
+
+A cloud session runs in the folder above its repositories. There the prompts come in by themselves, but a repository's verifier needs [your approval](../README.md#claude-code). Set `PROMPTENG_TRUST=/home/user` in the variables of the cloud environment to approve those of all its repositories.
+
+## Share prompts between repositories
+
+Keep the rules that several repositories have in common in one of them, split there. Mount that repository in the others, for example as a Git submodule, and name both folders in `prompteng.toml`:
+
+```toml
+library = ["prompts", "shared/prompts"]
+```
+
+`split` writes to the first folder only. If a shared folder has no prompts, because the submodule was not fetched, the session says so at its start. The name of the split file starts each id, so two files called `agents.md` need different names: `prompteng split agents.md --name shared-agents`.
+
+## Undo it
+
+Put the text of the guide back in `AGENTS.md`, and delete `prompts/` and `prompteng.toml`. Turn the plugin off only if no other repository uses it.
