@@ -195,7 +195,7 @@ def _tree(
     whole = False  # whether its sentence says it all, so that "To release:" ends it too
     led = ""  # what introduces this block, as "Never do these:" and then "In production:"
     alone = False  # whether the label has no text, so that only an order such as "Always do these:" ends it
-    empty = False  # whether nothing has come since the last heading
+    empty = False  # whether nothing has come since the last heading, or such a label
     under = 0  # the level of the headings or labels that words such as "Never do these:" introduce
     free = False  # whether another introduction has come since the last of these headings
     line = ""
@@ -227,8 +227,8 @@ def _tree(
                     under, free = under or _LABEL_LEVEL, False
                 elif led:
                     free = True
-                led, empty = text if _introduces(text) else "", False
-                alone = _names_nothing(text)  # as "**Never**", which is like a heading
+                led = text if _introduces(text) else ""
+                alone = empty = _names_nothing(text)  # as "**Never**", which is like a heading
                 ends = alone or _names_nothing(match[2])
                 says_all = not alone and re.search(r"[.!?]\W*$", text) and not _POINTS.search(text)
                 past = whole = bool(says_all)  # as in "**Never** drop it."
@@ -239,10 +239,11 @@ def _tree(
             continue
         if not item and not fenced[index] and not _indent(line):
             text = _paragraph(lines, fenced, start, index)[1]
-            leads = _introduces(text)
-            over = _orders(text) if leads else past and not alone
+            bare = _names_nothing(text)
+            leads = _introduces(text) or bare and _orders(text)  # as "Always"
+            over = _orders(text) if leads or bare else past and not alone
             freed = bool(under and not free and leads and not led and not empty)
-            if ends and not led and (over or whole):
+            if ends and not led and not empty and (over or whole):
                 open_section("", _LABEL_LEVEL, index, resumed=True, freed=freed)
                 ends = False
             elif freed:
@@ -277,10 +278,11 @@ def _forbids_these(text: str) -> bool:
 
 
 def _introduces(text: str) -> bool:
-    """Whether a paragraph announces what follows, as in "Do these:", "**Never** do *these:*" or just "**Never**"."""
-    if _ends_in_colon(text) or _names_nothing(text):
-        return True
-    return _forbids_these(_sentences(text)[-1])
+    """Whether a paragraph announces what follows, as in "**Never** do *these:*" or "Do the following.".
+
+    "Never do this." and "Never." do not, as they can be about what stands above them.
+    """
+    return _ends_in_colon(text) or bool(re.search(r"(?i)(?<![^\W_])the\s+following\W*$", text))
 
 
 def _orders(text: str) -> bool:
@@ -401,7 +403,8 @@ def _leads(
         text = _ITEM.sub("", text).strip()
         if first == begun.start and begun.level:
             text = _LABEL.sub("", text).strip()  # the title has it; elsewhere it can be the "**Never**" of the list
-        told = (item or near) and _introduces(text) and re.search(r"\w", text)
+        told = bool((item or near) and _introduces(text) and re.search(r"\w", text))
+        told = told or bool(item and inside and _names_nothing(text))  # as "- **Never**"
         # Of the words above a group only those that forbid something count.
         if told and (item or code or _FORBIDS.search(text)):
             found.append(_sentence(text))
@@ -426,8 +429,6 @@ def _announced(
     first, text = _paragraph(lines, fenced, around.start, index)
     if not _introduces(text) or _ITEM.match(lines[first]):
         return above
-    if len(_sentences(text)) > 1 and re.search(r"\b(?:this|these|those)\W*[.!]\W*$", text):
-        return above  # as in "It can fail. Never rely on this."
     words = (*_leads(lines, fenced, around, first), _sentence(text))
     return words if section.level >= _LABEL_LEVEL or _FORBIDS.search(" ".join(words)) else ()
 
