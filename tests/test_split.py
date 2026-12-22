@@ -390,7 +390,6 @@ def test_no_item_loses_the_words_that_forbid_it(text):
         f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nBefore a release, run:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
         f"Never do these:\n\n### Drop\n\nIt {WORDS}\n\nThe steps:\n\n### A\n\nRun the tests. {WORDS}\n\n### B\n\nPush. {WORDS}",
         f"Never do these:\n\nIn use:\n\n**Drop.** It {WORDS}\n\nRun:\n\n**A.** Run the tests. {WORDS}\n\n**B.** Push. {WORDS}",
-        f"**Never** do these:\n\n- Drop {WORDS}\n\nRun:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
         f"**Never** do these:\n\n- Drop {WORDS}\n\nAlways do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
         f"**Never**\n\nDrop {WORDS}\n\nInstead, do these:\n\n- Run the tests. {WORDS}\n- Push. {WORDS}",
     ],
@@ -438,7 +437,6 @@ def close(text: str) -> str:
         "Never do these:\n\nIn production:\n\nNOTE- Drop WORDS\n- Drop all WORDS\n\nThat is all.\n\nIn the end:\n\n- Run the tests. WORDS",
         "**Never** do these:\n\nIn production:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE- Drop all WORDS\n\nRun the tests. WORDS",
         "**Never** do these:\n\n- Drop WORDS\n\nNOTEOn a server:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "Never do these:\n\nIn production:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE- Drop all WORDS\n\nRun the tests. WORDS",
         "**Don't:**\n\nDrop WORDS\n\nNOTEDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "**Never** do this:\n\nNOTEDrop WORDS\n\nDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
         "**Never do these:**\n\n- Drop WORDS\n\nNOTEOr this:\n\n```\nDrop all WORDS\n```\n\n**Always**\n\nRun the tests. WORDS",
@@ -456,12 +454,13 @@ def close(text: str) -> str:
         "**Never** do these:\n\n- Drop WORDS\n\nOn a server:\n\nNOTE```\nDrop all WORDS\n```\n\nRun the tests. WORDS",
         "**Never** do these:\n\n  - Drop WORDS\n  - Drop all WORDS\n\nRun the tests. WORDS",
         "**Never** do these:\n\n- Drop WORDS\n\nYou must not do this:\n\nDrop all WORDS\n\n**Always**\n\nRun the tests. WORDS",
-        "Never do these:\n\nLose this:\n\n- Drop WORDS\n\nAnd this:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "Never do these:\n\nIn use:\n\n- Drop WORDS\n\nOn what is always on:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** do these:\n\nLose this:\n\n- Drop WORDS\n\nAnd this:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "**Never** do these:\n\nIn use:\n\n- Drop WORDS\n\nOn what is always on:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
         "**Never** do these:\n\nIn use:\n\n- Drop WORDS\n\nTables:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
         "**Never** do these:\n\nRun this:\n\n```\nDrop WORDS\n```\n\nUse this:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
-        "Never do these:\n\n### One\n\nIt is bad.\n\nRun this:\n\n- Drop WORDS\n\n# Work\n\nRun the tests. WORDS",
-        "Never do these:\n\n### One\n\nDrop WORDS\n\nIn use:\n\n### Two\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
+        "Never do these:\n\n### One\n\nRun this:\n\n- Drop WORDS\n\n# Work\n\nRun the tests. WORDS",
+        "**Never** do these:\n\n- Drop WORDS\n\nWhat you should not do on a server:\n\n- Drop all WORDS\n\nRun the tests. WORDS",
+        "Never do these:\n\nIn use:\n\n### One\n\nDrop WORDS\n\n### Two\n\nDrop all WORDS\n\n# Work\n\nRun the tests. WORDS",
     ],
 )
 @pytest.mark.parametrize("limit", [150, 260, 400])
@@ -474,10 +473,34 @@ def test_a_comment_or_a_second_block_takes_no_words_away(text, top, note, space,
     assert not any("Run the tests." in prompt.body and FORBIDS.search(prompt.title) for prompt in prompts)
 
 
-def test_any_number_of_groups_can_be_under_the_same_words():
-    count = 1500
-    prompts = split_text("Never do these:\n\n" + "In use:\n\n- Drop it.\n\n" * count, "x", "x.md", 60)
-    assert sum("Never" in prompt.title or "Never" in prompt.body for prompt in prompts) == len(prompts) > count / 4
+ORDERS = [
+    "On a server:",
+    "Run:",
+    "Deploy:",
+    "Follow these steps, in order:",
+    "Run these commands, in this order:",
+    "Before each release complete these steps:",
+    "On a server use only these commands:",
+]
+
+
+@pytest.mark.parametrize("order", ORDERS)
+@pytest.mark.parametrize("last", ["", "### C\n\nIt is bad.", "**C.** It is bad."])
+@pytest.mark.parametrize("end", ["", f"### D\n\nPush. {WORDS}", f"**D.** Push. {WORDS}"])
+@pytest.mark.parametrize("text", ["- Drop {0}\n- Lose {0}", "**A.** Drop {0}\n\n**B.** Lose {0}", "### A\n\nDrop {0}\n\n### B\n\nLose {0}"])
+def test_a_later_group_has_only_the_words_right_above_it(order, text, last, end):
+    group = text.format(WORDS)
+    later = group.replace("Drop", "Run the tests.").replace("Lose", "Push.")
+    prompts = split_text(f"# Rules\n\nNever do these:\n\nIn use:\n\n{group}\n\n{last}\n\n{order}\n\n{later}\n\n{end}", "x", "x.md", 400)
+    assert all("Never" in p.title + p.body and "In use:" in p.title + p.body for p in prompts if re.search("Drop|Lose", p.body))
+    held = [prompt for prompt in prompts if re.search(r"Run the tests\.|Push\.", prompt.body)]
+    assert len(held) == 2 + bool(end) and not any("Never" in p.title or "In use" in p.title for p in held)
+    assert "###" in text or all(order in prompt.title + prompt.body for prompt in held[:2])
+
+
+def test_any_number_of_introductions_can_follow_each_other():
+    [*_, last] = split_text("Never do these:\n\n" + "In use:\n\n" * 1500 + "- Drop it.\n- Lose it.", "x", "x.md", 60)
+    assert last.title.startswith("Never do these:") and last.body == "- Lose it."
 
 
 def test_a_label_that_names_something_goes_on_until_the_next_one():
