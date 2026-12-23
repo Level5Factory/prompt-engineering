@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7ff17c7acb8f1e29d487ae997d43bfff37b98d68fa6164546daf881858a81695",
+  "pageVersion": "sha256:0ea99d4f664a70a7ecea5c446d848227ee85ba0b544ddde9eacacc6697ae1e6b",
   "claims": [
     {
       "id": "claim_1aa10090a3c34ec8bf59ae52c1b467b4",
@@ -84,7 +84,7 @@
     },
     {
       "id": "claim_1b6e63dc5dac4ada97723d9b742220fc",
-      "statement": "The budget is for the finished block, and the limit only for what the message brought in. What the agent asks for by id comes on top of both. A prompt that does not fit does not stop a later one that does.",
+      "statement": "The budget is for the finished block, and the limit only for what the message brought in. What the agent asks for by id comes on top of both, with the tags of the block, the line with the context and the names of what no longer applies. A prompt that does not fit does not stop a later one that does.",
       "evidence": [
         {
           "resource": "repo://src/prompteng/choose.py#L232-L248",
@@ -145,6 +145,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T00:15:13.163Z"
+    "at": "2026-12-23T01:21:39.294Z"
   }
 }

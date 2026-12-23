@@ -11,7 +11,7 @@ links:
     to: concepts-several-projects
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T00:07:18.846Z
+    at: 2026-12-23T01:21:39.294Z
 sources:
   - id: openwiki-source-59054acd3a7eb26a27ec7487
     resource: repo://hooks/hooks.json
@@ -76,6 +76,8 @@ In these cases `unavailable = "deny"` does not hold. They are known faults:
 - `python3` is older than 3.11, see [The plugin](#the-plugin). The person is told only when the session starts.
 - `prompteng.toml` had a mistake since the session began, and disappears. If the hold rested only on the text with the mistake, it then ends with the file, and nobody is told. Until then every tool of the agent is held back, also one that would delete the file.
 - `prompteng.toml` disappears, and the file of the `Workspace` could not be written since the verifier was first seen. Nothing then says that there was one, because that is noted only in this file.
+- A `/clear` after the verifier has gone missing, as said above. It is the same whether `prompteng.toml` has disappeared or only names no verifier any more.
+- A `/clear` while `prompteng.toml` has a mistake, if its plain text has no line of the kind named above, which sets something to `deny` or gives `unavailable` another value than `allow`. The person is still told of the mistake at every step.
 
 ### The plugin
 
@@ -94,6 +96,8 @@ The process cannot see when a new conversation begins. So every call gives the t
 It ends with 0 if all is well, with 1 for `ask` or `deny` and for prompts that are missing or out of date with `--check`, and with 2 for an error. `hook` is different: its answer says what happened, and the exit code is 0. Only a wrong option ends it with 2, such as `--config` after `hook` and not before it.
 
 `show -c` with `--session` moves an agent to another stage or role between two messages. It prints what applies there, with what still waits from an earlier message, and asks no verifier. `show ID` with `--session` puts that prompt in force.
+
+`prepend --start` begins the session anew. As over MCP, an unknown prompt id is refused only after that, which is the same known fault.
 
 `show --here` means the session of Claude Code that the command runs in. Claude Code gives the name of it to each command in `CLAUDE_CODE_SESSION_ID`, and without that `--here` is refused. The hook writes `--here` into the texts for the agent when it finds the same name there as in the event. So these texts are the same in every session, and a model can read them from its cache.
 

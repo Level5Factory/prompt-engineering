@@ -11,7 +11,7 @@ links:
     to: concepts-sessions-and-checks
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T00:15:13.163Z
+    at: 2026-12-23T01:21:39.294Z
 sources:
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py
@@ -30,13 +30,13 @@ Cloud sessions often start in a folder above several repositories. There the [ho
 
 A folder is a project if it has a `prompteng.toml`, or a `prompts/` folder that `split` wrote. If the session's own folder is one when the session begins, or a folder above it has a `prompteng.toml`, only that project counts. The session then stays with it, also while another branch takes its settings away. Otherwise it is each project right below the session's folder. The home folder is not searched.
 
-Only the projects that were found when the session began take part, by the names of their folders. A repository that the agent fetches later could hold instructions that nobody chose. It takes part once `PROMPTENG_TRUST` names its own folder. To name the folder above is not enough for that.
+Apart from the session's own folder, only the projects that were found when the session began take part. The names of their folders are kept in a list. A repository that the agent fetches later could hold instructions that nobody chose. It takes part once `PROMPTENG_TRUST` names its own folder. To name the folder above is not enough for that. The end of this section says when that list is made anew, and in which rare case a project that was fetched later takes part all the same.
 
 Settings or prompts can also appear in the session's own folder after a session has begun above several projects. They make one more project and hide none of the others. Its prompts are looked through for every message, whichever project that is about. If it brings in the prompts of a project below that has no settings, that one is left out, so that they do not come twice.
 
 A project below that has the same name as the session's folder is called `folder/name` in the answers.
 
-The list is in a file beside those of the sessions, and `/clear` makes it anew with what is there by then. So does the next event if the file was cleared away after 30 days without use. As long as it could not be written since the session began, each event goes by what is there at that moment. Then a project that was fetched later takes part too, although nobody approved it: its prompts come, but its verifier still waits for [approval](#whose-verifier-runs). And settings that appear in the session's own folder hide all the others, because only the file says that the session began above them. Both are known faults. But then the sessions can seldom be kept either, and each project fails with an error when the session starts and at every message.
+The list is in a file beside those of the sessions, and `/clear` makes it anew with what is there by then. So does the next event if the file was cleared away after 30 days without use. If it could not be written when the session began, each event tries again, and the first one that can write it makes the list with what is there by then. A project that was fetched in between then takes part too, although nobody approved it: its prompts come, but its verifier still waits for [approval](#whose-verifier-runs). And settings that have appeared in the session's own folder by then hide all the others. Both are known faults. As long as the list cannot be written, the sessions can seldom be kept either, because their files are in the same folder. Then each project fails with an error when the session starts and at every message, and no prompts come.
 
 ## Whose verifier runs
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:580309677bd7e832558e5eb714f505041c16871b965b58ff185b608ba91422ee",
+  "pageVersion": "sha256:2c6215162cc9159a9691bb104cf29a68774d5333a1be2ecdbe6b91cb9b4021c2",
   "claims": [
     {
       "id": "claim_82666b184728419eac256aa38111d0e9",
@@ -144,17 +144,17 @@
     },
     {
       "id": "claim_13749dedee98427da5861d1be0797495",
-      "statement": "A file is meant as a prompt if one of its first three lines starts with +++ or with a field that every prompt has. A folder belongs to prompteng if a file in it has two of its own fields.",
+      "statement": "A file is meant as a prompt if one of its first three lines starts with +++ or with a field that every prompt has, also if it was saved as UTF-16. A folder belongs to prompteng if a file in it has two of its own fields.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/library.py#L120-L133",
-          "version": "repo-lines-v1:sha256:14ccb2430890dec5f7cadcb191924fc9bbf4c34e95c3311f15885a4d056b8368:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5OTI5MjYzZjZhZjdiZDJkOTgzZDQ3YmQ5MDY1NDVkMTc0ZTU4ZjYzMmQxNzU2OTAwNmI3MGMxYjIwMGE2YWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZjNmMGQ3MzhmNmQ4ZjM1YjIyNDA5YjAwMTM4NDFkMzA3ZDIyZmNlZThiMzJmNWVmM2VjMmRiZmRmNjFhMjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2ZDA5ZmEyYzIwYmUxZjgwZjhkMzBlOTkxYjUzOThkZTIzMDFmZTAxNTI0MzlmMGQ2NTQ5YjI1MzY4ZGQ3YzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMThlMmNmZjg0ZWExZDFkOTAxYzQ5OThmMjUxN2UwMzI1NGNmYTliMWY1YTBiNWQ0YjA0NGQ5MjllZTdlZDQifQ"
+          "resource": "repo://src/prompteng/library.py#L110-L133",
+          "version": "repo-lines-v1:sha256:a2072833889b147242d89bd9e3b1fc81a1ecc11d08b9288f524974e0c47ac119:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMDhlNWU1MGU1MjQxNzlmZjFiYjc4OTFhYjY4ZGJjMGY2ODFhZWQ3ZDExMGJjNGI3NGNjZjQ1YTI3YjE5OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZjNmMGQ3MzhmNmQ4ZjM1YjIyNDA5YjAwMTM4NDFkMzA3ZDIyZmNlZThiMzJmNWVmM2VjMmRiZmRmNjFhMjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMThlMmNmZjg0ZWExZDFkOTAxYzQ5OThmMjUxN2UwMzI1NGNmYTliMWY1YTBiNWQ0YjA0NGQ5MjllZTdlZDQifQ"
         }
       ]
     },
     {
       "id": "claim_b4617605260b4ea59b73a1bfe6ccd3e0",
-      "statement": "A prompt in another folder of the library, for whose id the source has a section, is moved back if it is of this source and the source has its text. Otherwise it stops the split, and so does a second file with that id. One of this source without such a section is only mentioned or passed over.",
+      "statement": "A prompt in another folder of the library, for whose id the source has a section, is moved back if it is of this source and the source has its text. Otherwise it stops the split, also if it is of another source, and so does a second file with that id. One of this source without such a section is only mentioned or passed over, and one of another source is passed over.",
       "evidence": [
         {
           "resource": "repo://src/prompteng/split.py#L508-L528",
@@ -193,6 +193,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T23:56:01.205Z"
+    "at": "2026-12-23T01:21:39.294Z"
   }
 }

@@ -6,7 +6,7 @@ description: Where split cuts a file, what it leaves out, how titles and ids com
 tags: [split, library]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T23:56:01.205Z
+    at: 2026-12-23T01:21:39.294Z
 sources:
   - id: openwiki-source-fc592d0a73fc791f08d87038
     resource: repo://src/prompteng/cli.py
@@ -38,7 +38,7 @@ Each split has a name: `--name`, or else the file's name without its ending, in 
 
 A section goes on until the next one of the same or a higher level, and a label is below every heading. So a plain paragraph after a labelled one belongs to that label, and gets its title if it is cut off. That is so on purpose, also after a list under `**Never** do these:`. The [guide](../../docs/adopting.md#set-it-up) says to give such a paragraph a label of its own.
 
-A section becomes one prompt if it has at most `--max` characters and nothing below it has settings of its own. Without `--max`, the size is that of the last split, which each prompt has in its field `max`. A prompt without that field counts as split at the usual 2,000. A section that does not become one prompt has its own text packed into pieces of up to `--max` characters, and each section below it is treated in the same way. A new piece also begins where the words that introduce a list and are in the title of the last piece no longer hold, so that what follows the list does not come under them. That goes for the text after a divided list too, even if all of it would fit.
+A section becomes one prompt if it has at most `--max` characters and nothing below it has settings of its own. Without `--max`, the size is that of the last split, which each prompt has in its field `max`. A prompt without that field counts as split at the usual 2,000. A section that does not become one prompt has its own text packed into pieces of up to `--max` characters, and each section below it is treated in the same way. A new piece also begins where the words that introduce a list and are in the title of the last piece no longer hold, so that what follows the list does not come under them. The text after a list that was divided at its bold labels is a section of its own, so it begins a new piece as well, even if it would still fit into the last one. If no words with a colon introduce a list, and it was divided between its items, the text after it can share a piece with the last of them.
 
 These pieces are made of blocks: paragraphs, list items, tables and fenced code. A heading, a label alone on its line and words that end with a colon stay with the block after them, unless that starts a section of its own. A comment between the two does not part them. They can be cut off from a list item below them, though: if it has a larger indent and they are too long together, or if they stand inside a list item that is divided. Of a block that is too long, only a list item can be divided: at the items inside it, at its own paragraphs after those, and at all of its own paragraphs if its line is the first one of its section or if it is the first item inside a divided one. What is still longer than `--max` is kept whole, and the command says so.
 
@@ -62,15 +62,49 @@ Words can also introduce a group that has words of its own, as in "Never do thes
 
 Two more things decide which words reach a list:
 
-- **What stands between.** If a paragraph that introduces nothing parts the words from the list, they do not reach it.
-- **An empty line above the words.** Without one, Markdown takes them for a part of the last item of the list before. Then a title has them behind the words of that list and the rest of that item. The [guide](../../docs/adopting.md#set-it-up) asks for the empty line.
+- **What stands between.** If a paragraph that is in no item and introduces nothing parts the words from the list, they do not reach it.
+- **An empty line above the words.** Without one, Markdown takes them for a part of the last item of the list before. If "Never do these:" stands right under the item "Count the rows." of a list "Do these:", what is cut off below has "Do these: > Count the rows. Never do these:" in its title. The [guide](../../docs/adopting.md#set-it-up) asks for the empty line.
 
-How deep a paragraph or an item is indented says what is inside what (`_depths`). The first line of a paragraph tells that, because in an item the text may go on without an indent. Up to three spaces before a paragraph mean nothing, and four make it code. In an item they are counted from where its text begins. Such code is cut like paragraphs, at its empty lines, and only its first part stays with the words above it. The rest can say the opposite, which is a known fault. So put code between fences.
+How deep a paragraph or an item is indented says what is inside what (`_depths`). The first line of a paragraph tells that, because in an item the text may go on without an indent. In `- Count the rows.` the text begins two spaces in, so this is what a paragraph below it is:
+
+| Spaces before it | What it is |
+| --- | --- |
+| 0 | Outside of the item |
+| 1 | Still in the item, although Markdown ends the list there |
+| 2 to 5 | In the item |
+| 6 or more | Code in the item |
+
+In `1. Count the rows.` the text begins three spaces in, so there the four rows are 0, then 1 or 2, then 3 to 6, and then 7 or more. Outside of items, up to three spaces mean nothing, and four make it code, unless a later line of the same paragraph has fewer than four.
+
+Code that is only indented is cut like paragraphs, at its empty lines, and only its first part stays with the words above it. The rest can say the opposite, which is a known fault. So put code between fences.
 
 Two more cases can go wrong:
 
-- A paragraph that is indented further than the bullet of the item before it, but less than that item's text, still belongs to the item, although Markdown ends the list there. So the words above the list also reach the items after the paragraph. This difference is on purpose, because a lost "never" would be worse. But if such a paragraph introduces a list, code or a group at the level of the bullet, its own words do not reach what is cut off from them, and that can say the opposite. This is a known fault.
-- If an item, or a paragraph in it, goes on no further in than the item's bullet and ends with a colon, and only code stands below these words, the items after it get them too, and can say the opposite. This is a known fault as well.
+- A paragraph as in the second row of the table counts as a part of the item, so the words above the list also reach the items after it. This difference from Markdown is on purpose, because a lost "never" would be worse. But if such a paragraph introduces something at the level of the bullet itself, its own words do not reach what is cut off from them. This is a known fault. If "Delete the table." is cut off from the rest here, it gets "Do these:" into its title instead of "Never do these:", because of the space before "Never":
+
+  ```markdown
+  Do these:
+
+  - Count the rows.
+
+   Never do these:
+
+  - Push at night.
+  - Delete the table.
+  ```
+
+- If an item, or a paragraph in it, goes on no further in than the item's bullet and ends with a colon, and only code stands below these words, the items after it get them too, and can say the opposite. This is a known fault as well. If "Run the tests." is cut off from the rest here, it gets "You must never run this:" into its title, and it would not with two spaces before "run":
+
+  ````markdown
+  - You must never
+  run this:
+
+    ```
+    drop table users
+    ```
+
+  - Run the tests.
+  ````
 
 Of a long introduction only the last sentences go in, up to 200 characters, or the last one alone if it is longer.
 
@@ -94,12 +128,12 @@ A folder holds the prompts of one source, and knows it by its path. Two sources 
 
 The split also looks for its prompts in the other folders of the library, as somebody may have moved one:
 
-- If the source still has its text, the split moves it back.
-- If the text is another one, the split is refused, also with `--force`. The file may come from a shared repository, whose source can have the same name.
-- If the source has no such section, but the id begins with the name of the split, the command mentions the file and leaves it.
-- If two files have the same id, and the source has a section for it, the split is refused, also if one of them is from another source.
+- If the file is of this source, the source has a section for its id and still has its text, and no other file has that id, the split moves it back.
+- If its text is another one, or if the file is of another source, the split is refused, also with `--force`, as long as this source has a section for its id. The file may come from a shared repository, whose source can have the same name.
+- If the source has no section for its id, the split leaves the file. The command mentions it if it is of this source and its id begins with the name of the split. But if such an id is in a file of another source that is still there, the split is refused without `--force`, as for two sources with the same file name.
+- If two files have the same id, and the source has a section for it, the split is refused, also if one of them is from another source. If both are files of this split in its own folder, it is refused even without such a section.
 
-It knows its prompts by the path of the source in them. So if the source was moved as well, it takes the prompts in the other folder for those of another source, and is refused.
+It knows its prompts by the path of the source in them. So if the source was moved as well, it takes the prompts in the other folder for those of another source, and is refused if the new source has a section for the id of one.
 
 When a source is moved or renamed:
 

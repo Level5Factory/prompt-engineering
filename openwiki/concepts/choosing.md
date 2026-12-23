@@ -9,7 +9,7 @@ links:
     to: processes-splitting
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T00:15:13.163Z
+    at: 2026-12-23T01:21:39.294Z
 sources:
   - id: openwiki-source-0f561ca7c1792953aa94924f
     resource: repo://src/prompteng/choose.py
@@ -87,7 +87,7 @@ A prompt that says the same in other words is missed. That is what `when` is for
 
 ## Room
 
-`budget` counts the characters of the whole block, tags included. `limit` counts only what this message or an earlier one brought in, by phrase or by words. One that the agent still has takes a place too, although it is only named. A prompt that does not fit does not stop a shorter one after it. And if the block gets too long with the names, so that a prompt or some of the names have to come out, all that was left out is tried once more.
+`budget` counts the characters of the block with its tags. If the agent asks for prompts by id, these are not counted, and neither are the tags of the block, the line with the context, the names of what no longer applies and the note on a value that was not recognised. `limit` counts only what this message or an earlier one brought in, by phrase or by words. One that the agent still has takes a place too, although it is only named. A prompt that does not fit does not stop a shorter one after it. And if the block gets too long with the names in it, of what did not fit or of what was given earlier, so that a prompt or some of the names have to come out, all that was left out is tried once more.
 
 If something does not fit that applies whatever the message says, the person gets a warning with all the names, and the agent is told to read it before it goes on. It gets up to ten of the names, and how many more there are. The general prompts get room first, so it is mostly the most special one that is left out. Of the rest, up to ten are named, so that the agent can read them. It does not learn that there are more. These names take room too. When the block is too long, the prompts that the message brought in go first, then the names one by one, and only then what applies whatever the message says.
 
