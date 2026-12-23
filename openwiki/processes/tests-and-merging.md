@@ -9,8 +9,12 @@ links:
     to: components-ways-in
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T22:04:04.811Z
+    at: 2026-12-22T23:55:13.312Z
 sources:
+  - id: openwiki-source-694ab71ada471b7df8d35d38
+    resource: repo://.github/workflows/reading.yml
+  - id: openwiki-source-4da3293eda4b985c138127a5
+    resource: repo://.github/workflows/review-and-merge.yml
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py
   - id: openwiki-source-6a337467c611e1c588a6d4bb

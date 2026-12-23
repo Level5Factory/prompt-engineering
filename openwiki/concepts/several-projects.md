@@ -11,7 +11,7 @@ links:
     to: concepts-sessions-and-checks
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T21:57:32.462Z
+    at: 2026-12-23T00:15:13.163Z
 sources:
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py
@@ -36,7 +36,7 @@ Settings or prompts can also appear in the session's own folder after a session 
 
 A project below that has the same name as the session's folder is called `folder/name` in the answers.
 
-The list is in a file beside those of the sessions, and `/clear` makes it anew with what is there by then. So does the next event if the file was cleared away after 30 days without use. If it cannot be written, each event goes by what is there at that moment. Then a project that was fetched later takes part too, and settings that appear in the session's own folder hide all the others, which is a known fault. But then the sessions can seldom be kept either, and each project fails with an error when the session starts and at every message.
+The list is in a file beside those of the sessions, and `/clear` makes it anew with what is there by then. So does the next event if the file was cleared away after 30 days without use. As long as it could not be written since the session began, each event goes by what is there at that moment. Then a project that was fetched later takes part too, although nobody approved it: its prompts come, but its verifier still waits for [approval](#whose-verifier-runs). And settings that appear in the session's own folder hide all the others, because only the file says that the session began above them. Both are known faults. But then the sessions can seldom be kept either, and each project fails with an error when the session starts and at every message.
 
 ## Whose verifier runs
 
@@ -64,7 +64,7 @@ They come with the first of these, or when the agent runs `show -c`, or `prepend
 - **The agent uses a tool there.** The answer after the action then brings what waits, and what applies in the context anyway. So the first action in a project has run before its prompts are there. What does not fit is named [as with a message](choosing.md#room), and none of it waits any longer.
 - **A later message is about that project.** It brings its own prompts first, and then what waits.
 
-What waits for one stage or role does not come if the agent is in another one by then. After a compaction, the projects of points 2 to 4 above give again at once what applies there, and so does the session's own folder if it is one. The others wait as they do after a message. A project that cannot be opened at that moment, because its folder is gone or its settings have a mistake, is noted (`uncompacted`). Once it can be opened, its texts count as not given, and come with the next message about it.
+What waits for one stage or role does not come if the agent is in another one by then. After a compaction, the projects of points 2 to 4 above give again at once what applies there, and so does the session's own folder if it is one. The others wait as they do after a message. A project that cannot be opened at that moment, because its folder is gone or its settings have a mistake, is noted (`uncompacted`). Once it can be opened, its texts count as not given. What applies there comes with the next message about it or, in a project below, already when the agent uses a tool there.
 
 Several actions can end at the same moment, each with a hook of its own. So that only one of them brings what waits, each writes a claim into the file of the session, and the first one holds. A claim that is older than a minute no longer counts, because its hook may have been stopped.
 
@@ -74,6 +74,6 @@ Several actions can end at the same moment, each with a hook of its own. So that
 - **The strictest decision holds.** The reasons of all that hold the step back are given, each with the name of its project. If all projects say the same, it is said once and without a name. What the agent is only told, such as a `warn`, has no name.
 - **If one project blocks a message**, none counts its prompts as given, and the message does not change where the agent works.
 - **If one project fails**, the others still give their answers.
-- **If one project disappears**, because its folder was renamed or deleted, and it had a verifier that was approved, that is [told or holds the step back](../components/ways-in.md#when-deny-holds). Otherwise nothing is said.
+- **If one project disappears**, because its folder was renamed or deleted, and it had a verifier that was approved or settings that could be read and say `"deny"`, that is [told or holds the step back](../components/ways-in.md#when-deny-holds). Otherwise nothing is said.
 
 **To add something to the answer of an event**, `_join` has to pass it on, or it is lost here. If it brings prompts, `wants` has to know it too, because that decides who is served first.

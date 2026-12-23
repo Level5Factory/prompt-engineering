@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9e460c6b18dec032e97e2f087ff5ea57a8d3f3372b20ed7cba71301efbe61928",
+  "pageVersion": "sha256:7ff17c7acb8f1e29d487ae997d43bfff37b98d68fa6164546daf881858a81695",
   "claims": [
     {
       "id": "claim_1aa10090a3c34ec8bf59ae52c1b467b4",
@@ -87,18 +87,18 @@
       "statement": "The budget is for the finished block, and the limit only for what the message brought in. What the agent asks for by id comes on top of both. A prompt that does not fit does not stop a later one that does.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/choose.py#L226-L242",
+          "resource": "repo://src/prompteng/choose.py#L232-L248",
           "version": "repo-lines-v1:sha256:8e9c5c52762595984e09c0a33b31a06c69478a5479f10fbc6dbf079a3a621d00:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1MGEyYTZiOTFjZWI5M2RiNDJjYzcxZjgzNWJmNWIxZDk4YzdhMzA0NWZlNjUyYjhlZDAxNDA0YmI0YmU4ZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0M2M5NDYyN2ZkYjQ5Y2MxOTc4MGM2ODdkMTY3NjFkY2FjNmQzNDBmNzE0MmM0ZjU3NzcwNWVmNjQwNmU4ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmNThkYjg5YjNhMzkxM2YzNGJkZDdmMDAyNmRkNDkyYmJkM2YxMzAxZGJkZmFkMmI1OTE2MjdmN2RhODZhOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2ZTdlZTgyNzJlOTkxOTU3NzBhMmQ4NGRhZmZlMjRjNDEzNjQ4MjI1M2E1ZWE0YTZkZTE4Yzg4MTU1YTU4OGYifQ"
         }
       ]
     },
     {
       "id": "claim_106f7de7aecf4d33ae328a76d1f6ebc5",
-      "statement": "When the block is too long, prompts that the message brought in go first, then the names one by one, then what applies whatever the message says.",
+      "statement": "When the block is too long, prompts that the message brought in go first, then the names one by one, then what applies whatever the message says. If a prompt or a name had to go, all that was left out is tried once more.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/choose.py#L244-L253",
-          "version": "repo-lines-v1:sha256:bd5008e3c211c13b351f73bfd837e18350471a0a4f472abbf85e7e8ebac34e36:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlNjE3MGI3NTViY2JmOGNmMWE0M2Q2MzVmZjU4ODdhYTQ4NDBiMzM1MzBhYThhNzMxOTAwOWI5N2JkMTU4MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0MWMzMGE3N2Q2NmZiZTMwNjMxZGU0YzJkYTQ0ODI4MWVmMjNhM2ZkZmVkY2Y1ZmZiZDE3ZmJkZmNjMTJiZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhMGVlZDdiYTVkM2ZjN2ViOWVhN2ZiYzA1N2JkYTliNmQyZTY5ZDlkMjhhZTgyY2MxODZkNzRlMDhlN2RmZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkYjJjODIwNjEzZjk2NDE4MTljYzkwN2NkM2Q3MzYzYTY1MDYxMTdjNWU3NjBlZGE0ZjI1Y2IzMTEzZmJkMDMifQ"
+          "resource": "repo://src/prompteng/choose.py#L249-L270",
+          "version": "repo-lines-v1:sha256:77e8f26a717031904affad37364f2c41e0b26b5cafd8e1a1bd272970046fd4ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlYzE0ZjAwMWQyYjhjOTU3OTlhMjQxYTRlNGI1ODFiNmNmYzQ5MzI4ZjQwMGIxZjlmMDBmOTc2ODQ5YTQ3YzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjYTA4OWU0MGE2YTc1Nzg5ZDBjZTdjNjllODZjOWNhMjg4OTA4OWZhMzBjZDJiODZhNGRhOTUzMDg2NDNkMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlMWJlN2ZiZjY1ODQyYjZlMzExZDFjMGQzZTZjNWE4OTM0YzRkYWYxZjM2NGRlOGE0ZDdlYTkzOWYyMGYwZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzMzkxMTQzYTY4NjFjOWQzZGNhZjdjMWIyNDM4MzdiMzJmN2VlZmVkNTcxMTZmYjlhYmE3ZTQ2YTgzYjBmYWUifQ"
         }
       ]
     },
@@ -107,7 +107,7 @@
       "statement": "If something that applies whatever the message says did not fit, the agent is told to read it before it goes on.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/choose.py#L307-L309",
+          "resource": "repo://src/prompteng/choose.py#L321-L323",
           "version": "repo-lines-v1:sha256:8b42cf3e3e339d0c4cfeb9fe4e539296f4b57cdd7a932ece6a2233f382884ac6:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhlOWNlYTdiN2UxNGNmMTNmNDdmNDFhMGRjNWUwYTQ4NWE3ZjZmNDZlNzk4YjM4MzEyYThhYTBmNWU0OGFhYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTkzMmE4OWVlOWQ3ODMyN2Y4MTA2NzZiMGQ3ZmE0MDcwYTIxNjJiMTE4OTQwMjUxNzk4YzBiNjEwNDM5ZTczMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjZkMGNiNWRkMzc5MzAwMGYzYmYwOWUzZTdiYTdjZWZhMjM5MzhlZTU4MjhhNDZkOWY3ZDllZWZlYjUyZjJhYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWVkYjk3MDBjZmMwM2FhNDU0NWQ4MTBkMDU4MjhhZjQ3NTFkMDNlM2JkNWE3YzY3Y2VkNzI3MjQ2NGU4YzY4OSJ9"
         }
       ]
@@ -117,8 +117,8 @@
       "statement": "The text is made of three parts in this order. The first has the prompts that always apply and are for no context, the second the context and the prompts for a context that apply, and the third what the message brought in and the message.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/choose.py#L293-L314",
-          "version": "repo-lines-v1:sha256:9c721b32d82df0891022070a50fcb9f3857fe15eb0bbe8c45375682a5a72d447:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MTI0NDZmYTU0NDg2ZGFiMGM0ZjVlYzUzYmM5MWI3ZGExNTZjYzg2MGQyNzRlOGYyZjkxM2JmMTEyZDYwNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOWJhYjhkY2U5NmI0YWFkNzhjYWQ0YzNhNDk4YWY4YWEzMmYyYTZkODRkNjRiYjk4YWI0NjQxM2VkOWExYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwMTJiOGU4MmM2YTAwMTZlYmMyYmNkNGQ5M2E2MTdmMmQxZTIyZWE1ZTIyYWU4OWU2ODA1ZTQ0YmUxMmUzYmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMTY5M2MxMzAxNGQ1NDYxNmE3OTY2YWU4ZTVlZmEyN2U1ZGMyMjliYTE5MmYxMTQ4ZjE2MzcwNGY0ZTRkY2MifQ"
+          "resource": "repo://src/prompteng/choose.py#L307-L328",
+          "version": "repo-lines-v1:sha256:5f8739add4aab98bc99572e7478319e0345a57dd8fc93c897a91dcae273765aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MTI0NDZmYTU0NDg2ZGFiMGM0ZjVlYzUzYmM5MWI3ZGExNTZjYzg2MGQyNzRlOGYyZjkxM2JmMTEyZDYwNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOWJhYjhkY2U5NmI0YWFkNzhjYWQ0YzNhNDk4YWY4YWEzMmYyYTZkODRkNjRiYjk4YWI0NjQxM2VkOWExYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwMTJiOGU4MmM2YTAwMTZlYmMyYmNkNGQ5M2E2MTdmMmQxZTIyZWE1ZTIyYWU4OWU2ODA1ZTQ0YmUxMmUzYmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMTY5M2MxMzAxNGQ1NDYxNmE3OTY2YWU4ZTVlZmEyN2U1ZGMyMjliYTE5MmYxMTQ4ZjE2MzcwNGY0ZTRkY2MifQ"
         }
       ]
     },
@@ -127,24 +127,24 @@
       "statement": "Without settings for markup, a message that begins with a tag cannot give the context. With them, a message that has any tag gives the context only by the elements that the settings name.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/message.py#L105-L107",
-          "version": "repo-lines-v1:sha256:3bcbe8a7738d783ae5d841a76dfaefd37c4fa8aad30aa618519414f549d78b44:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNlNGI0OTFkNTBiNjQ5M2IwZjg3NGUwYjk1MWIwM2ExZmRhNzg5NTZiM2I2MDg1MmM4ODgzOTcwYTFhOTA5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTU5ODRlZTFjNDk2MTMyZWY4N2NkODExNWU5MmI0N2MwNmI1YmRiZGVjMzcyMTIyZDhhMGY5OTYyY2Q0MTUwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk3MjIyNGIzZGE3ODdjY2ZjNTdhNWFmMTNkMmM1YmFiNjEyNTljMWI2YTdlNDkyYzMwNWUwYTliMDAwMmM0YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjhkYTI1NjVlYzE0MWFlYmRiNDZiNmI3YjAxMmU0Zjc0MDk0OTJiNjRiYjhjMGE0ZDQ0ODMxNjJlN2ZjODlhZCJ9"
+          "resource": "repo://src/prompteng/message.py#L108-L109",
+          "version": "repo-lines-v1:sha256:812b7894a7dab1a5c0114d183aeeb43d0d7f5c55590964b28e408b796feef78c:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODQ1ZTU1MTg1OGVlOWExNzRiY2EyMTY4MDAxZGY0N2UwN2I1Y2Q2NGNjYjFjZjZmMjE3NTBlOWMwZTM0MTBiZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTU5ODRlZTFjNDk2MTMyZWY4N2NkODExNWU5MmI0N2MwNmI1YmRiZGVjMzcyMTIyZDhhMGY5OTYyY2Q0MTUwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmZiNDRjMmMyN2M3NjQyMjY5NmMzZTkwMzQzMTczZmM3Nzk3NDgyYTg1YWNlOGE2NTg1ZWZkZGU0NzYzNDA3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjU4Zjg5NDJlMGU3MjY2NGQ5YzQ1MTY4ZWZmN2JlOTg3YzQwMTljYTY3NmQyNjU0NjUwZWZjYzEwN2U3M2Y1ZiJ9"
         }
       ]
     },
     {
       "id": "claim_a065f099b1d84abfb2467b233064dd2d",
-      "statement": "A single empty element under words counts as none, so all the text of the message chooses the prompts.",
+      "statement": "If there are elements under words, only what is in them brings in prompts by a phrase or by shared words, also if they are empty.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/message.py#L105-L108",
-          "version": "repo-lines-v1:sha256:53ed392fbd159b79e164b5344766c25a35f858b702772c96bc0a616eb65f2db6:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNlNGI0OTFkNTBiNjQ5M2IwZjg3NGUwYjk1MWIwM2ExZmRhNzg5NTZiM2I2MDg1MmM4ODgzOTcwYTFhOTA5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjhkYTI1NjVlYzE0MWFlYmRiNDZiNmI3YjAxMmU0Zjc0MDk0OTJiNjRiYjhjMGE0ZDQ0ODMxNjJlN2ZjODlhZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk3MjIyNGIzZGE3ODdjY2ZjNTdhNWFmMTNkMmM1YmFiNjEyNTljMWI2YTdlNDkyYzMwNWUwYTliMDAwMmM0YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "resource": "repo://src/prompteng/message.py#L107-L110",
+          "version": "repo-lines-v1:sha256:67a290ae7662f32be9a3487684f9be9c327908e9acfa40bd03465dfd3a9b9318:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGZmZGMxZWRhNmNhMDRmYWM2ZjM0N2YzM2VmNGYxZTlkZTE2MGM0ODA3MjliYTYyMGY3YzgzNDVkYmQ1Yzk2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4Zjg5NDJlMGU3MjY2NGQ5YzQ1MTY4ZWZmN2JlOTg3YzQwMTljYTY3NmQyNjU0NjUwZWZjYzEwN2U3M2Y1ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk3MjIyNGIzZGE3ODdjY2ZjNTdhNWFmMTNkMmM1YmFiNjEyNTljMWI2YTdlNDkyYzMwNWUwYTliMDAwMmM0YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T21:50:30.926Z"
+    "at": "2026-12-23T00:15:13.163Z"
   }
 }

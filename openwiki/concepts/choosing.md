@@ -9,7 +9,7 @@ links:
     to: processes-splitting
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T21:50:30.926Z
+    at: 2026-12-23T00:15:13.163Z
 sources:
   - id: openwiki-source-0f561ca7c1792953aa94924f
     resource: repo://src/prompteng/choose.py
@@ -31,7 +31,7 @@ generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T21:39:45.405Z" 
 3. **What shares words** with the message, the best match first.
 4. **What an earlier message brought in** and the agent did not get yet. That is so only in a session with [several projects](several-projects.md).
 
-An agent can name prompts by id instead. These replace 2 to 4. In the text they stand after 1, but they get their room first. One that applies anyway keeps its place in 1.
+An agent can name prompts by id instead. These replace 2 to 4. In the text they stand after 1. They come on top of the [budget](#room), so they take no room from the others. One that applies anyway keeps its place in 1.
 
 To see why a prompt came, run `prompteng prepend --json` with the message, and with the context in `-c`. It gives the reason for each prompt that came, and lists what was left out, given before or ended. For a prompt that is `always` and for a context, the reason names the context, even if that is not known. A prompt that is in none of these lists was brought in by nothing, or its context kept it out. Leave out the `--session` of a running agent, because the command counts as a message there and changes what the session remembers.
 
@@ -42,7 +42,7 @@ An edit of the source has no effect until the next split. `prompteng split --che
 A program that runs agents can hand a person's words over in markup, between texts of its own. `message.py` reads such a message, and [docs/adopting.md](../../docs/adopting.md#when-a-program-wraps-the-messages) says how to set it up under `[message]`. The result, `Said`, has two parts: the words that choose prompts, and the texts whose first lines may give the context. The agent and the verifier still get the message as it came.
 
 - **Without markup** all of the message counts for both.
-- **With settings for it**, any tag in the message is enough to make it a program's. Then only the elements under `context` can give the context. The words of the elements under `words` choose the prompts. If there are no such elements, those of all the text do. That is so for a single empty one too, which is a known fault.
+- **With settings for it**, any tag in the message is enough to make it a program's. Then only the elements under `context` can give the context. The words of the elements under `words` choose the prompts. If there are no such elements, those of all the text do. If there are some, but without a word in them, neither a phrase nor shared words bring in a prompt.
 - **Without settings**, a message that begins with a tag cannot give the context, because nobody has said whose words are whose. One that begins with other text counts as typed.
 
 Where all of the text chooses the prompts, tags are not words. But they are taken out only if the message has at least one element with both its tags, so that somebody can still write `List<String>`. In an element under `words` none is taken out.
@@ -87,7 +87,7 @@ A prompt that says the same in other words is missed. That is what `when` is for
 
 ## Room
 
-`budget` counts the characters of the whole block, tags included. `limit` counts only what this message or an earlier one brought in, by phrase or by words. One that the agent still has takes a place too, although it is only named. A prompt that does not fit does not stop a shorter one after it. But what was left out is not tried again if another one has to go later.
+`budget` counts the characters of the whole block, tags included. `limit` counts only what this message or an earlier one brought in, by phrase or by words. One that the agent still has takes a place too, although it is only named. A prompt that does not fit does not stop a shorter one after it. And if the block gets too long with the names, so that a prompt or some of the names have to come out, all that was left out is tried once more.
 
 If something does not fit that applies whatever the message says, the person gets a warning with all the names, and the agent is told to read it before it goes on. It gets up to ten of the names, and how many more there are. The general prompts get room first, so it is mostly the most special one that is left out. Of the rest, up to ten are named, so that the agent can read them. It does not learn that there are more. These names take room too. When the block is too long, the prompts that the message brought in go first, then the names one by one, and only then what applies whatever the message says.
 
