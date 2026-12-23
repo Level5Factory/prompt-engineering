@@ -9,7 +9,7 @@ links:
     to: processes-splitting
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T23:51:16.183Z
+    at: 2026-12-23T00:15:13.163Z
 sources:
   - id: openwiki-source-0f561ca7c1792953aa94924f
     resource: repo://src/prompteng/choose.py
@@ -31,7 +31,7 @@ generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T21:39:45.405Z" 
 3. **What shares words** with the message, the best match first.
 4. **What an earlier message brought in** and the agent did not get yet. That is so only in a session with [several projects](several-projects.md).
 
-An agent can name prompts by id instead. These replace 2 to 4. In the text they stand after 1. They take no [room](#room) from the others. One that applies anyway keeps its place in 1.
+An agent can name prompts by id instead. These replace 2 to 4. In the text they stand after 1. They come on top of the [budget](#room), so they take no room from the others. One that applies anyway keeps its place in 1.
 
 To see why a prompt came, run `prompteng prepend --json` with the message, and with the context in `-c`. It gives the reason for each prompt that came, and lists what was left out, given before or ended. For a prompt that is `always` and for a context, the reason names the context, even if that is not known. A prompt that is in none of these lists was brought in by nothing, or its context kept it out. Leave out the `--session` of a running agent, because the command counts as a message there and changes what the session remembers.
 
