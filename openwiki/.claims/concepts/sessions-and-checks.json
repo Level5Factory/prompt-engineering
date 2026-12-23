@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fea99a14ad3ed721013e160fc85b1228354eea217b3853c6d0b77481ee0a04ce",
+  "pageVersion": "sha256:9e6fa3fb7b5d28847265c0791fc8f6f3864fe370f2f6cf049f5ca6ea705574f6",
   "claims": [
     {
       "id": "claim_52c5d97fc4784f199e5d891c5931f5ce",
@@ -182,17 +182,39 @@
     },
     {
       "id": "claim_d26130b9d355403392961e5e2f19e9f8",
-      "statement": "An answer with the outcome nothing that names checks that broke counts as no answer.",
+      "statement": "If an answer with the outcome nothing names checks that broke, unavailable decides about the step, but the verifier counts as at work.",
       "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L472-L479",
+          "version": "repo-lines-v1:sha256:de329802b876f4a1cf9ee22adb7d85afef3d9f3d5f61a54a027cf20c4761c161:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWE3ZmYwMDRiYjU1MzE0OTdhZDlmYzMwMTE3ZDI5ZDM3NDFkMTI0MWUzNTRlMTQyOWQ4NzYyMDEwNmRiZWY5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTNhYmJkMWUxM2U0ZDAxYjYyM2RjMzRlOTg5ZWMwMWMwMWYyZDYwNzkzN2NmNTgxZTgxODAwZDU1MzU1YTI1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjlkYWM5YjM2OGQzYTIyMmYzYWY3NWIyNGIzMDhhM2UxNzYxYTg3NmM5MWM0YWJmNDU2MzJkODA4OWZmYmEwMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1YTJkMGQxZTcwZTUwODM5Y2IyZTIyZmFiYWM3OTRhMjY3MTRmNzlkNjg4ZGNkODBjNzk1N2E0ZTgxMWI3MiJ9"
+        },
         {
           "resource": "repo://src/prompteng/verifier.py#L116-L126",
           "version": "repo-lines-v1:sha256:417e0167092478a068a9998673af9bc95e72cf76256c2cdce5225b0f013f3d60:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1NDVhOTVjMDQ2Y2ZiNDJiNjU1MDU0MmE0ODlhNmQ3NjZmMzVhOGM1NWViOTYyZWJmZTcwMTRhZjhiZDJjZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExYjVjMzlkYzlmNTc2YmRjMGQ2OGVmZWRmZjc2ZDVmY2U1Zjg4ZjJjNGU5OWJjNzQxZjFhMzFlMTUzZTNhNjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhMTE5YzcwMWFjNTdlOTgxNTBjNWZlZWVjN2M5NTQ3ZjNmMmMyZGQ5ZjEyNmZmN2Q5NWFmN2E3NzZjMTRlYzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5ZjdhNDhkZmZjOTBkYjgyOTVkZGVkOGNjZTFlOGZmZTFjOTBlOTFiYWM4ZDljMjM0OGZkZjIxZmMwMmJlNWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e5a65c870ee14c6fa19f26993aea21cd",
+      "statement": "Only a verifier that gives no answer counts towards the three times after which it is left alone. Every answer sets the count back, also unchecked, and nothing or an allow beside checks that broke.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L216-L223",
+          "version": "repo-lines-v1:sha256:fd53f9e015189a6f7e6d99f418d9e8bbf434625b51b193a9bbfa322a19059f93:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzZlY2FjYzkzYzdjNjg0YmI2MGY5MWVmZjU0NjVlNWYyZWE3YWE1OTQ4MGYyMjE5YjEwYzllZjlhMDFhYmUzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDM3OGVlODVmYTkyOWI0OGEyNjJkYmNlZDc5Zjc0MDRhNjNhNzQxYjkyZDgwNTY4NzE2N2MzNjJjZDVlMWNkOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTAxMWI1Mjg3MTYxNDFjNzVkNmVlOTllNGE2ZjQwMGMzNDMzNDU5ZGViYTczZDVkNTExZjZjMjMyNzRjMDI4MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTZkYTc5NjU3OTZkYWJhNTkyMzk3MzQ5Y2I4NmI4MWIzMDBjNTU5NDg5ZGIxZDlhZjgxMmQ3ODgyMDg0MjMxNiJ9"
+        },
+        {
+          "resource": "repo://src/prompteng/session.py#L470-L480",
+          "version": "repo-lines-v1:sha256:c2d2fbd074153b6a7633a78d6b86f5d1c81b1f5759353b9065c8ef116713bfc7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0OGJjNmUzOTNlYzIzMmNiNTRjZDQxY2FkN2M3MDI5ZjQxNmE4MGMxMzc3ZDZhMWNmMDY5ZGUxZmU0ZGJiOTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIxOTIyNTVkOGQ0MjcwZGE3OTg1ZDE4N2ZlM2Y0MjA1OTc0M2JhZjVjY2JjN2U1ZjEwZGZiOTRjZGRjMWY1MTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwYzkwZmUzOGM5MjlmYWI3MDJlMDcxZWRhMGQwNTQwY2I4NDI2NTc1OTBhN2NkYzYzMDU3MjU3NTViNjA2M2QifQ"
+        },
+        {
+          "resource": "repo://src/prompteng/verifier.py#L116-L138",
+          "version": "repo-lines-v1:sha256:960f9250185f4f9aee83b1b1256c3063c23db3177065cccd8089a74e8611407a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1NDVhOTVjMDQ2Y2ZiNDJiNjU1MDU0MmE0ODlhNmQ3NjZmMzVhOGM1NWViOTYyZWJmZTcwMTRhZjhiZDJjZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1YjMwN2EyZDk2ZDkxNGUzNmFiM2FlZDQ5Y2IyMzNmYzRiOGEwNzgzNmVkNDZlODc3YTQ3OTJjZjRmZWYzODMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhMTE5YzcwMWFjNTdlOTgxNTBjNWZlZWVjN2M5NTQ3ZjNmMmMyZGQ5ZjEyNmZmN2Q5NWFmN2E3NzZjMTRlYzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljMjA3MmI1YTFlZjg5NjlhYzMxYTMyYzAxNjY4ZWI0NDVlNDk4MGZlMDcwY2IwZmI0YmE3NWVlNzNkNjNkZTMifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T23:51:16.183Z"
+    "at": "2026-12-23T00:07:18.846Z"
   }
 }

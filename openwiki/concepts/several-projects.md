@@ -11,7 +11,7 @@ links:
     to: concepts-sessions-and-checks
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T23:51:16.183Z
+    at: 2026-12-23T00:07:18.846Z
 sources:
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py
@@ -36,7 +36,7 @@ Settings or prompts can also appear in the session's own folder after a session 
 
 A project below that has the same name as the session's folder is called `folder/name` in the answers.
 
-The list is in a file beside those of the sessions, and `/clear` makes it anew with what is there by then. So does the next event if the file was cleared away after 30 days without use. As long as it could not be written since the session began, each event goes by what is there at that moment. Then a project that was fetched later takes part too. And settings that appear in the session's own folder hide all the others, because only the file says that the session began above them. But then the sessions can seldom be kept either, and each project fails with an error when the session starts and at every message.
+The list is in a file beside those of the sessions, and `/clear` makes it anew with what is there by then. So does the next event if the file was cleared away after 30 days without use. As long as it could not be written since the session began, each event goes by what is there at that moment. Then a project that was fetched later takes part too, although nobody approved it. And settings that appear in the session's own folder hide all the others, because only the file says that the session began above them. Both are known faults. But then the sessions can seldom be kept either, and each project fails with an error when the session starts and at every message.
 
 ## Whose verifier runs
 

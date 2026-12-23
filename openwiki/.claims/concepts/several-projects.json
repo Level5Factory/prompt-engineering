@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:565aa645c232fd6880ed9990544579c620a90cf36bbc708864af10499d6a5c3f",
+  "pageVersion": "sha256:872370e6b9cff686a8dff341310dafb8ec843cec67eb76854f4571e029717395",
   "claims": [
     {
       "id": "claim_5906f1d142014552ae30a90520328881",
@@ -84,17 +84,21 @@
     },
     {
       "id": "claim_5f67e385a73a49f386762d4e3f35134f",
-      "statement": "If the list of projects cannot be kept, settings that appear in the folder of the session hide the projects below it.",
+      "statement": "If the list of projects cannot be kept, settings that appear in the folder of the session hide the projects below it, and a project that was fetched later takes part although nobody approved it. Both are known faults.",
       "evidence": [
         {
           "resource": "repo://src/prompteng/workspace.py#L132-L139",
           "version": "repo-lines-v1:sha256:224ff3e40efc857cd4cdc8fb63a25938d84c0b8e83ba384694cfad77d3ea2852:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGVhNmY0YWEwNDJjYzhhNjg3MTAyY2NkZjBkYWZmYzIwMDUzN2VhMjVkOTE0MGRmOTgzMmFmYTJlZmU5YTlmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA3OWUxNDVkNzU3OTg1NjdjYmU1NWRmMjhkZDUwNGY1MTAwMWQwMGIxNzA2ZWUyMjIwNGQ0MGI4YmQ0NGViOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODI5ZWUwMTA3MDU2ZmYwMWVjZTkyZjIzYmIzODA4MDZjZGQyNTQ3MTFmOTgyYWU1ZjZiNzRlOWY0ZWVhZjExMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWU5NzI4ZDAzYzBkZDJmZGQ4MzZmOGVmMTViMmY4NzIzN2RhMjA1OGQ0MzcyZDhmYmY5MmE2NzExMjE4ODNkMCJ9"
+        },
+        {
+          "resource": "repo://src/prompteng/workspace.py#L146-L148",
+          "version": "repo-lines-v1:sha256:3a5ff709e407798b8cbacec7360df8004c25d8cce056ed59a61df79b24998d7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg4NGNmZjMwNTcyMzk4NDA3YzM3ZjQwNWE2YjRjMTQ2Mzc5ZmJmM2VmYjAzNTQ5NjEwMjdhYTI3ZTFkMDJiOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRmYmYwM2IyMDI1ZjRkZjMxY2QyNDlhNjMyOGUzNWNiMTVmZmNmMTg4YWU4ODY5M2QzZTBjYWEwNjgwZDg5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjM2MGEyNmQ5MjlmYmM2YzkyNmM4MDFhYjY1N2JiODYyZjEyMTU2ZDQwODM4MTdhYjM1YTUwZTZhOTM2Mzk1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDY1OWY2NTAxYjJmMWUyY2U2YWFlZTY5MDE1NWFjOGY0YjMxNTUzMDNjZjhhOGViMDQxODg1NjBmMzFkMjk5YyJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T23:51:16.183Z"
+    "at": "2026-12-23T00:07:18.846Z"
   }
 }

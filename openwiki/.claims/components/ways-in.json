@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1462ac4f298602dfcbba5c92af4bb8c53949c772c6ddbafa0bcf574b792b6289",
+  "pageVersion": "sha256:ae2beddaf7d8769cfb0dec0bf3b4b5d2a0453b4a4fa066e79d14577dcca0f9c1",
   "claims": [
     {
       "id": "claim_e9445624aafe4a0cbc84e1dd7525f7a1",
@@ -152,7 +152,7 @@
     },
     {
       "id": "claim_99b7958c44b44f67ad438f987f6f1269",
-      "statement": "A verifier is remembered with its unavailable, also if nobody approved it and its settings say deny. If the settings had a mistake since the session began, it is not, so what they held back is free when they disappear.",
+      "statement": "A verifier is remembered with its unavailable, also if nobody approved it and its settings say deny. If the settings had a mistake since the session began, it is not, so what they held back is free when they disappear, which is a known fault.",
       "evidence": [
         {
           "resource": "repo://src/prompteng/claude_code.py#L174-L175",
@@ -190,17 +190,41 @@
     },
     {
       "id": "claim_8ae87dc634d74f119921a5a12a68750d",
-      "statement": "What cannot be written into the file of the Workspace is dropped without a word.",
+      "statement": "What cannot be written into the file of the Workspace is dropped without a word. So a verifier that could not be noted there since it was first seen is not missed when it disappears, which is a known fault.",
       "evidence": [
         {
           "resource": "repo://src/prompteng/workspace.py#L125-L130",
           "version": "repo-lines-v1:sha256:fa9081f3231e5c53a13bdf446ef95f9938687d2f99054f6a248193dea7c0adc5:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDI3NDY4NzZiZjgwNTA0MWZmYzY3OGMyMTU0MTY3N2IyMjA4MGRlMmMwYjBkYTcxYzU1MmNiODZlMDUzMjAxNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTM4OGEwYWRhZDVmZGVmMjM3MTEwYTU0OGNkMDZjNGQ1NjIyYWViNTFkNmYyYTQ4ZjA0M2EzMzZlMmQwZDQ3ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2M0YTExY2I2ZjMwZjg0OGU4ZWY0MWRiODMyYjczYWZhODQ5NDg4MThjN2VkOGU1MjNkYTBjNzg0MDNiNGRkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjM0YzFiNTRlNjA3YjIwYWYxYjU4OTJmYjk5YjBjYmQ2YTY2NzZjMTNkYjMyZmU1Yzc2OWI3NDA4OGExMTczZSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_c19d1b5b5cce41e9bbcd0a3ac9e8b7be",
+      "statement": "A clear deletes the file of the Workspace before it is read. So a verifier that is gone by then is forgotten and nobody is told, also one with deny, which is a known fault.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/workspace.py#L101-L106",
+          "version": "repo-lines-v1:sha256:b29bc0a60b989dcc212c6af7fcb7af99d742a2935cf3b2fa1117a03adcbe6d8b:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU2OWNiMDkyODBlZTA3ODE5NDVlNDhkNDA0MWJkMmRmYWFlNjkxYWQyZWFiZjVkM2NiYTA4NDZjNzIxNmNhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFlYzcxNjBmMWY4OWFlODEzMTE5YzQ2MmI4MzY3OTliMWVhNDNiYjRiODg2YzExNjBkM2RhNjM2OThmM2VhZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmM5MjRjNzhjNTUwNzAzMThmOGEwZmZiY2ZjMTAxODE3NWRmMjI0YTZlMjY4MWYwNzVlODFkYTliNjE0Y2JlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmQ4YjcwMzczZDQwOGE2OWQwZmRlMjliNjJjMmM3ZjdmOTJkYzI0OGJjNjQ4NmM2MzRmYjc4NjJiOGFhYjU1ZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f4e251b82a254788a54c153cf1b2b550",
+      "statement": "With start, the session is forgotten before an unknown prompt id is refused, over MCP and on the command line. This is a known fault.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/cli.py#L167-L172",
+          "version": "repo-lines-v1:sha256:33b8507d0a154de81855871b7a31d61747ce72fdb991fa9b76077bd5007128c1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTgyYzQ1MjQ1YmVlZjgyNTNlZjUxZTcxYjczYmJkZjE0M2NkNTgzN2ZkMzNhNTg0MjUyMjg5NjcyM2RjOTBhMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2EzYmE5NGRiY2VmZDU3NGJkYjE1MmU1MjUzNGIwZjE3YzM5ZWY4ODVlOGFkMWNlMDlkYTA3NzMyNmQ2MDAwMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDU3MjJiOGM0ZjI4MzFhMDhhNmZmMTY4ZDE2NTExNGI2ZmRiYWNmOTg0MjE1MzY2Mjc3NjkzYmRjYjNiZDAyMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWM4YWQzY2U1ODMyYzgxZGY5NjM3NTY4MzA2MDFhNDEzNzA5NjRhOTYxZjg3YjRiYjJhNjcxMjMxMjNmZGE5YyJ9"
+        },
+        {
+          "resource": "repo://src/prompteng/mcp_server.py#L82-L86",
+          "version": "repo-lines-v1:sha256:57402fb7c9c0ffbfe0f1df96e227ef52b38adf7d899fc8a1cb24d16bb688b6bb:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2Q4OTQyMDc3YzY1MTk1OThkYmI2ZWZiNjg1ZTRhNWUyM2EwNTBhM2YyMGVjNTQ4MWVhNTE3YzFhMzNjMmI3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U4MzY4NzgyOGQ0ZDBkOWE4ZmViNDA0NmQwNzcyM2QwYTVmOGU2ZDI2YmU0OTdlOWFmMWY3NzJhMWUxYjZiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzI4NzZiZTU5NWY2YzE2MTczY2Y3OGFhMjVkZTBmYzg5NjcxMjAwMWMyYmNhODRkZmM2MzM1OGIwY2Y1ODU0MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWVjMTM3NzgyM2NlMjIzMTc0MGVmN2MxZGIzYjI5ZDJjOTNmOTgxZjE3MTUwMDNjZWI2OGYyMDA3M2RlYmJiOCJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T23:51:16.183Z"
+    "at": "2026-12-23T00:07:18.846Z"
   }
 }

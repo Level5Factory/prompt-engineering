@@ -11,7 +11,7 @@ links:
     to: concepts-several-projects
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T23:51:16.183Z
+    at: 2026-12-23T00:07:18.846Z
 sources:
   - id: openwiki-source-59054acd3a7eb26a27ec7487
     resource: repo://hooks/hooks.json
@@ -65,16 +65,16 @@ An error in the hook is shown to the person, and the agent goes on. What the ver
 Two more cases are treated in the same way:
 
 - **`prompteng.toml` has a mistake.** If it said `unavailable = "deny"` when it could last be read in this session, that still holds. Otherwise `config.py` looks in its plain text for a line that sets something to `deny`, or that gives `unavailable` another value than `allow`. So a slip does not turn `deny` into `allow`.
-- **The verifier goes missing**, for example because another branch has no `prompteng.toml`. `Workspace` keeps which projects had one in this session, and with which `unavailable`. That goes for a verifier that nobody approved too, if its settings say `"deny"`. With `"deny"` every step is held back. With `"allow"` the person is told with each message and at the end of each turn, and the agent is asked to pass it on. Both end when the settings are back, or when the session is ended and resumed, which is told then. A `/clear` ends them too, and nobody is told that there was a verifier.
+- **The verifier goes missing**, for example because another branch has no `prompteng.toml`. `Workspace` keeps which projects had one in this session, and with which `unavailable`. That goes for a verifier that nobody approved too, if its settings say `"deny"`. With `"deny"` every step is held back. With `"allow"` the person is told with each message and at the end of each turn, and the agent is asked to pass it on. Both end when the settings are back, or when the session is ended and resumed, which is told then. A `/clear` ends them too, but nobody is told that there was a verifier, which is a known fault.
 
 Above several projects, a verifier that nobody approved is [a third case](../concepts/several-projects.md#whose-verifier-runs).
 
-In these cases `unavailable = "deny"` does not hold. The first three are known faults:
+In these cases `unavailable = "deny"` does not hold. They are known faults:
 
 - `prompteng.toml` is there, but could not be opened since the session began. The person is told at every step, and the agent goes on.
 - The error comes before the projects are found, for example because the event is not JSON. The same happens then.
 - `python3` is older than 3.11, see [The plugin](#the-plugin). The person is told only when the session starts.
-- `prompteng.toml` had a mistake since the session began, and disappears. The hold then ends with the file, and nobody is told. That is on purpose: the mistake holds back every action, so only a person can take the file away.
+- `prompteng.toml` had a mistake since the session began, and disappears. If the hold rested only on the text with the mistake, it then ends with the file, and nobody is told. Until then every tool of the agent is held back, also one that would delete the file.
 - `prompteng.toml` disappears, and the file of the `Workspace` could not be written since the verifier was first seen. Nothing then says that there was one, because that is noted only in this file.
 
 ### The plugin
@@ -87,7 +87,7 @@ One process can serve an agent and its subagents, each under its own name in `ag
 
 The process cannot see when a new conversation begins. So every call gives the texts again, unless the agent says with `kept` that it still has them. `prepend_prompts` returns the prompts without the message, because the agent has that already, and leaves out every other field that is empty.
 
-`start` begins the session anew. A context name that the settings do not have is refused before that, so that such a slip forgets nothing. An unknown prompt id is refused only after it. The agent is told why. `_telling` makes a `ToolError` of the errors that this tool raises itself and of those of a file that cannot be read, because the SDK hides the text of any other error. So a new tool needs `@_telling` too.
+`start` begins the session anew. A context name that the settings do not have is refused before that, so that such a slip forgets nothing. An unknown prompt id is refused only after it, so this slip does forget the session, which is a known fault. The agent is told why. `_telling` makes a `ToolError` of the errors that this tool raises itself and of those of a file that cannot be read, because the SDK hides the text of any other error. So a new tool needs `@_telling` too.
 
 ## The command line
 
