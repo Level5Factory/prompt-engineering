@@ -30,14 +30,14 @@ Only the second event is needed. Each of the others adds what the last column sa
 | `PostToolUseFailure` | After one that failed | `tool_name`, `tool_input`, `error` | The same |
 | `Stop` | The agent has answered | `last_assistant_message`, and `stop_hook_active`: `true` if this turn went on because of an earlier `deny` | The check of the response |
 
-If you can't tell what the response was, leave `last_assistant_message` out. The response then counts as not verified, and never as an empty one that passed. For what a subagent does, add `agent_id` with any name for it.
+If you can't tell what the response was, leave `last_assistant_message` out or say `null`. The response then counts as not verified, and never as an empty one that passed. For what a subagent does, add `agent_id` with any name for it.
 
 ## What you get
 
 | Field | What to do with it |
 | --- | --- |
 | `context` | Give it to the model: in front of the message, or after the tool's output. Leave everything that you gave before as it was, so that [the model's cache](caching.md) keeps it |
-| `notice` | Show it to the person |
+| `notice` | Show it to the person, and not to the model: it can say [how to go on without the verifier](settings.md#when-the-verifier-gives-no-answer) |
 | `decision` | `deny`: hold the message or the action back, or let the agent go on with its answer. After an action it has already run, so only tell the model. `ask`: let the person decide about the action. If nobody can be asked, hold it back |
 | `reason` | Why. Give it to the model, except for a message that is held back: then show it to the person |
 
@@ -97,4 +97,4 @@ You may not need a program in between. The names that Claude Code, Gemini CLI, K
 
 ## Add it here
 
-An adapter that others can use is welcome as a pull request. It needs a line in `AGENTS` in [`agents.py`](../src/prompteng/agents.py), which says what the agent can't do, and a function there if its answers have a form of their own. In [`test_agents.py`](../tests/test_agents.py) it needs a class that sends what the real program sends and takes what it takes, and then goes through the same tests as all the others. Add it to the table in [the guide to the agents](agents.md), with the version that you tried.
+An adapter that others can use is welcome as a pull request. It needs a line in `AGENTS` in [`agents.py`](../src/prompteng/agents.py), which says what the agent can't do, and a function there if its answers have a form of their own. If it tells its commands their session in a variable, name that there and in `_HERE` in [`session.py`](../src/prompteng/session.py). In [`test_agents.py`](../tests/test_agents.py) it needs a class that sends what the real program sends and takes what it takes, and then goes through the same tests as all the others. Add it to the table in [the guide to the agents](agents.md), with the version that you tried.

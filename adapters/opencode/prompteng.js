@@ -6,7 +6,8 @@ const COMMAND = ["prompteng", "hook", "--agent", "opencode"]
 const HERE = "PROMPTENG_SESSION" // tells the commands that the agent runs which session they are in
 
 export const Prompteng = async ({ client, directory }) => {
-  const parents = new Map() // each session that was seen here, with the one that it works for
+  const parents = new Map() // the session that each one works for, or nothing if it is the person's own
+  const begun = new Set() // those that a message came to
   const starts = new Map() // what the start of a session said, until a message brings it
   const rounds = new Map() // sessions that go on because the end of their turn was held back, with the reason
 
@@ -28,15 +29,23 @@ export const Prompteng = async ({ client, directory }) => {
     }
   }
 
+  const parentOf = async (session) => {
+    if (!parents.has(session)) {
+      const { data } = await client.session.get({ path: { id: session } }).catch(() => ({}))
+      parents.set(session, data?.parentID ?? "")
+    }
+    return parents.get(session)
+  }
+
   const begin = async (session) => {
-    if (parents.has(session)) return
-    const { data } = await client.session.get({ path: { id: session } }).catch(() => ({}))
-    parents.set(session, data?.parentID ?? "")
-    if (!data?.parentID) starts.set(session, (await ask("SessionStart", session, { source: "resume" })).context)
+    if (begun.has(session)) return
+    begun.add(session)
+    if (await parentOf(session)) return
+    starts.set(session, (await ask("SessionStart", session, { source: "resume" })).context)
   }
 
   const end = async (session) => {
-    if (!parents.has(session) || parents.get(session)) return
+    if (!begun.has(session) || parents.get(session)) return
     const again = rounds.delete(session)
     const { data } = await client.session.messages({ path: { id: session } })
     const last = data?.at(-1)
@@ -62,24 +71,28 @@ export const Prompteng = async ({ client, directory }) => {
       }
       const text = [starts.get(sessionID), reply.context].filter(Boolean).join("\n\n")
       starts.delete(sessionID)
-      // Parts are put in the order of their ids, so this one sorts before the first.
-      if (text) parts.unshift({ ...first, id: first.id.slice(0, 4) + "0" + first.id.slice(5), text, synthetic: true })
+      // Parts are put in the order of their ids, which are digits and letters after `prt_`. So this one is the first.
+      if (text) parts.unshift({ ...first, id: `${first.id.slice(0, 4)}-${first.id.slice(5)}`, text, synthetic: true })
     },
     "tool.execute.before": async ({ tool, sessionID }, { args }) => {
       const reply = await ask("PreToolUse", sessionID, { tool_name: tool, tool_input: args })
       if (reply.decision) throw new Error(reply.reason)
     },
     "tool.execute.after": async ({ tool, sessionID, args }, result) => {
-      const fields = { tool_name: tool, tool_input: args, tool_response: result.output }
-      const { context } = await ask("PostToolUse", sessionID, fields)
-      if (context) result.output = `${result.output}\n\n${context}`
+      const output = result.output ?? result.content ?? result // a tool of an MCP server gives a list of parts
+      const { context } = await ask("PostToolUse", sessionID, { tool_name: tool, tool_input: args, tool_response: output })
+      if (!context) return
+      if (typeof output === "string") result.output = `${output}\n\n${context}`
+      else if (Array.isArray(output)) output.push({ type: "text", text: context })
+      else say(context)
     },
     "shell.env": async ({ sessionID }, { env }) => {
       if (sessionID) env[HERE] = parents.get(sessionID) || sessionID
     },
     event: async ({ event }) => {
-      if (event.type === "session.compacted") await ask("PostCompact", event.properties.sessionID)
-      if (event.type === "session.idle") await end(event.properties.sessionID).catch((error) => say(error.message))
+      const session = event.properties?.sessionID
+      if (event.type === "session.compacted" && !(await parentOf(session))) await ask("PostCompact", session)
+      if (event.type === "session.idle") await end(session).catch((error) => say(`The response was not verified: ${error.message}`))
     },
   }
 }

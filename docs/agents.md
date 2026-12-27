@@ -36,7 +36,7 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 | Notes for you, such as "not verified" | shown | shown | from the agent | from the agent [^8] | from the agent | shown [^1] | shown | from the agent |
 
 [^1]: In its terminal. An editor that starts Gemini CLI gets the prompts for each message and the check of the response, but no list, no check around an action and no notes.
-[^2]: At once if the tool worked and gave less than 2,000 characters of text. Otherwise with the next step, because Kimi Code shows a hook no more than that, and has it replace the whole output to add something.
+[^2]: At once if Bash, Edit, Glob, Grep, Read or Write worked and gave less than 2,000 characters. Otherwise with the next step: to add something, a hook has to replace the whole output, and of a longer one, or of a picture, it doesn't see all.
 [^3]: Not after a tool that failed: a plugin is not told of that.
 [^4]: Copilot CLI doesn't tell its hooks what the response was. It is read from the session's record on your disk. If it isn't there in time, the response counts as not verified.
 [^5]: Not with `kimi -p`, which runs no hook at the end.
@@ -44,7 +44,7 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 [^7]: When Gemini CLI compacts by itself, no hook can tell. Then it returns after ten messages at the latest.
 [^8]: At the end of a turn, its terminal shows them to you.
 
-"With the next step" means with the output of the next tool or with your next message, whichever comes first. "From the agent" means that the agent is asked to tell you, since its program shows you nothing that a hook says.
+"With the next step" means with the output of the next tool or with your next message, whichever comes first. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. It is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
 
 We ran each of these programs with prompts and a verifier, on Linux and with a stand-in for the model. That shows what each program passes on, and not how well a model follows it. They change often, so a later version can behave differently. If yours does, [open an issue](https://github.com/Level5Factory/prompt-engineering/issues/new/choose).
 

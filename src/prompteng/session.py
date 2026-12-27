@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import shlex
+import shutil
 import sys
 import time
 from collections.abc import Iterable, Sequence
@@ -35,7 +36,7 @@ _UNUSED = 30 * 24 * 3600  # seconds after which a session's file is cleared away
 _FAILED = f"failed {_STAND_DOWN} times in a row and is not asked again until the next message."
 STOOD_DOWN = f"Not verified: the verifier {_FAILED}"
 _UNHEARD = "Not verified: the agent did not tell its hooks what it answered."
-_HERE = (  # one that somebody's own adapter can set, and then what each agent sets
+_HERE = (  # one that somebody's own adapter can set, and then what each agent in `agents.py` sets
     "PROMPTENG_SESSION",
     "CLAUDE_CODE_SESSION_ID",
     "CODEX_SESSION_ID",
@@ -82,6 +83,10 @@ def clear_unused() -> None:
         with suppress(OSError):  # another session clears it at this moment, or the folder is closed to us
             if file.stat().st_mtime < time.time() - _UNUSED:
                 file.unlink(missing_ok=True)
+    for folder in _state_folder().glob("[0-9a-f]" * 32):  # what an agent was still to be told
+        with suppress(OSError):
+            if folder.stat().st_mtime < time.time() - _UNUSED:
+                shutil.rmtree(folder)
 
 
 def session_here() -> str:

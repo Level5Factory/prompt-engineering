@@ -36,15 +36,16 @@ const hooks = await Prompteng({ client, directory })
 for (const [step, sessionID, value, more] of steps) {
   try {
     if (step === "message") {
-      const part = { id: "prt_1abc", messageID: "m", sessionID, type: "text", text: value }
-      const parts = [part, { id: "prt_1abd", type: "text", text: "a file", synthetic: true }]
+      const part = { id: "prt_0abc", messageID: "m", sessionID, type: "text", text: value }
+      const parts = [part, { id: "prt_0abd", type: "text", text: "a file", synthetic: true }]
       await hooks["chat.message"]({ sessionID }, { message: {}, parts })
-      seen.push(parts.toSorted((a, b) => (a.id < b.id ? -1 : 1)).map((each) => each.text))
+      const stored = Object.fromEntries(parts.map((each) => [each.id, each.text]))
+      seen.push(Object.keys(stored).toSorted().map((id) => stored[id]))
     } else if (step === "tool") {
-      const args = { command: value }, result = { title: "", output: "done", metadata: {} }
+      const args = { command: value }, result = more ?? { title: "", output: "done", metadata: {} }
       await hooks["tool.execute.before"]({ tool: "bash", sessionID, callID: "c" }, { args })
       await hooks["tool.execute.after"]({ tool: "bash", sessionID, callID: "c", args }, result)
-      seen.push(result.output)
+      seen.push(result.output ?? result)
     } else if (step === "env") {
       const env = {}
       await hooks["shell.env"]({ sessionID }, { env })
@@ -136,6 +137,27 @@ def test_opencode_gets_what_always_applies_again_after_a_compaction(opencode):
     )
     assert 'id="handbook/tone"' in seen[0][0] and 'id="handbook/tone"' not in seen[1]
     assert seen[3].startswith("done\n\n") and 'id="handbook/tone"' in seen[3]
+
+
+@needs_node
+def test_a_tool_of_an_mcp_server_gives_opencode_its_output_in_parts(opencode, project):
+    part = {"type": "text", "text": "done"}
+    [plain, found, other], toasts, _ = opencode(
+        ["tool", "main", "ls", {"content": [part]}],
+        ["tool", "main", "maybe", {"content": [part]}],
+        ["tool", "main", "maybe", {"something": "new"}],
+    )
+    assert plain == {"content": [part]} and other == {"something": "new"} and "the word is there" in toasts[-1]
+    assert found["content"][0] == part and "the word is there" in found["content"][1]["text"]
+    assert sent(project)["tool"]["output"] == {"something": "new"}
+
+
+@needs_node
+def test_the_compaction_of_a_subagent_is_not_one_of_the_session(opencode):
+    seen, _, _ = opencode(
+        ["message", "main", "hello"], ["tool", "main", "ls"], ["session.compacted", "child", ""], ["tool", "main", "ls"]
+    )
+    assert seen[3] == "done"
 
 
 @needs_node

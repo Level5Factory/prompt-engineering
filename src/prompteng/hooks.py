@@ -15,6 +15,7 @@ Nobody chose to run what those repositories name, so their verifiers wait for ap
 from __future__ import annotations
 
 import os
+import re
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -39,8 +40,22 @@ _HOW_IT_ENDS = "Put them back, or end the session and resume it, to go on withou
 _IT_ENDED = "The session goes on without it."
 _TELL = "Tell the person that the checks have stopped."
 _HELD = "Every step is held back until the person puts this right. Stop, and tell them why."
+_ASIDE = re.compile(" ?\x02([^\x03]*)\x03?")  # that has no end where the text was cut short
 _WHICH = "prompteng could not find out which project this step is about: {}"
 _NO_PROMPTS = "prompteng failed after this step was checked, so it has no prompts: {}"
+
+
+def _aside(text: str) -> str:
+    """Marks what only the person may read, in a notice that an agent may have to pass on."""
+    return f"\x02{text}\x03"
+
+
+def for_person(text: str) -> str:
+    return text.replace("\x02", "").replace("\x03", "")
+
+
+def for_agent(text: str) -> str:
+    return _ASIDE.sub("", text)
 
 
 def failed(error: Exception) -> Reply:
@@ -84,9 +99,9 @@ class Reply:
     """What an event is answered with, before it takes the form that the agent wants."""
 
     context: str = ""  # for the agent, beside the message or after the action
-    notice: str = ""  # for the person
+    notice: str = ""  # for the person: read it with `for_person`, or `for_agent` if that one has to pass it on
     decision: str = ""  # "deny" when the step is held back, and "ask" when a person has to allow it
-    reason: str = ""  # why it is held back, for the one who can put it right
+    reason: str = ""  # why it is held back, for the one who can put it right: the person if it is their message
 
     def __or__(self, other: Reply) -> Reply:
         """This one, with what the other has in place of its own."""
@@ -195,7 +210,7 @@ class _Project:
             if self.anew:
                 self.note += f" {_IT_ENDED}"
             else:
-                self.way = _HOW_IT_ENDS
+                self.way = _aside(_HOW_IT_ENDS)
         if not config or self.gone and self.deny and self.event != "SessionStart":  # that one holds nothing back
             raise ConfigError(self.note)
         self.deny = config.unavailable == "deny"
@@ -206,7 +221,8 @@ class _Project:
             self.note = f"Not verified: the verifier of {self.name} is a command that nobody approved for {folder}."
             real = self.place.resolve()  # a link does not approve what it leads to
             both = real.is_relative_to(folder.resolve())
-            self.way = f"To run it, set {TRUST} to {'that folder, or to the one of ' + self.name if both else real}."
+            which = "that folder, or to the one of " + self.name if both else real
+            self.way = _aside(f"To run it, set {TRUST} to {which}.")
             if self.deny:
                 raise ConfigError(self.note)
             config = replace(config, verifier=())
@@ -336,7 +352,10 @@ class _Project:
         elif event == "PostToolUseFailure":
             decision = session.after_action(tool, arguments, payload.get("error"), failed=True)
         elif event == "Stop":
-            decision = session.after_response(payload.get("last_assistant_message"))
+            said = payload.get("last_assistant_message")
+            if callable(said):  # it takes a while to find that out
+                said = said() if session.config.verifier else None
+            decision = session.after_response(said)
         else:
             return Reply()
         self.checked = reply = self._say(session, decision)

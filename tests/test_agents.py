@@ -5,6 +5,8 @@ What an agent sends and takes was read off the real programs, which docs/agents.
 
 import io
 import json
+import os
+import re
 import runpy
 import sys
 from contextlib import redirect_stderr, redirect_stdout
@@ -14,8 +16,9 @@ from pathlib import Path
 import pytest
 from conftest import sent, settings
 
-from prompteng.agents import AGENTS
+from prompteng.agents import _SEE, AGENTS, _Owed
 from prompteng.cli import main
+from prompteng.session import _HERE
 
 ROOT = Path(__file__).parent.parent
 SESSION = "s1"
@@ -123,6 +126,7 @@ class Gemini(ClaudeCode):
         return {"prompt_response": text, "stop_hook_active": again} if event == self.end else fields
 
     def takes(self, event, reply):
+        assert reply.get("hookSpecificOutput", {}).get("hookEventName", event) == event
         assert "permissionDecision" not in reply.get("hookSpecificOutput", {})
         held = reply.get("decision", "")
         assert held in ("", "deny")
@@ -316,6 +320,11 @@ def test_an_event_that_nobody_asked_for_has_no_answer(every):
             assert every.hook(event) == {} and not every.errors.getvalue()
 
 
+def owed():
+    """What is on the disk for the model."""
+    return [json.loads(file.read_text()) for file in Path(os.environ["XDG_STATE_HOME"]).glob("*/*/*.owed")]
+
+
 def test_an_event_that_cannot_be_read_stops_nothing_and_is_told(every, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(b"[1, 2")))
     assert main(["hook", *every.agent.option]) == 0
@@ -323,19 +332,102 @@ def test_an_event_that_cannot_be_read_stops_nothing_and_is_told(every, monkeypat
     assert "deny" not in out and "prompteng failed" in out + err
 
 
-def test_a_closed_state_folder_takes_no_decision_away(every, project, monkeypatch):
+def test_a_closed_state_folder_takes_no_decision_away_and_no_warning(every, project, monkeypatch):
     (project / "file").write_text("")
     monkeypatch.setenv("XDG_STATE_HOME", str(project / "file"))
     assert every("before", "rm -rf /").held == "deny"
-    assert not every("before", "maybe").held
+    heard = every("before", "maybe")
+    assert not heard.held and "the word is there" in heard.model + heard.person + every.errors.getvalue()
 
 
-def test_the_model_is_told_what_the_agent_does_not_show_the_person(every, project):
-    settings(project)
+@pytest.mark.parametrize("first", ["start", "message"])
+def test_the_model_passes_on_what_the_agent_does_not_show_the_person(every, project, first):
     (project / "prompteng.toml").write_text("limit = 'three'")
-    heard, later = every("message", "hello"), every("message", "hello")
-    assert "limit" in heard.person or "Tell the person: " in heard.model and "limit" in heard.model
-    assert not later.model and ("limit" in later.person or "limit" in every.errors.getvalue())
+    for steps in ([first, "message", "after"] if first == "start" else ["message", "after"], ["message", "after"]):
+        turn = [every(step, "hello") for step in steps]
+        told = "".join(heard.model for heard in turn)
+        shown = [heard for heard in turn if "limit" in heard.person]
+        assert len(shown) == len(steps) or told.count("Tell the person: ") == 1 == told.count("limit has")
+
+
+def test_a_fault_that_comes_again_is_told_again(every):
+    for _ in range(3):
+        every("message", "hello")
+        heard = [every(step, text) for text in ("crash", "ls", "crash", "ls") for step in ("before", "after")]
+        told = "".join(each.model for each in heard)
+        assert all("Not verified" in each.person for each in heard[::4]) or told.count("Not verified") == 1
+
+
+def test_the_person_hears_of_a_fault_that_a_subagent_met(every):
+    every("message", "hello")
+    aside = every("after", "crash", agent_id="a7")
+    if aside.person:
+        return
+    assert "Tell the person" not in aside.model and "Not verified" in every("after", "ls").model
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+@pytest.mark.parametrize("way", ["resume it", "PROMPTENG_TRUST"])
+def test_only_the_person_learns_how_to_go_on_without_the_verifier(every, project, unavailable, way):
+    settings(project, unavailable=unavailable)
+    where = {"cwd": str(project.parent)}
+    if way == "resume it":
+        where = {}
+        every("start")
+        settings(project, verifier=False, unavailable=unavailable)
+    model, person = "", ""
+    for step in ("start", "message", "before", "after", "end", "message"):
+        if way == "resume it" and step == "start":
+            continue
+        heard = every(step, "ls", **where)
+        model += heard.model + ("" if step == "message" else heard.reason)
+        person += heard.person + (heard.reason if step == "message" else "") + every.errors.getvalue()
+    assert way in person and way not in model
+    if unavailable == "allow" or every.agent.name != "agent-plugins":
+        assert "Not verified" in model + person
+    if not AGENTS[every.agent.name].shows:
+        assert "What they can do is in prompteng's docs/settings.md" in model
+
+
+def test_the_guide_has_what_the_agent_points_the_person_to():
+    guide = (ROOT / "docs" / "settings.md").read_text()
+    assert re.search("under '(.+)'", _SEE)[1] in re.findall("^## (.+)$", guide, re.MULTILINE)
+
+
+def test_nothing_that_was_told_stays_on_the_disk(session):
+    gemini = session(Gemini)
+    gemini("message", "hello")
+    gemini("before", "maybe")
+    assert "the word is there" in owed()[0]
+    gemini("after", "ls")
+    assert not owed()
+
+
+def test_what_the_model_can_not_take_at_once_waits_for_the_next_step(project):
+    texts = ["a" * 600, "b" * 600]
+    assert all(_Owed(SESSION).owe(text) for text in texts)
+    assert [_Owed(SESSION).pay(900) for _ in range(3)] == [texts[:1], texts[1:], []]
+
+
+def test_no_answer_after_an_action_gets_too_long_for_copilot(session):
+    text = "\n\n".join(f"## Rule {n}\n\n" + f"Mind rule {n} always. " * 40 for n in range(8))
+    Path("rules.md").write_text(text)
+    main(["split", "rules.md", "--max", "300", "--always", "Rule"])
+    copilot = session(Copilot)
+    copilot("message", "hello")
+    copilot("after", "ls")
+    copilot.compact()
+    [rules] = owed()
+    assert len(rules) > 6000 and _Owed(SESSION).owe("y" * 4000)
+    assert [copilot("after", "ls").model for _ in range(2)] == [rules, "y" * 4000]
+
+
+def test_what_an_ended_session_was_owed_is_cleared_away(session):
+    session(Gemini)("before", "maybe")
+    [folder] = (Path(os.environ["XDG_STATE_HOME"]) / "prompteng").glob("*/")
+    os.utime(folder, (0, 0))
+    session(Gemini)("start", session_id="another")
+    assert not folder.exists()
 
 
 def test_no_model_has_to_tell_that_there_is_no_verifier(every, project):
@@ -360,6 +452,10 @@ def test_a_command_finds_the_session_that_its_agent_names(session, monkeypatch, 
     assert 'id="handbook/branches"' not in session(Plain)("message", "push this fix to main").model
 
 
+def test_a_command_looks_for_the_variable_of_every_agent():
+    assert {agent.session for agent in AGENTS.values()} - {""} <= set(_HERE)
+
+
 def test_codex_is_known_by_its_events_too(session, monkeypatch):
     codex = session(Codex)
     monkeypatch.delenv("PLUGIN_ROOT")
@@ -382,6 +478,8 @@ def test_gemini_cli_tells_of_a_tool_that_failed_beside_its_output(session):
     assert sent(Path.cwd())["tool"] == {
         "name": "run_shell_command", "input": {"command": "ls"}, "output": "no such file", "failed": True
     }
+    heard = session(Gemini)("after", "rm -rf", tool_response={"llmContent": "", "error": "no such file"})
+    assert "the word is there" in heard.model
 
 
 def test_gemini_cli_announces_compactions_that_do_not_come(session):
@@ -390,6 +488,13 @@ def test_gemini_cli_announces_compactions_that_do_not_come(session):
     gemini("after", "ls")
     gemini.hook("PreCompress", trigger="auto")
     assert 'id="handbook/tone"' not in gemini("message", "hello").model
+
+
+@pytest.mark.parametrize("fields", [{}, {"tool_output": None}, {"tool_output": {"a": 1}}])
+def test_kimi_code_gets_no_output_that_its_tool_did_not_write(session, fields):
+    kimi = session(Kimi)
+    assert kimi.hook("PostToolUse", tool_name="Bash", tool_input={"command": "rm -rf"}, **fields) == {}
+    assert "the word is there" in kimi("message", "hello").model
 
 
 @pytest.mark.parametrize("tool, output", [("Bash", "x" * 2000), ("ReadMediaFile", "a picture")])
@@ -405,6 +510,35 @@ def test_what_waits_is_not_given_to_a_subagent(session):
     gemini("before", "maybe")
     assert not gemini("after", "ls", agent_id="a7").model
     assert "the word is there" in gemini("after", "ls").model
+
+
+@pytest.mark.parametrize("agent", [Gemini, Kimi, Plain, OpenCode], ids=lambda each: each.name)
+def test_a_response_that_was_not_told_is_no_empty_one(session, agent):
+    settings(Path.cwd(), unavailable="deny")
+    this = session(agent)
+    reply = this.hook(agent.end, last_assistant_message=None)
+    assert "did not tell its hooks" in this.agent.takes(agent.end, reply).reason
+
+
+@pytest.mark.parametrize("fields", [{}, {"last_assistant_message": None}])
+def test_an_agent_that_said_nothing_is_verified(session, fields):
+    settings(Path.cwd(), unavailable="deny")
+    assert session(Codex).hook("Stop", turn_id="t1", **fields) == {}
+    assert sent(Path.cwd())["event"] == "turn-end"
+
+
+def test_the_memory_of_a_subagent_is_not_that_of_the_agent(session):
+    kimi = session(Kimi)
+    kimi("message", "hello")
+    kimi("after", "ls")
+    kimi.hook("PostCompact", trigger="auto", agent_id="a7")
+    assert 'id="handbook/tone"' not in kimi("after", "ls").model
+
+
+def test_the_record_of_copilot_is_only_read_for_a_verifier(session, monkeypatch):
+    settings(Path.cwd(), verifier=False)
+    monkeypatch.setattr("prompteng.agents._last_words", lambda _: pytest.fail("nobody asked"))
+    assert session(Copilot).hook("Stop", transcript_path=RECORD, timestamp=WHEN) == {}
 
 
 @pytest.mark.parametrize(
@@ -437,7 +571,7 @@ def test_what_copilot_wrote_down_is_verified(session):
     assert copilot.hook("Stop", transcript_path=RECORD, timestamp=WHEN)["decision"] == "block"
 
 
-@pytest.mark.parametrize("agent", [ClaudeCode, Codex, Qwen, Copilot], ids=lambda each: each.name)
+@pytest.mark.parametrize("agent", [ClaudeCode, Codex, Qwen, Copilot, Kimi], ids=lambda each: each.name)
 def test_the_answer_of_an_older_python_reaches_every_agent_that_takes_the_plugin(monkeypatch, capsys, agent):
     monkeypatch.setattr(sys, "version_info", (3, 9, 6, "final", 0))
     monkeypatch.setattr(sys, "argv", ["src", "hook", *agent.option])
@@ -446,5 +580,6 @@ def test_the_answer_of_an_older_python_reaches_every_agent_that_takes_the_plugin
     monkeypatch.setattr(sys, "stdin", io.StringIO('{"hook_event_name": "SessionStart"}'))
     runpy.run_path(str(ROOT / "src"), run_name="__main__")
     reply = json.loads(capsys.readouterr().out)
-    assert "needs Python 3.11" in agent().takes("SessionStart", reply | {"systemMessage": ""}).model
+    assert "needs Python 3.11" in reply.pop("systemMessage")  # Kimi Code takes no notice of it
+    assert "needs Python 3.11" in agent().takes("SessionStart", reply).model
     assert ("additionalContext" in reply) == (agent is Copilot)  # Codex takes nothing at all with it
