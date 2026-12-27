@@ -26,7 +26,7 @@ _SETTING = re.compile(r"""^["']?(name|description|title|globs|paths|applyTo|alwa
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 _SETTINGS = re.compile(r"^\s*<!--\s*prompt:\s*(.*?)\s*-->\s*$")  # says what the section under it is for
 _MEANT = re.compile(r"^\s*<!--\s*prompt\s*:", re.IGNORECASE)  # a slip in one of those must not go unseen
-_COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
+_COMMENT = re.compile(r"^\s*<!--.*-->\s*$", re.DOTALL)  # matched line by line, so DOTALL is only for CodeQL
 _OPENING = re.compile(r"^\s*<!--(?!.*-->)")  # of a comment that goes on
 _FORBIDS = re.compile(  # also as in "__Never__", where a mark for bold stands beside the word
     r"(?<![^\W_])(?:never|no|nobody|none|not|nothing|cannot|avoid|without|banned|forbidden|prohibited)(?![^\W_])"
