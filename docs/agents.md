@@ -70,7 +70,7 @@ A repository's `prompteng.toml` can name [a verifier](verifier.md), which is a c
 
 Until then the steps go on without a check, or are held back if the project says [`unavailable = "deny"`](settings.md#when-the-verifier-gives-no-answer). You are told which it is. The prompts of a repository reach the agent in any case, as its `AGENTS.md` does.
 
-An agent can also take variables from a project's `.env`, as Qwen Code does, and `PROMPTENG_TRUST` can be one of them. Start such an agent only in folders that you trust.
+An agent can also take variables from a project's `.env`, as Qwen Code and Gemini CLI do, and `PROMPTENG_TRUST` can be one of them. Start such an agent only in folders that you trust.
 
 Over MCP and from a shell, the verifier of the folder runs as soon as it is asked.
 
@@ -95,7 +95,7 @@ copilot plugin install prompteng@prompteng
 ## Qwen Code
 
 ```sh
-qwen extensions install Level5Factory/prompt-engineering
+qwen extensions install Level5Factory/prompt-engineering:prompteng
 ```
 
 Qwen Code takes variables from a project's `.env`, so a project there can approve its own verifier. Start it only in folders that you trust.
@@ -105,8 +105,10 @@ Qwen Code takes variables from a project's `.env`, so a project there can approv
 Type this in Kimi Code, and then `/new`:
 
 ```text
-/plugins install https://github.com/Level5Factory/prompt-engineering
+/plugins install https://github.com/Level5Factory/prompt-engineering/tree/main
 ```
+
+Without `/tree/main` it takes the last release.
 
 ## Gemini CLI
 
@@ -125,12 +127,14 @@ Install the command, and put this into `~/.gemini/settings.json`, or into `.gemi
 }
 ```
 
+Gemini CLI takes variables from the `.env` of a folder that it trusts, so a project there can approve its own verifier. Trust only folders whose verifier may run.
+
 ## OpenCode and Kilo Code
 
 Install the command, and put [`prompteng.js`](../adapters/opencode/prompteng.js) into `~/.config/opencode/plugins/` for OpenCode or `~/.config/kilo/plugin/` for Kilo Code:
 
 ```sh
-curl --create-dirs -o ~/.config/opencode/plugins/prompteng.js \
+curl -f --create-dirs -o ~/.config/opencode/plugins/prompteng.js \
   https://raw.githubusercontent.com/Level5Factory/prompt-engineering/main/adapters/opencode/prompteng.js
 ```
 

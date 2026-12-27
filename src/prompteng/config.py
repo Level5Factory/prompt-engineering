@@ -31,6 +31,7 @@ class Config:
     verifier: tuple[str, ...] = ()  # the command; empty when none is configured
     timeout: float = 2.0
     unavailable: str = "allow"  # what a verifier that gives no answer means: "allow" or "deny"
+    keep: tuple[str, ...] = ()  # variables that the verifier needs although they look like a secret
     contexts: dict[str, str] = field(default_factory=dict)  # each with the line in a message that gives it
     within: dict[str, tuple[str, ...]] = field(default_factory=dict)  # those that end when one of these changes
     words: tuple[Way, ...] = ()  # in a message that is markup: the elements whose words choose prompts
@@ -112,6 +113,7 @@ def _parse(path: Path, text: str) -> Config:
     command = _take(verifier, "command", list, [], f"{where} [verifier]")
     timeout = _take(verifier, "timeout", (int, float), Config.timeout, f"{where} [verifier]")
     unavailable = _take(verifier, "unavailable", str, Config.unavailable, f"{where} [verifier]")
+    keep = _take(verifier, "keep", list, [], f"{where} [verifier]")
     named = _take(table, "context", dict, {}, where)
     markup = _take(table, "message", dict, {}, where)
     words, speakers = (_ways(markup, name, f"{where} [message]") for name in ("words", "context"))
@@ -122,8 +124,9 @@ def _parse(path: Path, text: str) -> Config:
         raise ConfigError(f"{where}: library must be a folder, or a list of folders")
     if budget < 1000 or limit < 0 or timeout <= 0:
         raise ConfigError(f"{where}: budget must be 1000 or more, limit 0 or more, and timeout above 0")
-    if not all(isinstance(part, str) for part in command):
-        raise ConfigError(f"{where} [verifier]: command must be a list of strings")
+    for name, value in {"command": command, "keep": keep}.items():
+        if not all(isinstance(part, str) for part in value):
+            raise ConfigError(f"{where} [verifier]: {name} must be a list of strings")
     if unavailable not in ("allow", "deny"):
         raise ConfigError(f'{where} [verifier]: unavailable must be "allow" or "deny"')
     if unavailable == "deny" and not command:
@@ -156,6 +159,7 @@ def _parse(path: Path, text: str) -> Config:
         tuple(command),
         float(timeout),
         unavailable,
+        tuple(keep),
         contexts=contexts,
         within=within,
         words=words,

@@ -12,6 +12,12 @@ What a `deny` does depends on where your agent runs:
 
 You name the command in [`prompteng.toml`](settings.md). It is run once per check. It reads one JSON event from standard input and writes one JSON decision to standard output, in the form of [agent-verifier's harness protocol](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PROTOCOL.md). So agent-verifier answers it, or a command of your own.
 
+**It gets no variable that looks like a secret**, because a model is shown what a verifier finds. That goes by the name, as with `SOME_API_KEY`, or by the value, such as an address with a password or a token in it, which `HTTPS_PROXY` can be. It is a guess, so don't rely on it for a secret with a plain name. If your verifier needs such a variable, name it in `prompteng.toml`: `keep = ["DATABASE_URL"]`.
+
+- **The value of a variable that you name is left out of what the verifier says**, and so is the password or token in an address. What is shorter than eight characters is not, nor is any other part of the value, or the value in another form, such as Base64.
+- **The settings that git takes from variables**, `GIT_CONFIG_COUNT` and those with a number, come all together. If one of them looks like a secret, none comes until you name that one.
+- **When the verifier fails and names a variable that it was not given**, the note says so. But a check that skips itself without its variable passes as before, so look for such checks in yours.
+
 ## Connect agent-verifier
 
 1. Install it where the agent runs, with the packs that you want:

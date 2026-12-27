@@ -8,15 +8,37 @@ with the methods that call it. It follows version 1 of agent-verifier's harness 
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
+from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 ACTIONS = ("allow", "warn", "ask", "deny")
 NOT_CONFIGURED = "Not verified: no verifier is configured in prompteng.toml."
 NOTHING_ASKED = "Not verified: no check is set up for this step."
 _NO_CHECK = 4  # the exit code that says the same
+# What tells that a variable holds a secret: its name, unless git or SSH needs that one and it holds none.
+_SECRET = re.compile(
+    "KEY|TOKEN|SECRET|PASS|_PWD|_PAT$|CREDENTIAL|COOKIE|JWT|DSN|WEBHOOK|CONNECTION_STRING|AUTH(?!OR(S|ITY)?(_|$))",
+    re.IGNORECASE,
+)
+_PLAIN = re.compile(
+    r"(GIT|SSH)_ASKPASS|SSH_AUTH_SOCK|GIT_CONFIG_KEY_\d+|GIT_(PROXY_)?SSL_(KEY|CERT_PASSWORD_PROTECTED)", re.IGNORECASE
+)
+# Or its value: an address with a password or a token, in front of the host or as a parameter, or a header with one.
+_IN_VALUE = re.compile(
+    r"(?<!ssh)://(?!git@)(?:[^/?#@:\s]*:)?([^/?#@\s]+)@"
+    r"|(?:^|[?&;\s])[\w-]*(?:password|passwd|pwd|token|secret|key|sig|signature)=([^&;\s]+)"
+    r"|authorization[\"']?\s*[:=]\s*[\"']?(?:\w+\s+)?([^\s\"']+)",
+    re.IGNORECASE,
+)
+_GIT = re.compile(r"GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)", re.IGNORECASE)  # git fails if one of them is missing
+_BLANKED = 8  # characters. A shorter value, such as "true", can stand anywhere
+_TEXTS = ("findings", "errors", "why")  # what an answer has for people. The rest are words of the protocol
 
 
 @dataclass(frozen=True)
@@ -91,17 +113,71 @@ def _broken(answer: object) -> tuple[dict, ...]:
     return _objects(answer, "errors") or ({"error": str(said)[:200]},) if said else ()
 
 
-def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> Decision:
+def _without(needed: set[str]) -> set[str]:
+    """The variables that look like a secret, but for those that it needs. It is a guess."""
+    without = {
+        name
+        for name, value in os.environ.items()
+        if ((_SECRET.search(name) and not _PLAIN.fullmatch(name)) or _IN_VALUE.search(value))
+        and name.upper() not in needed
+    }
+    if any(_GIT.fullmatch(name) for name in without):
+        without |= {name for name in os.environ if _GIT.fullmatch(name)}
+    return without
+
+
+def _hidden(kept: dict[str, str]) -> list[tuple[str, str]]:
+    """What is left out of all that it says, with what stands there instead: each value, and the secret in it."""
+    texts: dict[str, str] = {}
+    for name, value in kept.items():
+        for text in (value, *(part for found in _IN_VALUE.findall(value) for part in found)):
+            if len(text) >= _BLANKED:
+                texts |= {text: f"[{name}]", json.dumps(text)[1:-1]: f"[{name}]"}  # a log can have it as in JSON
+    return sorted(texts.items(), key=lambda each: -len(each[0]))  # as one can be a part of another
+
+
+def _blanked(said: Any, hidden: list[tuple[str, str]]) -> Any:
+    """What it said, without that in any text of it."""
+    if isinstance(said, dict):
+        return {_blanked(key, hidden): _blanked(value, hidden) for key, value in said.items()}
+    if isinstance(said, list):
+        return [_blanked(each, hidden) for each in said]
+    if isinstance(said, str):
+        for text, instead in hidden:
+            said = said.replace(text, instead)
+    return said
+
+
+def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path, keep: Iterable[str] = ()) -> Decision:
+    """The decision on one event. What it says can reach a model, so it gets only those secrets that `keep` names."""
     name, fault = command[0], ""
     question = json.dumps(event).encode()  # in ASCII, so that no text can fail to be encoded
+    needed = {each.upper() for each in keep}  # Windows knows a variable by any mix of capitals
+    without = _without(needed)
+    given = {each: value for each, value in os.environ.items() if each not in without}
     try:
-        done = subprocess.run(command, input=question, capture_output=True, timeout=timeout, cwd=cwd, check=False)
+        done = subprocess.run(
+            command, input=question, capture_output=True, timeout=timeout, cwd=cwd, env=given, check=False
+        )
         said, code, errors = done.stdout, done.returncode, done.stderr
     except subprocess.TimeoutExpired as late:
-        said, code, errors = late.stdout or b"", 0, b""
+        said, code, errors = late.stdout or b"", 0, late.stderr or b""
         fault = f"{name} gave no answer within {timeout:g} s"
     except OSError as error:
         raise Unavailable(f"{name} could not be run: {error}") from error
+    hidden = _hidden({each: value for each, value in given.items() if each.upper() in needed})
+    try:
+        return _decision(name, said, code, errors, fault, hidden)
+    except Unavailable as error:
+        text = (said + errors).decode(errors="replace")
+        missed = sorted(each for each in without if re.search(rf"(?<!\w){re.escape(each)}(?!\w)", text))
+        if not missed:
+            raise
+        why = f"{error}. It was not given {', '.join(missed)}: `keep` in prompteng.toml can name what it needs"
+        raise Unavailable(why, error.answered) from error
+
+
+def _decision(name: str, said: bytes, code: int, errors: bytes, fault: str, hidden: list[tuple[str, str]]) -> Decision:
     try:
         answer = json.loads(said.decode())
     except ValueError:
@@ -109,6 +185,8 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
         fault = fault or f"{name} gave no decision of {', '.join(ACTIONS)} in JSON"
     # A step that the verifier holds back stays held, whatever else is wrong with its answer.
     held = answer if isinstance(answer, dict) else _held(said.decode(errors="replace"))
+    if held:  # once it is read, as a program can write one text in several ways in JSON
+        held |= {each: _blanked(held[each], hidden) for each in _TEXTS if each in held}
     action = held.get("decision") if held else None
     findings, broken = _objects(held, "findings"), _broken(held)
     if action in ("ask", "deny"):
@@ -126,7 +204,7 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> 
         if answer.get("outcome") == "unchecked":
             raise Unavailable(f"{name} could not judge this step: {why}", answered=True)
     if code != 0:
-        last = (errors.decode(errors="replace").strip().splitlines() or ["no message"])[-1]
+        last = (_blanked(errors.decode(errors="replace"), hidden).strip().splitlines() or ["no message"])[-1]
         raise Unavailable(f"{name} stopped with exit code {code}: {last[:200]}")
     if fault:
         raise Unavailable(fault)

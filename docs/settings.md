@@ -20,6 +20,7 @@ context = ["delivery/note[from=owner]"]  # those whose first lines may give the 
 command = ["my-verifier"]   # run in this folder, without a shell
 timeout = 2.0               # seconds
 unavailable = "allow"       # when it gives no answer: "allow" and say so, or "deny"
+keep = ["DATABASE_URL"]     # variables it needs although they look like a secret
 ```
 
 More on [`[context]`](context.md), on [`[message]`](adopting.md#when-a-program-wraps-the-messages) and on [`[verifier]`](verifier.md) is in guides of their own.

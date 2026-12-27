@@ -11,10 +11,13 @@ agent must have in front of it by then.
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 from os.path import commonprefix
 from pathlib import Path
+
+import pytest
 
 from prompteng.choose import render
 from prompteng.agents import answer
@@ -27,6 +30,8 @@ PLAYBOOK = HERE.parent / "examples" / "playbook"
 WRITTEN = HERE / "efficiency.json"
 SESSION = "00000000-0000-4000-8000-000000000001"  # as long as a real one
 LITTLE = 0.02  # as a share of the number, and never less than 10 characters
+# Parts of Python that take long to load, and that no step needs.
+HEAVY = {"asyncio", "email", "http", "logging", "multiprocessing", "socket", "sqlite3", "ssl", "unittest", "xml"}
 
 BUILDING = ["in-every-step", "building", "builder", "before-you-hand-over-your-change"]
 REVIEWING = ["in-every-step", "reviewing", "reviewer", "what-a-review-tries", "a-finding-that-helps"]
@@ -98,6 +103,35 @@ def test_no_change_makes_it_more_expensive_unnoticed(tmp_path, monkeypatch):
         if abs(numbers.get(name, 0) - written.get(name, 0)) > max(LITTLE * written.get(name, 0), 10)
     ]
     assert not changed, "If this is right, run `python tests/test_efficiency.py`, and say why in the pull request."
+
+
+SAYS = {  # what tells that a hook did its work at an event
+    "SessionStart": "handbook/incidents",
+    "UserPromptSubmit": "Ask one person for a review",
+    "PreToolUse": "the word is there",
+    "PostToolUse": "the word is there",
+    "Stop": "the word is there",
+}
+
+
+@pytest.mark.parametrize("event", SAYS)
+def test_a_hook_loads_nothing_that_takes_long(project, in_claude_code, event):
+    """It runs at every step of an agent, and nearly all of its time goes into starting Python and loading."""
+    main(["split", "handbook.md"])
+    code = """import json, sys
+sys.path.insert(0, sys.argv[1])
+from prompteng.cli import main
+main(["hook"])
+print(json.dumps([name.partition(".")[0] for name in sys.modules]), file=sys.stderr)"""
+    fields = {"prompt": "push to main", "tool_name": "Bash", "tool_input": {"command": "maybe"}}
+    if event in ("PreToolUse", "Stop"):
+        fields |= {"tool_input": {"command": "rm -rf /"}, "last_assistant_message": "rm -rf /"}
+    payload = json.dumps({"hook_event_name": event, "session_id": "s1", "cwd": str(project), **fields})
+    command = [sys.executable, "-S", "-c", code, str(HERE.parent / "src")]
+    done = subprocess.run(command, input=payload, capture_output=True, text=True, check=True)
+    assert SAYS[event] in done.stdout
+    loaded = set(json.loads(done.stderr.splitlines()[-1])) - {"__main__"}
+    assert loaded - sys.stdlib_module_names == {"prompteng"} and not loaded & HEAVY
 
 
 if __name__ == "__main__":

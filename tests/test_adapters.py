@@ -124,7 +124,7 @@ def test_opencode_holds_back_what_the_verifier_denies(opencode):
     assert "the word is there" in message["held"] and message["held"] in toasts
     assert "the word is there" in tool["held"] and "Only the person can allow this" in asked["held"]
     assert warned.startswith("done\n\n") and "the word is there" in warned
-    assert len(went_on) == 1 and "the word is there" in went_on[0]["parts"][0]["text"]  # not when it ends again
+    assert len(went_on) == 1 and "the word is there" in went_on[0]["parts"][-1]["text"]  # not when it ends again
 
 
 @needs_node
@@ -196,6 +196,36 @@ def test_a_tool_of_an_mcp_server_gives_opencode_its_output_in_parts(opencode, pr
     assert plain == {"content": [part]} and other == {"something": "new"} and "the word is there" in toasts[-1]
     assert found["content"][0] == part and "the word is there" in found["content"][1]["text"]
     assert sent(project)["tool"]["output"] == {"something": "new"}
+
+
+@needs_node
+def test_what_a_tools_output_has_no_room_for_comes_to_opencode_with_the_next_message(opencode):
+    output = {"something": "new"}
+    seen, _, _ = opencode(
+        ["message", "main", "hello"],
+        ["tool", "main", "maybe", output],
+        ["message", "main", "hello"],
+        ["message", "main", "hello"],
+        ["message", "child", "look"],
+        ["tool", "child", "maybe", output],
+        ["message", "main", "hello"],
+    )
+    # The last is about the subagent's step before the tool ran, which OpenCode can't tell it. The rest is its own.
+    assert [json.dumps(each).count("the word is there") for each in seen] == [0, 0, 1, 0, 0, 0, 1]
+    assert seen[1] == seen[5] == output
+
+
+@needs_node
+def test_what_waits_comes_to_opencode_when_it_goes_on(opencode):
+    found = ["tool", "main", "maybe", {"something": "new"}]
+    held = ["session.idle", "main", "rm -rf"]
+    seen, _, [went_on] = opencode(["message", "main", "hello"], found, held, ["message", "main", "hello"])
+    waited, reason = went_on["parts"]
+    assert "the word is there" in waited["text"] and waited["synthetic"] and "the word is there" in reason["text"]
+    assert "synthetic" not in reason and "the word is there" not in json.dumps(seen[-1])
+    refused = ["refuse", "main", "NotFoundError"]
+    seen, _, _ = opencode(["message", "main", "hello"], found, refused, held, ["message", "main", "hello"])
+    assert "the word is there" in json.dumps(seen[-1])
 
 
 @needs_node
