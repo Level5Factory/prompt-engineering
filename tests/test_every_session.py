@@ -24,7 +24,7 @@ from prompteng.library import Prompt
 from prompteng.session import Session
 
 AGAIN = 3
-MOST = 20_000  # states, more than twice what is needed: a session that never comes to an end of them is a fault too
+MOST = 30_000  # states, more than twice what is needed: a session that never comes to an end of them is a fault too
 KEPT = ("context", "_given", "_last", "_unsure", "_unsaid", "_moved", "_messages", "_begun", "waiting", "_waited")
 BESIDE = {"config", "name", "how", "how_context", "failures", "_said", "_file"}  # they choose no prompt
 
@@ -62,7 +62,7 @@ def copied(value):
 
 def state(of: Session) -> tuple:
     def plain(value):
-        return frozenset(value) if isinstance(value, set | list) else value
+        return frozenset(value) if isinstance(value, set) else tuple(value) if isinstance(value, list) else value
 
     kept = {name: plain(getattr(of, name)) for name in KEPT}
     kept["context"] = tuple(sorted(of.context.items()))
@@ -70,14 +70,15 @@ def state(of: Session) -> tuple:
     return tuple(kept.values())
 
 
-def after(event: tuple, now: Session):
-    """What the session chooses at an event, once it has gone on to its next state."""
+def after(event: tuple, now: Session) -> tuple:
+    """What the session chooses at an event, and the ids that this puts in force."""
     kind, message = event
+    before = {entry["id"] for entry in now.in_force}
     if kind == "compaction":
         now.compacted()
     elif kind == "work" and now.waiting is None:
         now.arrived()
-        return None
+        return None, set()
     if kind == "elsewhere":
         chosen = now.choose(message)
         now.hold(chosen)
@@ -86,12 +87,13 @@ def after(event: tuple, now: Session):
         now.accept(chosen, sure=kind in ("compaction", "work"), message=bool(message))
         if kind == "reaches":
             now.arrived()
-    return chosen
+    return chosen, {entry["id"] for entry in now.in_force} - before
 
 
-def judge(agent: Agent, event: tuple, chosen, now: Session, due_anew: bool, prompts: list) -> tuple[Agent, list[str]]:
+def judge(agent: Agent, event: tuple, step: tuple, prompts: list) -> tuple[Agent, list[str]]:
     """What the agent has after an event, and what is wrong with it."""
     kind, _ = event
+    chosen, new, now, due_anew = step
     if chosen is None:
         return agent, []
     faults = []
@@ -101,21 +103,21 @@ def judge(agent: Agent, event: tuple, chosen, now: Session, due_anew: bool, prom
         has, surely = set(), set()
     if due_anew:
         surely = set()
-    used, before, left_out = (
-        {choice.prompt.id for choice in choices} for choices in (chosen.used, chosen.before, chosen.left_out)
-    )
+    used, before = ({choice.prompt.id for choice in choices} for choices in (chosen.used, chosen.before))
     unfit = {each.id for each in prompts if fits(each.where, chosen.context) is False}
     must = {each.id for each in prompts if each.id not in unfit and (each.always or each.where)} - {
         each.id for each in prompts if not each.always and fits(each.where, chosen.context) is None
     }
-    by_words = {choice.prompt.id for choice in (*chosen.used, *chosen.before, *chosen.left_out) if not choice.must}
+    by_words = {choice.prompt.id for choice in (*chosen.used, *chosen.before) if not choice.must}
     if kind == "elsewhere":
         owed |= by_words | set(chosen.phrased)
-        excused |= {entry["id"] for entry in now.in_force}
+        excused |= new
     else:
-        if must - used - before - left_out:
+        if chosen.left_out:
+            faults.append("a prompt was left out, though there is room for all")
+        if must - used - before:
             faults.append("a prompt applies here and is nowhere")
-        if owed - unfit - used - before - left_out:
+        if owed - unfit - used - before:
             faults.append("what waited for the agent did not come")
         if due_anew and before:
             faults.append("a text was not given anew after so many messages")
@@ -164,11 +166,10 @@ def search(prompts: list, tops: tuple, words: tuple) -> tuple[int, dict[str, lis
             if (here[0], event) not in steps:
                 now, before = Session.__new__(Session), known[here[0]]
                 now.__dict__ = {name: copied(value) for name, value in vars(before).items()}
-                chosen = after(event, now)
-                steps[here[0], event] = chosen, now, state(now), before._messages >= AGAIN
+                steps[here[0], event] = (*after(event, now), now, before._messages >= AGAIN), state(now)
                 known.setdefault(state(now), now)
-            chosen, now, reached, due_anew = steps[here[0], event]
-            agent, wrong = judge(here[1], event, chosen, now, due_anew, prompts)
+            step, reached = steps[here[0], event]
+            agent, wrong = judge(here[1], event, step, prompts)
             for fault in wrong:
                 if fault not in faults:
                     way, at = [event], here
@@ -182,11 +183,34 @@ def search(prompts: list, tops: tuple, words: tuple) -> tuple[int, dict[str, lis
     return len(came), faults
 
 
+@pytest.fixture
+def searched(monkeypatch):
+    def run(name):
+        prompts, tops, words = PROJECTS[name]
+        monkeypatch.setattr(session, "load", lambda *_: prompts)
+        monkeypatch.setattr(session, "_AGAIN", AGAIN)
+        return search(prompts, tops, words)
+
+    return run
+
+
 @pytest.mark.parametrize("name", PROJECTS)
-def test_no_session_loses_or_repeats_a_prompt(name, monkeypatch):
-    prompts, tops, words = PROJECTS[name]
-    monkeypatch.setattr(session, "load", lambda *_: prompts)
-    monkeypatch.setattr(session, "_AGAIN", AGAIN)
-    states, faults = search(prompts, tops, words)
+def test_no_session_loses_or_repeats_a_prompt(name, searched):
+    states, faults = searched(name)
     assert not faults, "\n".join(f"{fault}, after {way}" for fault, way in faults.items())
     assert 100 < states < MOST  # it went on until no new state turned up, and did not stop at the first ones
+
+
+@pytest.mark.parametrize(
+    "method, broken, fault",
+    [
+        ("_drop_unsure", lambda now: now._unsure.clear(), "a text was said to be there and was not"),
+        ("_forget_texts", lambda now: None, "a text was said to be there and was not"),
+        ("arrived", lambda now: None, "a text came again that the agent still had"),
+        ("_owed", lambda now: [], "what waited for the agent did not come"),
+        ("_applying", lambda now, context: now.in_force, "the verifier holds the agent to what it was not told"),
+    ],
+)
+def test_the_search_finds_what_is_broken_on_purpose(method, broken, fault, searched, monkeypatch):
+    monkeypatch.setattr(Session, method, broken)
+    assert fault in searched("words")[1]

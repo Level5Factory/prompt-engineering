@@ -228,7 +228,7 @@ For a named session, the prompts it was given, its context, how often in a row t
 
 ## Working on it
 
-`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md). How the tool works inside is in [the wiki](openwiki/quickstart.md).
+`pip install -e '.[test]'`, then `python -m pytest`. The rules for contributors are in [AGENTS.md](AGENTS.md), and [the quality guide](docs/quality.md) says what is measured, and how a choice gets its evidence. How the tool works inside is in [the wiki](openwiki/quickstart.md).
 
 ## Licence
 
