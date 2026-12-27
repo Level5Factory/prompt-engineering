@@ -203,7 +203,7 @@ def test_a_secret_that_is_a_word_of_the_answer_changes_no_decision(session, monk
         ("PAGE", "https://host/@somebody?to=me@host", True),
         ("GIT_AUTHOR_NAME", "Dana", True),
         ("GIT_ASKPASS", "/bin/ask", True),
-        ("SSH_AUTH_SOCK", "/tmp/agent", True),
+        ("SSH_AUTH_SOCK", "/run/agent", True),
     ],
 )
 def test_what_looks_like_a_secret(project, monkeypatch, name, value, given):
