@@ -11,13 +11,14 @@ applies. A fault comes with the shortest row of events that leads to it.
 """
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 from pathlib import Path
 
 import pytest
 
 from prompteng import session
+from prompteng.choose import choose
 from prompteng.config import Config
 from prompteng.context import fits
 from prompteng.library import Prompt
@@ -109,12 +110,12 @@ def judge(agent: Agent, event: tuple, step: tuple, prompts: list) -> tuple[Agent
         each.id for each in prompts if not each.always and fits(each.where, chosen.context) is None
     }
     by_words = {choice.prompt.id for choice in (*chosen.used, *chosen.before) if not choice.must}
+    if chosen.left_out:
+        faults.append("a prompt was left out, though there is room for all")
     if kind == "elsewhere":
         owed |= by_words | set(chosen.phrased)
         excused |= new
     else:
-        if chosen.left_out:
-            faults.append("a prompt was left out, though there is room for all")
         if must - used - before:
             faults.append("a prompt applies here and is nowhere")
         if owed - unfit - used - before:
@@ -201,16 +202,36 @@ def test_no_session_loses_or_repeats_a_prompt(name, searched):
     assert 100 < states < MOST  # it went on until no new state turned up, and did not stop at the first ones
 
 
+def choosing(changes, **results):
+    """`choose` with other settings than the session gave it, or with another result."""
+
+    def broken(*args, **settings):
+        return replace(choose(*args, **settings | changes(settings)), **results)
+
+    return broken
+
+
 @pytest.mark.parametrize(
-    "method, broken, fault",
+    "where, name, broken, fault",
     [
-        ("_drop_unsure", lambda now: now._unsure.clear(), "a text was said to be there and was not"),
-        ("_forget_texts", lambda now: None, "a text was said to be there and was not"),
-        ("arrived", lambda now: None, "a text came again that the agent still had"),
-        ("_owed", lambda now: [], "what waited for the agent did not come"),
-        ("_applying", lambda now, context: now.in_force, "the verifier holds the agent to what it was not told"),
+        (Session, "_drop_unsure", lambda now: now._unsure.clear(), "a text was said to be there and was not"),
+        (Session, "_forget_texts", lambda now: None, "a text was said to be there and was not"),
+        (Session, "_has", lambda now, one: one.id in {*now._last} - now._unsure, "a text was not given anew"),
+        (Session, "arrived", lambda now: None, "a text came again that the agent still had"),
+        (Session, "_owed", lambda now: [], "what waited for the agent did not come"),
+        (Session, "_applying", lambda now, _: now.in_force, "the verifier holds the agent to what it was not told"),
+        (session, "choose", choosing(lambda _: {"ended": ()}), "the agent still follows what has ended"),
+        (session, "choose", choosing(lambda _: {"limit": 0}), "a prompt was left out, though there is room for all"),
+        (session, "choose", choosing(lambda _: {}, used=()), "a prompt applies here and is nowhere"),
+        (session, "choose", choosing(lambda has: {"given": dict.fromkeys(has["given"], True)}), "said to apply still"),
     ],
 )
-def test_the_search_finds_what_is_broken_on_purpose(method, broken, fault, searched, monkeypatch):
-    monkeypatch.setattr(Session, method, broken)
-    assert fault in searched("words")[1]
+def test_the_search_finds_what_is_broken_on_purpose(where, name, broken, fault, searched, monkeypatch):
+    monkeypatch.setattr(where, name, broken)
+    assert any(fault in found for found in searched("words")[1])
+
+
+def test_the_search_finds_a_prompt_left_out_of_what_waits(searched, monkeypatch):
+    first = choosing(lambda has: {"limit": 0} if has["earlier"] == () else {})  # only while the agent works elsewhere
+    monkeypatch.setattr(session, "choose", first)
+    assert [way[-1][0] for way in searched("words")[1].values()] == ["elsewhere"]

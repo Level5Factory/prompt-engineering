@@ -70,5 +70,5 @@ We don't write a separate formal model, for example in TLA+. The part that remem
 | --- | --- | --- |
 | An agent works better with prompts chosen for each message than with the whole file | One study found [no measurable difference](reviews/2026-12.md#what-others-have-found) between a whole file and parts read on demand, but could show only a very large one | 120 to 200 tasks, which could show a difference of about ten points, with the whole file, chosen prompts, random prompts of the same length, and none |
 | Rules have to be given again after a compaction | For it: one study, with an open model. Not tested with others | The same tasks with and without, across a compaction |
-| Rules have to be given again after ten messages | For it: two studies in which rules were broken more often later on. Against it: our pilot saw no forgetting in short sessions | Sessions ten times as long |
+| Rules have to be given again after ten messages | For it: two studies in which rules were broken more often later on. Our pilot was too short and too small to say | Sessions ten times as long |
 | Example messages written beside each section make words find more | For it: our measurement, on two invented guides. Studies disagree | The same on messages that agents really got |
