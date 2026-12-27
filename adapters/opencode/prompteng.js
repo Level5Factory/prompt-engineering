@@ -8,7 +8,7 @@ const HERE = "PROMPTENG_SESSION" // tells the commands that the agent runs which
 export const Prompteng = async ({ client, directory }) => {
   const parents = new Map() // the person's session that each one works for, or nothing if it is that one
   const begun = new Set() // those that a message came to
-  const starts = new Map() // what the start of a session said, until a message brings it
+  const waiting = new Map() // what a session has still to be told, as at its start, until a message brings it
   const rounds = new Map() // sessions that go on because the end of their turn was held back, with the reason
   const checked = new Map() // the last response of each session that was checked
   const faults = new Map() // that the person may not have seen, for the model to tell with what it gets next
@@ -54,7 +54,7 @@ export const Prompteng = async ({ client, directory }) => {
     if (begun.has(session)) return
     begun.add(session)
     if (await parentOf(session)) return
-    starts.set(session, (await ask("SessionStart", session, { source: "resume" })).context)
+    waiting.set(session, (await ask("SessionStart", session, { source: "resume" })).context)
   }
 
   const end = async (session) => {
@@ -92,8 +92,8 @@ export const Prompteng = async ({ client, directory }) => {
       }
       const { variant, ...model } = message.model ?? {}
       choice.set(sessionID, { agent: message.agent, model, variant })
-      const text = [starts.get(sessionID), reply.context].filter(Boolean).join("\n\n")
-      starts.delete(sessionID)
+      const text = [waiting.get(sessionID), reply.context].filter(Boolean).join("\n\n")
+      waiting.delete(sessionID)
       // Parts are put in the order of their ids, which are digits and letters after `prt_`. So this one is the first.
       const { id, messageID } = parts[0]
       const part = { id: `${id.slice(0, 4)}-${id.slice(5)}`, messageID, sessionID, type: "text", text, synthetic: true }
@@ -109,7 +109,10 @@ export const Prompteng = async ({ client, directory }) => {
       if (!context) return
       if (typeof output === "string") result.output = `${output}\n\n${context}`
       else if (Array.isArray(output)) output.push({ type: "text", text: context })
-      else say(context)
+      else {
+        say(context)
+        if (!parents.get(sessionID)) waiting.set(sessionID, [waiting.get(sessionID), context].filter(Boolean).join("\n\n"))
+      }
     },
     "shell.env": async ({ sessionID }, { env }) => {
       if (sessionID) env[HERE] = parents.get(sessionID) || sessionID

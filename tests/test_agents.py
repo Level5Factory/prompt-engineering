@@ -720,6 +720,14 @@ def test_a_note_that_came_with_a_message_that_never_arrived_comes_again(every, p
         assert again.count("Tell the person: ") == 1 and "nobody approved" in again
 
 
+@pytest.mark.parametrize("agent, itself", [(Kimi, True), (Plain, False)])
+def test_only_kimi_code_calls_the_agent_itself_main(session, agent, itself):
+    this = session(agent)
+    this("message", "hello")
+    this("after", "ls", agent_id="main")  # from a subagent it does not show that the message arrived
+    assert ('id="handbook/tone"' in this("message", "hello").model) != itself
+
+
 def test_nobody_else_can_read_what_waits_on_the_disk(session):
     session(Gemini)("before", "maybe")
     [file] = Path(os.environ["XDG_STATE_HOME"]).glob("*/*/*.owed")

@@ -8,7 +8,10 @@ with the methods that call it. It follows version 1 of agent-verifier's harness 
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
+from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +20,10 @@ ACTIONS = ("allow", "warn", "ask", "deny")
 NOT_CONFIGURED = "Not verified: no verifier is configured in prompteng.toml."
 NOTHING_ASKED = "Not verified: no check is set up for this step."
 _NO_CHECK = 4  # the exit code that says the same
+# What tells that a variable holds a secret: its name, or its value, such as the address of a database.
+_SECRET = re.compile("KEY|TOKEN|SECRET|PASS|_PWD|_PAT$|CREDENTIAL|AUTH(?!ORS?(_|$))|COOKIE", re.IGNORECASE)
+_PASSWORD = re.compile(r"://[^/@\s]*:[^/@\s]+@")
+_BLANKED = 8  # characters. A shorter value, such as "true", can stand anywhere
 
 
 @dataclass(frozen=True)
@@ -91,17 +98,44 @@ def _broken(answer: object) -> tuple[dict, ...]:
     return _objects(answer, "errors") or ({"error": str(said)[:200]},) if said else ()
 
 
-def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path) -> Decision:
+def _blank(said: bytes, secrets: dict[str, str]) -> bytes:
+    """What it said without the values of the secrets, as they are and as JSON writes them."""
+    for name, value in sorted(secrets.items(), key=lambda each: -len(each[1])):  # one can be a part of another
+        if len(value) >= _BLANKED:
+            for form in {os.fsencode(value), json.dumps(value)[1:-1].encode()}:
+                said = said.replace(form, f"[{name}]".encode())
+    return said
+
+
+def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path, keep: Iterable[str] = ()) -> Decision:
+    """The decision on one event. What it says can reach a model, so it gets only those secrets that `keep` names."""
     name, fault = command[0], ""
     question = json.dumps(event).encode()  # in ASCII, so that no text can fail to be encoded
+    secrets = {each: value for each, value in os.environ.items() if _SECRET.search(each) or _PASSWORD.search(value)}
+    needed = {each.upper() for each in keep}  # Windows knows a variable by any mix of capitals
+    without = [each for each in secrets if each.upper() not in needed]
+    given = {each: value for each, value in os.environ.items() if each not in without}
     try:
-        done = subprocess.run(command, input=question, capture_output=True, timeout=timeout, cwd=cwd, check=False)
+        done = subprocess.run(
+            command, input=question, capture_output=True, timeout=timeout, cwd=cwd, env=given, check=False
+        )
         said, code, errors = done.stdout, done.returncode, done.stderr
     except subprocess.TimeoutExpired as late:
         said, code, errors = late.stdout or b"", 0, b""
         fault = f"{name} gave no answer within {timeout:g} s"
     except OSError as error:
         raise Unavailable(f"{name} could not be run: {error}") from error
+    try:
+        return _decision(name, _blank(said, secrets), code, _blank(errors, secrets), fault)
+    except Unavailable as error:
+        missed = [each for each in without if os.fsencode(each) in said + errors]
+        if not missed:
+            raise
+        why = f"{error}. It was not given {', '.join(missed)}: `keep` in prompteng.toml can name what it needs"
+        raise Unavailable(why, error.answered) from error
+
+
+def _decision(name: str, said: bytes, code: int, errors: bytes, fault: str) -> Decision:
     try:
         answer = json.loads(said.decode())
     except ValueError:

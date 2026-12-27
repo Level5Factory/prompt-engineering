@@ -231,7 +231,7 @@ def _read(given: dict, agent: Agent) -> dict:
     event = payload["hook_event_name"] = _OURS.get(given.get("hook_event_name", ""), "")
     payload["trusted"] = agent.vouches or agent.form is _plain and given.get("trusted") is True
     payload["never_heard"] = not agent.ends
-    if payload.get("agent_id") == _MAIN:
+    if agent.form is _kimi and payload.get("agent_id") == _MAIN:
         del payload["agent_id"]
     if _compacted(given, agent):
         # What applies comes back as after a compaction in Claude Code, only that it has to wait for the next step.

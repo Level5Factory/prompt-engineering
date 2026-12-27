@@ -125,6 +125,38 @@ def test_a_verifier_that_fails_is_reported_and_counts_as_the_settings_say(projec
     assert decision.note.startswith("Not verified: ")
 
 
+SECRETS = {"SOME_API_KEY": "abc-123-def", "DATABASE_URL": "postgres://me:pass-word@host/data", "PLAIN": "a plain one"}
+SAYS_ALL = """
+import json, os, sys
+said = " ".join(sorted(f"{name}={os.environ[name]}" for name in ("SOME_API_KEY", "DATABASE_URL", "PLAIN") if name in os.environ))
+if json.load(sys.stdin)["text"] == "fail": sys.exit(f"{said} and no SOME_API_KEY or DATABASE_URL")
+print(json.dumps({"decision": "warn", "findings": [{"rule": "planted", "why": said}]}))
+"""
+
+
+@pytest.mark.parametrize("keep, given", [([], ""), (["some_api_key"], "SOME_API_KEY"), (["DATABASE_URL"], "DATABASE_URL")])
+def test_a_verifier_gets_only_the_secrets_that_the_settings_name(project, monkeypatch, keep, given):
+    for name, value in SECRETS.items():
+        monkeypatch.setenv(name, value)
+    (project / "verifier.py").write_text(SAYS_ALL)
+    with (project / "prompteng.toml").open("a") as file:
+        file.write(f"keep = {json.dumps(keep)}\n")
+    session = Session(find(project))
+    names = {name for name in ("DATABASE_URL", "SOME_API_KEY") if name != given}
+    for text in ("fine", "fail"):
+        decision = session.after_response(text)
+        said = decision.explain()
+        assert "PLAIN=a plain one" in said and "abc-123" not in said and "pass-word" not in said
+        assert (f"{given}=[{given}]" in said) == bool(given) and not any(f"{name}=" in said for name in names)
+    missed = said.partition("It was not given ")[2].partition(":")[0]
+    assert set(missed.split(", ")) == names
+
+
+def test_a_value_that_can_stand_anywhere_is_not_blanked(project, session, monkeypatch):
+    monkeypatch.setenv("SOME_AUTH", "deny")
+    assert session.after_response("rm -rf /").action == "deny"
+
+
 def test_after_three_failures_in_a_row_it_stands_down_and_never_hides_it(project, session):
     notes = [Session(find(project), "s1").after_response("crash").note for _ in range(5)]
     assert ["not asked again" in note for note in notes] == [False, False, True, True, True]

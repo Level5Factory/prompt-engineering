@@ -199,6 +199,23 @@ def test_a_tool_of_an_mcp_server_gives_opencode_its_output_in_parts(opencode, pr
 
 
 @needs_node
+def test_what_a_tools_output_has_no_room_for_comes_to_opencode_with_the_next_message(opencode):
+    output = {"something": "new"}
+    seen, _, _ = opencode(
+        ["message", "main", "hello"],
+        ["tool", "main", "maybe", output],
+        ["message", "main", "hello"],
+        ["message", "main", "hello"],
+        ["message", "child", "look"],
+        ["tool", "child", "maybe", output],
+        ["message", "main", "hello"],
+    )
+    # The last is about the subagent's step before the tool ran, which OpenCode can't tell it. The rest is its own.
+    assert [json.dumps(each).count("the word is there") for each in seen] == [0, 0, 1, 0, 0, 0, 1]
+    assert seen[1] == seen[5] == output
+
+
+@needs_node
 @pytest.mark.parametrize("refusal", ["throws", "NotFoundError"])
 def test_the_person_reads_why_if_opencode_takes_no_message_that_goes_back(opencode, refusal):
     _, toasts, sent = opencode(

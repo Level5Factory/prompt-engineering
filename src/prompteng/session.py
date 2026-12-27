@@ -503,7 +503,7 @@ class Session:
             "prompts": self.in_force if prompts is None else prompts,
         }
         try:
-            decision = verifier.ask(config.verifier, question, timeout=config.timeout, cwd=config.root)
+            decision = verifier.ask(config.verifier, question, timeout=config.timeout, cwd=config.root, keep=config.keep)
         except verifier.Unavailable as error:
             # One that says why it cannot judge this step is at work, and may have to hold the next one back.
             self._count(failed=not error.answered)
