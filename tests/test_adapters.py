@@ -23,13 +23,13 @@ import { Prompteng } from "./adapter.mjs"
 import { readFileSync } from "node:fs"
 const { directory, steps } = JSON.parse(readFileSync(0, "utf8"))
 const seen = [], toasts = [], sent = []
-let said = []
+let said = [], turns = 0
 const client = {
   tui: { showToast: async ({ body }) => { toasts.push(body.message) } },
   session: {
     get: async ({ path }) => ({ data: { id: path.id, parentID: path.id === "child" ? "main" : undefined } }),
     messages: async () => ({ data: said }),
-    promptAsync: async ({ body }) => { sent.push(body.parts[0].text) },
+    promptAsync: async ({ body }) => { sent.push(body.parts[0].text); return {} },
   },
 }
 const hooks = await Prompteng({ client, directory })
@@ -51,7 +51,9 @@ for (const [step, sessionID, value, more] of steps) {
       await hooks["shell.env"]({ sessionID }, { env })
       seen.push(env)
     } else {
-      said = [{ info: { role: "assistant", ...more }, parts: [{ type: "text", text: value }] }]
+      const info = { id: `msg_${++turns}`, role: "assistant" }
+      said = [...(said ?? []), { info: { ...info, ...more }, parts: [{ type: "text", text: value }] }]
+      if (more?.lost) said = undefined
       await hooks.event({ event: { type: step, properties: { sessionID } } })
       seen.push(null)
     }
@@ -124,10 +126,24 @@ def test_what_goes_on_after_a_turn_was_held_back_is_no_message_of_the_person(ope
 
 
 @needs_node
-@pytest.mark.parametrize("more", [{"error": {"name": "MessageAbortedError"}}, {"summary": True}])
-def test_a_turn_that_the_person_stopped_or_that_only_compacted_is_not_checked(opencode, project, more):
+@pytest.mark.parametrize("more", [{"error": {"name": "MessageAbortedError"}}, {"summary": True}, {"role": "user"}])
+def test_a_turn_that_gave_no_response_is_not_checked(opencode, project, more):
     opencode(["message", "main", "hello"], ["session.idle", "main", "rm -rf", more])
     assert sent(project)["event"] == "message"
+
+
+@needs_node
+@pytest.mark.parametrize("more", [{"role": "user"}, {"summary": True}])
+def test_a_response_is_checked_once_whatever_comes_after_it(opencode, project, more):
+    message, idle = ["message", "main", "hello"], "session.idle"
+    _, _, went_on = opencode(message, ["session.compacted", "main", "rm -rf"], [idle, "main", "go", more], [idle, "main", "", more])
+    assert len(went_on) == 1 and sent(project)["text"] == "rm -rf"
+
+
+@needs_node
+def test_a_response_that_opencode_does_not_give_is_not_verified(opencode):
+    seen, toasts, _ = opencode(["message", "main", "hello"], ["session.idle", "main", "", {"lost": True}], ["message", "main", "go"])
+    assert any("did not tell its hooks" in toast for toast in toasts) and "did not tell its hooks" in seen[2][0]
 
 
 @needs_node
@@ -170,21 +186,26 @@ def test_a_subagent_of_opencode_works_under_the_session_it_works_for(opencode, p
 
 
 @needs_node
-def test_opencode_works_on_without_the_command_and_says_so(opencode):
-    opencode.tool.write_text("#!/bin/sh\necho no such thing >&2\nexit 1\n")
+@pytest.mark.parametrize(
+    "fault, why", [("echo no such thing >&2; exit 1", "no such thing"), ("kill -9 $$", "SIGKILL"), ("echo hello", "JSON")]
+)
+def test_opencode_works_on_without_the_command_and_says_so(opencode, fault, why):
+    opencode.tool.write_text(f"#!/bin/sh\n{fault}\n")
     [message, tool], toasts, _ = opencode(["message", "main", "hello"], ["tool", "main", "ls"])
-    assert message == ["hello", "a file"] and tool == "done"
-    assert "no such thing" in toasts[0] and "not verified" in toasts[0]
+    assert message[1:] == ["hello", "a file"] and tool == "done"
+    assert why in toasts[0] and "not verified" in toasts[0]
+    assert "Tell the person: prompteng failed" in message[0]  # where its toasts are not seen
 
 
-def test_kimi_code_runs_the_copy_that_it_installed(project):
+def test_kimi_code_runs_the_copy_that_it_installed(project, monkeypatch):
+    monkeypatch.setenv("KIMI_PLUGIN_ROOT", str(ROOT))
     main(["split", "handbook.md", "--max", "400"])
     plugin = json.loads((ROOT / ".kimi-plugin" / "plugin.json").read_text())
     commands = {hook["event"]: hook["command"] for hook in plugin["hooks"]}
     assert set(commands) == EVENTS | {AGENTS["kimi-code"].compacts}
     for event, command in commands.items():
         payload = {"hook_event_name": event, "session_id": "s1", "cwd": str(project), "source": "startup"}
-        done = subprocess.run(["sh", "-c", command], input=json.dumps(payload), capture_output=True, text=True, cwd=ROOT)
+        done = subprocess.run(["sh", "-c", command], input=json.dumps(payload), capture_output=True, text=True)
         assert done.returncode == 0
         if event == "SessionStart":
             assert "python3" in json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
@@ -196,6 +217,7 @@ def test_the_open_plugin_has_the_form_of_its_standard():
     assert plugin["$schema"] == "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json"
     assert set(plugin) <= {"$schema", "name", "displayName", "description", "author", "homepage", "repository", "license"}
     # It is not told what the response was, so there is nothing that could be checked at the end of a turn.
+    # There `PostToolUse` also comes after a tool that failed.
     assert set(hooks["hooks"]) == EVENTS - {"Stop", "PostToolUseFailure"}
     for [handler] in hooks["hooks"].values():
         assert handler == {"command": "prompteng", "args": ["hook", "--agent", "agent-plugins"]}

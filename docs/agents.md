@@ -16,7 +16,7 @@ prompteng is not tied to one company's agent or model. An agent that runs hooks 
 | [An agent that takes open plugins](#open-plugins) | A folder | `agent-plugins` |
 | Your own, or any other | [An adapter](adapters.md) | `plain` |
 
-The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Leave it out there, and prompteng answers as if the agent were Claude Code.
+The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Always give it there. Without it prompteng answers an agent that it doesn't recognise as if that were Claude Code, and one that expects another form may then go on with a step that was denied.
 
 Like the plugin for Claude Code, each of these does nothing in a project without prompts. Where the way needs the command `prompteng`, install it with `uv tool install git+https://github.com/Level5Factory/prompt-engineering` or [with pip](connect.md#anything-else).
 
@@ -33,18 +33,18 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 | What is found after an action reaches the agent | yes | yes | yes | yes | yes [^2] | yes [^1] | yes [^3] | yes |
 | A denied response goes back once | yes | yes | yes [^4] | yes | yes [^5] | yes | yes | not checked [^6] |
 | What always applies returns after a compaction | at once | at once | with the next step | at once | with the next step | after `/compress` [^7] | with the next step | after ten messages |
-| Notes for you, such as "not verified" | shown | shown | from the agent | from the agent [^8] | from the agent | shown [^1] | shown | from the agent |
+| Notes for you, such as "not verified" | shown | both | from the agent | both [^8] | from the agent | both | both | from the agent |
 
-[^1]: In its terminal. An editor that starts Gemini CLI gets the prompts for each message and the check of the response, but no list, no check around an action and no notes.
+[^1]: In its terminal. An editor that starts Gemini CLI gets the prompts for each message and the check of the response, but no list and no check around an action.
 [^2]: At once if Bash, Edit, Glob, Grep, Read or Write worked and gave less than 2,000 characters. Otherwise with the next step: to add something, a hook has to replace the whole output, and of a longer one, or of a picture, it doesn't see all.
 [^3]: Not after a tool that failed: a plugin is not told of that.
 [^4]: Copilot CLI doesn't tell its hooks what the response was. It is read from the session's record on your disk. If it isn't there in time, the response counts as not verified.
 [^5]: Not with `kimi -p`, which runs no hook at the end.
 [^6]: The standard gives a hook no text of the response, so there is nothing to check.
 [^7]: When Gemini CLI compacts by itself, no hook can tell. Then it returns after ten messages at the latest.
-[^8]: At the end of a turn, its terminal shows them to you.
+[^8]: Its terminal shows them at the end of a turn only.
 
-"With the next step" means with the output of the next tool or with your next message, whichever comes first. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. It is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
+"With the next step" means with the output of the next tool or with your next message, whichever comes first. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. "Both" means that its terminal shows them, and that the agent is asked too, because it can also run where nothing shows them, such as in an editor. It is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
 
 We ran each of these programs with prompts and a verifier, on Linux and with a stand-in for the model. That shows what each program passes on, and not how well a model follows it. They change often, so a later version can behave differently. If yours does, [open an issue](https://github.com/Level5Factory/prompt-engineering/issues/new/choose).
 

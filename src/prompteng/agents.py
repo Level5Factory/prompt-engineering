@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import sys
 import time
 from collections.abc import Callable
@@ -35,7 +34,7 @@ _FIELDS = {  # what `hooks.py` reads, and what else that is called
     "last_assistant_message": ("response_text", "prompt_response"),
     "stop_hook_active": ("continuation_active",),
 }
-_GLUED = re.compile(r"\A(?:<hook_context>.*?</hook_context>\s*)+", re.DOTALL)
+_GLUED = "<hook_context>"  # what `gemini -p` puts around the words of its hooks, in front of the first message
 _MAIN = "main"  # what Kimi Code calls the agent that is no subagent
 _CUT = 2000  # characters of a tool's output that Kimi Code shows to a hook
 _WRITES = 2.0  # seconds that Copilot has for writing down what the agent said
@@ -108,6 +107,8 @@ class Agent:
     form: _Form
     asks: bool = True  # whether a hook can have it ask the person to allow a step
     shows: tuple[str, ...] = _ALL  # the events at which a hook can tell the person something
+    everywhere: bool = True  # whether it can so wherever the agent runs, and not only in its terminal
+    silent: bool = False  # whether it leaves the response out, or says null, when there was none
     keeps: bool = False  # whether the model gets both a tool's output and what a hook objects to in it
     deaf: tuple[str, ...] = ()  # the events at which a hook can't tell the model something
     only: tuple[str, ...] = ()  # the tools after which it can, if not after all of them
@@ -117,10 +118,12 @@ class Agent:
 
 
 AGENTS = {
-    "claude-code": Agent(_claude_code, keeps=True),
-    "codex": Agent(_claude_code, asks=False, session="CODEX_SESSION_ID"),
+    "claude-code": Agent(_claude_code, silent=True, keeps=True),
+    "codex": Agent(_claude_code, asks=False, everywhere=False, silent=True, session="CODEX_SESSION_ID"),
     "copilot": Agent(_copilot, shows=(), room=_MORE, session="COPILOT_AGENT_SESSION_ID", compacts="PreCompact"),
-    "gemini-cli": Agent(_gemini, asks=False, deaf=(_BEFORE,), room=_MORE, compacts="PreCompress"),
+    "gemini-cli": Agent(
+        _gemini, asks=False, everywhere=False, deaf=(_BEFORE,), room=_MORE, compacts="PreCompress"
+    ),
     "kimi-code": Agent(
         _kimi,
         asks=False,
@@ -131,8 +134,10 @@ AGENTS = {
         session="KIMI_CODE_SESSION_ID",
         compacts="PostCompact",
     ),
-    "opencode": Agent(_plain, asks=False, deaf=(_BEFORE,), room=_MORE, compacts="PostCompact"),
-    "qwen-code": Agent(_claude_code, shows=(_END,), session="QWEN_CODE_SESSION_ID"),
+    "opencode": Agent(_plain, asks=False, everywhere=False, deaf=(_BEFORE,), room=_MORE, compacts="PostCompact"),
+    "qwen-code": Agent(
+        _claude_code, shows=(_END,), everywhere=False, silent=True, session="QWEN_CODE_SESSION_ID"
+    ),
     "agent-plugins": Agent(_standard, asks=False, shows=(), deaf=(_BEFORE,)),
     "plain": Agent(_plain, keeps=True),
 }
@@ -141,15 +146,18 @@ AGENTS = {
 def _whose(payload: dict) -> Agent:
     """The agent that runs this hook. Several take the plugin of Claude Code, and set variables of their own."""
     root, session = os.environ.get("PLUGIN_ROOT"), payload.get("session_id")
-    name = "claude-code"
     if session and session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
-        pass
+        name = "claude-code"
     elif os.environ.get("COPILOT_PLUGIN_ROOT"):
         name = "copilot"
     elif session and session == os.environ.get("QWEN_CODE_SESSION_ID"):
         name = "qwen-code"
     elif root and root == os.environ.get("CLAUDE_PLUGIN_ROOT") or "turn_id" in payload:
         name = "codex"
+    elif payload.get("hook_event_name") in (*_GEMINI, "PreCompress"):
+        name = "gemini-cli"
+    else:  # one that has taken over the hooks of Claude Code, as far as anybody can tell
+        return replace(AGENTS["claude-code"], silent=False)
     return AGENTS[name]
 
 
@@ -206,17 +214,17 @@ def _read(given: dict, agent: Agent) -> dict:
         payload["source"] = "startup"
     if isinstance(prompt := payload.get("prompt"), list):  # of parts, some of which can be pictures
         prompt = "\n".join(str(part["text"]) for part in prompt if isinstance(part, dict) and part.get("text"))
-    if isinstance(prompt, str) and agent.form is _gemini:  # which puts what a hook said in front of it
-        prompt = _GLUED.sub("", prompt)
     if event == _MESSAGE:
         payload["prompt"] = prompt or ""
+        if agent.form is _gemini:
+            payload["prompt"] = _Owed(payload.get("session_id", "")).unglued(payload["prompt"])
     if payload.get("agent_id") == _MAIN:
         del payload["agent_id"]
     output = payload.get("tool_response")
     if event == _AFTER and agent.form is _gemini and isinstance(output, dict) and output.get("error"):
         payload |= {"hook_event_name": _AFTER_FAILURE, "error": output["error"]}
     if event == _END:
-        if agent.form is _claude_code:  # these leave it out, or say null, when the agent said nothing
+        if agent.silent:
             payload["last_assistant_message"] = payload.get("last_assistant_message") or ""
         elif agent.form is _copilot:
             payload.setdefault("last_assistant_message", cache(partial(_wait_for_last_words, dict(payload))))
@@ -252,9 +260,10 @@ class _Owed:
         file = self._folder / f"{self._name(text)}.{kind}"
         for _ in range(2):  # another hook can take the empty folder away at this moment
             with suppress(OSError):  # a full disk must not take the decision with it
-                self._folder.mkdir(parents=True, exist_ok=True)
+                self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
                 draft = file.with_suffix(f".{os.getpid()}")
-                draft.write_text(json.dumps(text) if kind == "owed" else "")
+                draft.touch(mode=0o600)  # it can quote what the agent did
+                draft.write_text(json.dumps(text) if kind in ("owed", "said") else "")
                 draft.replace(file)
                 return True
         return False
@@ -263,8 +272,11 @@ class _Owed:
         """Keep a text for the next event that can carry it. False if that is not possible."""
         return self._write(text, "owed")
 
-    def pay(self, room: int) -> list[str]:
-        """What is owed, as far as there is room for it. The rest stays owed."""
+    def pay(self, room: int, sure: bool = True) -> list[str]:
+        """What is owed, as far as there is room for it. The rest stays owed.
+
+        If it is not `sure` that the model gets this answer, it is kept until `arrived`, or else is owed again.
+        """
         texts = []
         for file in self._files("owed"):
             with suppress(OSError, ValueError):  # another hook tells it, or the disk was full
@@ -272,20 +284,54 @@ class _Owed:
                 room -= len(text)
                 if room < 0:
                     break
-                file.unlink()
+                if sure:
+                    file.unlink()
+                else:
+                    file.replace(file.with_suffix(".sent"))
                 texts.append(text)
         with suppress(OSError):  # there is more in it
             if self._folder:
                 self._folder.rmdir()
         return texts
 
+    def _turn_into(self, before: str, after: str = "") -> None:
+        for file in self._files(before):
+            with suppress(OSError):  # another hook has done it
+                if after:
+                    file.replace(file.with_suffix(f".{after}"))
+                else:
+                    file.unlink()
+
+    def arrived(self) -> None:
+        """The agent is at work, so it has the last message, and what came with it."""
+        self._turn_into("sent")
+
     def turn(self) -> None:
-        """Forget what the person was told, as a new turn has begun. But the first one comes together with the start."""
-        with suppress(OSError):  # what stays is told again a turn later
-            for file in self._files("told"):
-                file.unlink(missing_ok=True)
-            for file in self._files("start"):
-                file.replace(file.with_suffix(".told"))
+        """A new turn begins. What the last message brought is owed again if that never arrived.
+
+        And the person is told anew what is wrong. But the first message comes together with the start.
+        """
+        self._turn_into("sent", "owed")
+        self._turn_into("told")
+        self._turn_into("start", "told")
+
+    def said(self, text: str) -> None:
+        """Remember what was said at the start, for `unglued`."""
+        self._write(text, "said")
+
+    def unglued(self, prompt: str) -> str:
+        """The first message without what prompteng said at the start.
+
+        Without that alone: anybody can write such a tag, so whatever else is in it is a part of the message.
+        """
+        for file in self._files("said"):
+            with suppress(OSError, ValueError):
+                said = json.loads(file.read_text()).replace("<", "&lt;").replace(">", "&gt;")
+                file.unlink()
+                if prompt.startswith(_GLUED):
+                    prompt = prompt.replace(said, "", 1)
+                    prompt = prompt.removeprefix(f"{_GLUED}{_GLUED.replace('<', '</')}\n\n")
+        return prompt
 
     def tell(self, text: str, event: str) -> bool:
         """Whether the person has still to be told this. Once a turn is enough."""
@@ -308,13 +354,15 @@ def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
     context, decision, reason = [reply.context], reply.decision, for_person(reply.reason)
     if event == _MESSAGE:
         owed.turn()
+    elif event != _START and not aside:
+        owed.arrived()
     if decision == "ask" and not agent.asks:
         decision, reason = "deny", f"{reason}\n{_ALONE}"
     if decision and event in (_AFTER, _AFTER_FAILURE) and not agent.keeps:
         context, decision, reason = [*context, reason], "", ""
     shown = event in agent.shows and not waits
     notices, unkept = [for_person(reply.notice)], list[str]()
-    text = "" if shown else _to_pass_on(reply.notice)
+    text = "" if shown and agent.everywhere else _to_pass_on(reply.notice)
     if text and owed.tell(text, event):
         if not aside and text in f"{reply.context}\n{reason}":  # the model reads it there
             text = ""
@@ -336,8 +384,10 @@ def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
         new = ""
     elif not aside:
         room = agent.room if event == _MESSAGE else _ROOM
-        before = [text for text in owed.pay(room - len(new)) if text.removeprefix(_PASS_ON) not in new]
-        new = "\n\n".join(filter(None, [*before, new]))
+        before = owed.pay(room - len(new), sure=event != _MESSAGE)
+        new = "\n\n".join(filter(None, [*(text for text in before if text.removeprefix(_PASS_ON) not in new), new]))
+        if event == _START and agent.form is _gemini and new:
+            owed.said(new)
     notices += [_UNKEPT.format(clip(text, _SOME)) for text in unkept]
     notice = "\n".join(filter(None, notices))
     if notice and not shown:

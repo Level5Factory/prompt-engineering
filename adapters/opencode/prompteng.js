@@ -10,6 +10,7 @@ export const Prompteng = async ({ client, directory }) => {
   const begun = new Set() // those that a message came to
   const starts = new Map() // what the start of a session said, until a message brings it
   const rounds = new Map() // sessions that go on because the end of their turn was held back, with the reason
+  const checked = new Map() // the last response of each session that was checked
 
   const say = (message) =>
     client.tui.showToast({ body: { title: "prompteng", message, variant: "warning" } }).catch(() => {})
@@ -24,8 +25,9 @@ export const Prompteng = async ({ client, directory }) => {
       if (reply.notice) say(reply.notice)
       return reply
     } catch (error) {
-      say(`prompteng failed, so this step has no prompts and is not verified: ${error.message}`)
-      return {}
+      const fault = `prompteng failed, so this step has no prompts and is not verified: ${error.message}`
+      say(fault)
+      return event === "UserPromptSubmit" ? { context: `Tell the person: ${fault}` } : {} // for where nobody sees that
     }
   }
 
@@ -47,23 +49,29 @@ export const Prompteng = async ({ client, directory }) => {
   const end = async (session) => {
     if (!begun.has(session) || parents.get(session)) return
     const again = rounds.delete(session)
-    const { data } = await client.session.messages({ path: { id: session } })
-    const last = data?.at(-1)
-    if (last?.info.role !== "assistant" || last.info.error || last.info.summary) return // stopped, or compacted
-    const said = last.parts.filter((part) => part.type === "text").map((part) => part.text)
-    const reply = await ask("Stop", session, { last_assistant_message: said.join("\n"), stop_hook_active: again })
+    const { data } = await client.session.messages({ path: { id: session } }).catch(() => ({}))
+    const last = data?.findLast(({ info }) => info.role === "assistant" && !info.summary) // which compactions write
+    if (data && (!last || last.info.id === checked.get(session))) return // there is no new response
+    checked.set(session, last?.info.id)
+    if (last?.info.error?.name === "MessageAbortedError") return // the person stopped it
+    const texts = last?.parts.filter((part) => part.type === "text").map((part) => part.text)
+    const said = texts?.join("\n") ?? null // which counts as not verified
+    const reply = await ask("Stop", session, { last_assistant_message: said, stop_hook_active: again })
     if (reply.decision !== "deny") return
     rounds.set(session, reply.reason)
-    await client.session.promptAsync({ path: { id: session }, body: { parts: [{ type: "text", text: reply.reason }] } })
+    const parts = [{ type: "text", text: reply.reason }]
+    const { error } = await client.session.promptAsync({ path: { id: session }, body: { parts } })
+    if (!error) return
+    rounds.delete(session)
+    say(reply.reason)
   }
 
   return {
     "chat.message": async ({ sessionID }, { parts }) => {
       await begin(sessionID)
-      const first = parts.find((part) => part.type === "text")
       const texts = parts.filter((part) => part.type === "text" && !part.synthetic).map((part) => part.text)
       const prompt = texts.join("\n")
-      if (parents.get(sessionID) || !first || prompt === rounds.get(sessionID)) return
+      if (parents.get(sessionID) || !parts.length || prompt === rounds.get(sessionID)) return
       const reply = await ask("UserPromptSubmit", sessionID, { prompt })
       if (reply.decision === "deny") {
         say(reply.reason)
@@ -72,7 +80,9 @@ export const Prompteng = async ({ client, directory }) => {
       const text = [starts.get(sessionID), reply.context].filter(Boolean).join("\n\n")
       starts.delete(sessionID)
       // Parts are put in the order of their ids, which are digits and letters after `prt_`. So this one is the first.
-      if (text) parts.unshift({ ...first, id: `${first.id.slice(0, 4)}-${first.id.slice(5)}`, text, synthetic: true })
+      const { id, messageID } = parts[0]
+      const part = { id: `${id.slice(0, 4)}-${id.slice(5)}`, messageID, sessionID, type: "text", text, synthetic: true }
+      if (text) parts.unshift(part)
     },
     "tool.execute.before": async ({ tool, sessionID }, { args }) => {
       const reply = await ask("PreToolUse", sessionID, { tool_name: tool, tool_input: args })
@@ -104,9 +114,13 @@ const run = (payload, cwd) =>
     const said = { stdout: "", stderr: "" }
     for (const name of ["stdout", "stderr"]) child[name].setEncoding("utf8").on("data", (text) => (said[name] += text))
     child.on("error", reject)
-    child.on("close", (code) => {
-      if (code) return reject(new Error(said.stderr.trim() || `exit code ${code}`))
-      resolve(said.stdout ? JSON.parse(said.stdout) : {})
+    child.on("close", (code, signal) => {
+      if (code !== 0) return reject(new Error(said.stderr.trim() || `it ended with ${signal ?? code}`))
+      try {
+        resolve(JSON.parse(said.stdout || "{}"))
+      } catch (error) {
+        reject(error)
+      }
     })
     child.stdin.on("error", () => {}) // it ended before it read this, which `close` tells
     child.stdin.end(JSON.stringify(payload))
