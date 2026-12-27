@@ -1,6 +1,9 @@
 import json
+import os
+import re
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -19,6 +22,15 @@ decision = next((WORDS[word] for word in WORDS if word in held), "allow")
 findings = [] if decision == "allow" else [{"rule": "planted", "why": "the word is there", "fix": "leave it out"}]
 print(json.dumps({"decision": decision, "findings": findings}))
 """
+
+
+@pytest.fixture(autouse=True)
+def no_agent_around():
+    """No variable of an agent that runs the tests reaches one, and none that a hook sets reaches the next."""
+    with patch.dict(os.environ):
+        for name in [name for name in os.environ if re.search("PLUGIN_ROOT|SESSION_ID|PROMPTENG", name)]:
+            del os.environ[name]
+        yield
 
 
 @pytest.fixture

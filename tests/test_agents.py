@@ -5,8 +5,6 @@ What an agent sends and takes was read off the real programs, which docs/agents.
 
 import io
 import json
-import os
-import re
 import runpy
 import sys
 from contextlib import redirect_stderr, redirect_stdout
@@ -34,9 +32,10 @@ class Heard:
 
 
 class ClaudeCode:
-    name, option, tool, variables = "claude-code", [], "Bash", {"CLAUDE_CODE_SESSION_ID": SESSION}
+    name, tool, variables = "claude-code", "Bash", {"CLAUDE_CODE_SESSION_ID": SESSION}
+    option: list[str] = []
     start, message, before, after, end = "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"
-    compaction = ("SessionStart", {"source": "compact"})
+    compaction: tuple[str, dict[str, str]] | None = ("SessionStart", {"source": "compact"})
 
     def sends(self, event, text="", again=False):
         action = {"tool_name": self.tool, "tool_input": {"command": text}}
@@ -204,13 +203,6 @@ HOOK = ("hook.start", {"hookType": "agentStop", "input": {"timestamp": datetime.
 def record(*entries):
     """Copilot's own record of the session, which it goes on writing."""
     Path(RECORD).write_text("".join(json.dumps({"type": kind, "data": data}) + "\n" for kind, data in entries))
-
-
-@pytest.fixture(autouse=True)
-def no_agent_around(monkeypatch):
-    for name in os.environ:
-        if re.search("PLUGIN_ROOT|SESSION_ID|PROMPTENG", name):
-            monkeypatch.delenv(name)
 
 
 @pytest.fixture

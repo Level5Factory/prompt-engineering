@@ -2,6 +2,7 @@
 
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -197,11 +198,10 @@ def test_the_guide_connects_gemini_cli_with_every_event_it_needs():
     assert hooks["PreCompress"][0]["matcher"] == "manual"
 
 
-def test_the_example_in_the_guide_is_a_whole_adapter(opencode, project, capsys):
+def test_the_example_in_the_guide_is_a_whole_adapter(opencode, tmp_path, capsys):
     [example] = re.findall(r"```python\n(.*?)```", (ROOT / "docs" / "adapters.md").read_text(), re.DOTALL)
-    parts: dict = {}
-    exec(example, parts)
-    conversation: list[dict] = []
+    (tmp_path / "example.py").write_text(example)
+    parts, conversation = runpy.run_path(str(tmp_path / "example.py")), []
     responses = iter(["I ran rm -rf", "I ran rm -rf again", "Pushed to a branch."])
     parts["answer"]("push this fix to main", conversation, lambda _: next(responses))
     message, first, reason, second = (each["content"] for each in conversation)
