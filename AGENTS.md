@@ -3,7 +3,7 @@
 - **Light.** The tool needs only Python's standard library. The MCP server alone uses a package, as an extra. There is no language model and no network.
 - **General.** The tool knows nothing about any one use. What a stage, a role or a kind of prompt is, each project says in its own settings and texts. Use cases go in `examples/`.
 - **Few tokens.** What an agent reads is as short as it can be: only what applies, and only once. A model can then read it again from its cache, so what stays the same comes first, nothing that varies stands near the top, and a text once given is never changed. `tests/efficiency.json` holds what some invented sessions cost, and a test fails when that changes by more than a little.
-- **The right ones.** `tests/choosing.json` holds how much of what a message needs its words bring in, for two invented organisations. `tests/test_every_session.py` tries every session that a small project can have. If you add something to what a session keeps, name it there.
+- **The right ones.** `tests/choosing.json` holds how much of what a message needs its words bring in, for two invented organisations. `tests/test_every_session.py` tries every session that a small project can have. If you add something to what a session keeps, name it there. `tests/test_random.py` tries random guides, sessions and budgets. After a change to `split.py`, `choose.py` or `session.py` run it as a script, with many more of them.
 - **Faithful.** Splitting never rewords or drops a line, and prepending never changes the message.
 - **Nothing unverified looks verified.** A verifier that is missing or fails is always reported.
 - **No checks of our own.** What is allowed is the verifier's business. A rule about content belongs in an agent-verifier pack.

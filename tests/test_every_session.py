@@ -3,8 +3,10 @@
 A session is a row of events: messages that reach the agent, that it gets just before it is interrupted, that never
 reach it, or that are about another project; work in this one; a compaction. The search goes from each state that the
 session can be in through every event, until no new state turns up. So within these limits it is a proof and no sample:
-the prompts and messages below, and a repetition after three messages in place of ten. It says nothing of the files
-that a session is kept in, of prompts that change, or of a budget that is too small.
+the prompts and messages below, and texts that come anew after six messages in place of ten, or after three where six
+take too long. A fault that needs more messages in a row stays hidden: with three, one that needs five did. It says
+nothing of the files that a session is kept in, of prompts that change, or of a budget that is too small.
+test_random.py tries some of that.
 
 `Agent` holds what is true, whatever the session believes: the texts in front of the agent, and what it was told
 applies. A fault comes with the shortest row of events that leads to it.
@@ -24,9 +26,8 @@ from prompteng.context import fits
 from prompteng.library import Prompt
 from prompteng.session import Session
 
-AGAIN = 3
 MOST = 30_000  # states, more than twice what is needed: a session that never comes to an end of them is a fault too
-KEPT = ("context", "_given", "_last", "_unsure", "_unsaid", "_moved", "_messages", "_begun", "waiting", "_waited")
+KEPT = "context _given _last _unsure _unsaid _quiet _moved _messages _begun waiting _waited".split()
 BESIDE = {"config", "name", "how", "how_context", "failures", "_said", "_file"}  # they choose no prompt
 
 
@@ -40,10 +41,11 @@ SHIP = prompt("ship", "Tell the team.", where=(("stage", ("ship",)),), when=("go
 FAILED = prompt("failed", "Read the first line.", where=(("situation", ("failed",)),))
 FRUIT = prompt("fruit", "Peel the apple and the pear.")
 STAGES = ("", "STAGE: build\n", "STAGE: ship\n")
-PROJECTS = {
-    "stages": ([ALWAYS, BUILD, SHIP], STAGES, ("hello", "go live")),
-    "a situation within a stage": ([BUILD, FAILED], (*STAGES, "SITUATION: failed\n"), ("hello",)),
-    "words": ([SHIP, FRUIT], STAGES[1:], ("hello", "go live", "apple and pear")),
+PROJECTS = {  # the prompts, what can stand above a message, what it can say, and after how many a text comes anew
+    "stages": ([ALWAYS, BUILD, SHIP], STAGES, ("hello", "go live"), 6),
+    "a situation within a stage": ([BUILD, FAILED], (*STAGES, "SITUATION: failed\n"), ("hello",), 6),
+    "words": ([SHIP, FRUIT], STAGES[1:], ("hello", "go live", "apple and pear"), 3),
+    "a stage that is left for none": ([SHIP], ("STAGE: \n", STAGES[2]), ("hello", "go live"), 6),
 }
 
 
@@ -167,7 +169,7 @@ def search(prompts: list, tops: tuple, words: tuple) -> tuple[int, dict[str, lis
             if (here[0], event) not in steps:
                 now, before = Session.__new__(Session), known[here[0]]
                 now.__dict__ = {name: copied(value) for name, value in vars(before).items()}
-                steps[here[0], event] = (*after(event, now), now, before._messages >= AGAIN), state(now)
+                steps[here[0], event] = (*after(event, now), now, before._messages >= session._AGAIN), state(now)
                 known.setdefault(state(now), now)
             step, reached = steps[here[0], event]
             agent, wrong = judge(here[1], event, step, prompts)
@@ -187,9 +189,9 @@ def search(prompts: list, tops: tuple, words: tuple) -> tuple[int, dict[str, lis
 @pytest.fixture
 def searched(monkeypatch):
     def run(name):
-        prompts, tops, words = PROJECTS[name]
+        prompts, tops, words, again = PROJECTS[name]
         monkeypatch.setattr(session, "load", lambda *_: prompts)
-        monkeypatch.setattr(session, "_AGAIN", AGAIN)
+        monkeypatch.setattr(session, "_AGAIN", again)
         return search(prompts, tops, words)
 
     return run
