@@ -34,12 +34,17 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
    To have more found from the start, give an agent this task:
 
    ```text
-   Read each file in prompts/ that has neither `for` nor `always = true`. Think of six short messages with which
-   somebody could ask for work that it is about, in words that it does not have. Add them above its `always` line,
-   as in like = ["customers can't log in", "the page loads forever"]. Invent them. Copy none from real people.
+   Read each file in prompts/ that has neither `for` nor `always = true`. For each heading and each bold label in it,
+   think of six short messages with which somebody could ask for work that this part is about, in words that it does
+   not have. Invent them, and copy none from real people.
+   If the file has no `from_source` line, put them all into one list above its `always` line, as in
+   like = ["customers can't log in", "the page loads forever"], or into the `like` list that it has already.
+   If it has that line, the next split would drop them there. Then put them into the comment right above the heading
+   in the file that `source` names, as in <!-- prompt: like="customers can't log in" like="the page loads forever" -->,
+   or into the comment that is there, and run `prompteng split` at the end.
    ```
 
-   The words of these examples help to find a prompt, and no agent is shown them. They are kept like the words in `when`.
+   The words of these examples help to find a prompt, and no agent is shown them.
 
    If a part of the file is only for one stage of the work, one role or one kind of situation, [say so above its heading](context.md).
 

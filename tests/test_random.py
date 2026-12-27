@@ -496,19 +496,35 @@ def test_a_session_that_is_wrong_is_found(sessions, monkeypatch, name, broken, f
     assert any(fault in found for found in sessions())
 
 
-def faults(seed: int, folder: Path) -> list[str]:
-    try:
-        return [*faults_in_guide(seed), *faults_in_choice(seed), *faults_in_session(seed, folder)]
-    except Exception as error:
-        return [f"seed {seed}: {error!r}"]
+def try_all(seeds: range) -> int:
+    """Print every fault, and say as the exit code whether there is one."""
+    code = 0
+    with tempfile.TemporaryDirectory() as here:
+        os.environ["XDG_STATE_HOME"] = f"{here}/state"
+        for seed in seeds:
+            for find_faults in (faults_in_guide, faults_in_choice, lambda seed: faults_in_session(seed, Path(here))):
+                try:
+                    found = find_faults(seed)
+                except Exception as error:
+                    found = [f"seed {seed}: {error!r}"]
+                for fault in found:
+                    print(fault)
+                    code = 1
+    return code
+
+
+def test_as_a_script_it_prints_every_fault_with_its_seed(monkeypatch, capsys):
+    monkeypatch.setenv("XDG_STATE_HOME", "")  # so that it is put back afterwards
+    assert (try_all(range(1)), capsys.readouterr().out) == (0, "")
+
+    def broken(*_, **settings):
+        raise ValueError("broken")
+
+    monkeypatch.setitem(globals(), "choose", broken)
+    monkeypatch.setitem(globals(), "faults_in_guide", lambda seed: [f"guide {seed}: wrong"])
+    assert try_all(range(7, 8)) == 1
+    assert capsys.readouterr().out == "guide 7: wrong\nseed 7: ValueError('broken')\n"
 
 
 if __name__ == "__main__":
-    count = 0
-    with tempfile.TemporaryDirectory() as here:
-        os.environ["XDG_STATE_HOME"] = f"{here}/state"
-        for one in range(int(sys.argv[1]), int(sys.argv[2])):
-            for each in faults(one, Path(here)):
-                print(each)
-                count += 1
-    sys.exit(count > 0)
+    sys.exit(try_all(range(int(sys.argv[1]), int(sys.argv[2]))))
