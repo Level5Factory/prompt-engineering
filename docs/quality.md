@@ -21,26 +21,16 @@ Two things need a person or a fresh agent: whether a newcomer can follow the gui
 
 ## What is a fact, and what isn't
 
-Reports, and pull requests that rest on evidence, mark each statement that a decision depends on:
+Reports, and pull requests that rest on evidence, use the words of the [shared guide](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/improving.md#say-what-is-a-fact): fact, inference, assumption and opinion. Here a fact is one of two, because they don't weigh the same:
 
-- **Measured:** we ran it. Say on what, how often, and where the numbers are.
+- **Measured:** we ran it. Say on what, how often, and where the numbers are. If the cases were few, say how small a difference they could have shown: "no difference found" doesn't mean that there is none.
 - **Read:** somebody else measured it. Link the source, not a summary of it, and say what it doesn't cover. Look for a source that says the opposite.
-- **Inferred:** follows from the two above by our own reasoning or calculation. Say from what.
-- **Assumed:** nobody has checked it. Say what would show that it's wrong.
-- **Opinion:** a preference, or a judgement that can't be tested.
 
-A measurement on few cases comes with the smallest difference it could have shown. "No difference found" doesn't mean that there is none.
-
-## So that no effort is wasted
-
-- **First write down what result would change the decision.** If none would, don't run it.
-- **Take the cheapest method that can answer.** First calculate, then run a program over many cases, then try a small model on a few, and only then a trial with whole tasks. A model judges only what a program can't.
-- **Start small and stop as planned.** The plan names the highest cost, and the result at which the experiment ends early.
-- **When faults keep coming up in the same part, stop mending it case by case.** Take the part out, make it simpler, or test the whole kind of fault.
-- **A mend covers the kind and not the case.** Its test varies the example, because that is only the one that happened to be seen.
-- **The same thing isn't tried twice** without something new. The reports say what was tried and brought nothing.
+The reports mark an inference as **inferred**, and an assumption as **assumed**.
 
 ## Which check for which part
+
+The shared guide says [how to compare alternatives](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/improving.md#choose-between-alternatives), [how to choose a check](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/improving.md#choose-how-to-prove-it), [when to stop](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/improving.md#know-when-to-stop), and [what to do when faults keep coming up in the same place](https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/improving.md#the-third-time). For this tool:
 
 | Part | Method | What it can't show |
 | --- | --- | --- |
@@ -49,6 +39,8 @@ A measurement on few cases comes with the smallest difference it could have show
 | Choosing | Messages by somebody who hasn't seen the guide, and two readers who label them without each other | How the agent works with what it got |
 | Cost | Calculate, and count on fixed sessions | What a real session looks like |
 | What a model does | The same tasks with and without, several runs, compared task by task | Small differences, unless there are many tasks |
+
+For a question about choosing or about a model, take the cheapest way that can answer it. First calculate, then run a program over many cases, then try a small model on a few, and only then a trial with whole tasks. A model judges only what a program can't. The [reports](reviews/) say what was tried and brought nothing.
 
 We don't write a separate formal model, for example in TLA+. The part that remembers is small enough to try all of it, and a model beside the code can say something else than the code does without anybody noticing. This holds for as long as that part stays small.
 
