@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fcb9556df725521deb3f21db45b2eb4a9143a13284fe63341f17296dd86e2b21",
+  "pageVersion": "sha256:dca154c719403f1d44ed6a3198865e7948c04db33fc06711481d1a3002bce9c4",
   "claims": [
     {
       "id": "claim_b6f7b3008d13466da73fe79d1117e042",
@@ -37,8 +37,8 @@
       "statement": "A setting of a section has the same name in Settings and in Prompt, because split copies them by name.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/split.py#L390-L410",
-          "version": "repo-lines-v1:sha256:ee4a341528b0df9e338b05a4b64a583a6c5fea6b3758f00c8274e485479e0f16:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhN2Y0YWVjMTc4NDJhNzEwMDliMjgyYjY0ZTA3NTI2ZjJjNmZmNzBiMWZhNWZhZjU4MTYzZmMzNzVkMDdlYjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlNGEzM2Q3YzA4MmE5ZTkyOGI2NjY4NjI0NWY2YWUzYTg3Nzc5YTA2MTAzNzhiMjgyN2UxYTQ2M2VjZTRjYTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyOGQxYTJmZjNjMzc0MDVhZWY4OGE0OTUxZDAxYmQ1MTU2NzYzNmVjNzFlMzQzNzc1MTA3MWExZGQ4YWJjZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjZWY0MjM4ZDVkZjYwYWRkZWUwZDQ1NjkzNzdmNTgwNDNmMjNmYjk4MzE5MWQ2ZTc0ZmRmM2Y1YTRhOGNmMDIifQ"
+          "resource": "repo://src/prompteng/split.py#L440-L462",
+          "version": "repo-lines-v1:sha256:40f2fa4b5032dcc0fd7a55aee13fad8dc88e59d27265130dc5086aff1876a874:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwYzljYTdkMDY2NjQ5ZDdmYTJjZWUyY2M2OWRmYzkzMThjYWUwMmQ3Nzk0YjEwYmI5ZTFmMGRhZWZmMTU1YTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwZDA3MTk0OTY5MjllODAxZGRhYjcyN2ExODA5MjExN2ZmOTdhYTdjODNjMDFmMTI2MWM4OGZhOWNjYmExNDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyOGQxYTJmZjNjMzc0MDVhZWY4OGE0OTUxZDAxYmQ1MTU2NzYzNmVjNzFlMzQzNzc1MTA3MWExZGQ4YWJjZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlNzk4Yzk5ZGE3MWRiOGIxZjY0MGY5NDUwOGJlZWIzN2I5YjlmMmE5YzI1MTM4MjU4YWRiMjU3NTlmOTJjZjYifQ"
         }
       ]
     },
@@ -77,7 +77,7 @@
       "statement": "The settings digest covers the settings of a prompt, so a new item in it changes the digest of each prompt whose source has settings.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/library.py#L48-L50",
+          "resource": "repo://src/prompteng/library.py#L49-L51",
           "version": "repo-lines-v1:sha256:3929a80e951fcdb1e643a5a3f638b49540c6bcba11b9a2a1358f1ea2a24d5f4a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTUxZTIzY2U1MWMzN2U2ZTVlMTcxYzRhM2EwZWY3MTkzMDdkNWYyNDBhNWE3YzUyNDdlMWYyMjIwNjJhYWZhZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgzNDA1ZGM5MTRkMDVmOWZiZTUyZWI2MDU4ODMzZDY2MmU3NzVjY2JiYmEzZTgxOTIwMzVlMzE2NzU0NDdhNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTEzMjg2OTJmZjM2NTJkMGQxNTY5Y2E2MjJlODFlNTc2NTE3NzdkZjZmOTNmNDc2MGI1MjM2NTkyYTY4NDI1YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTBlMWI2YTYyYzMwZTU1NjYwMjliZjUwNzBlNDQ0ZWVlZTZjM2I4NDdiMGJiMDZlNGQyZGQyMzMxZGVlYjg3ZSJ9"
         }
       ]
@@ -91,10 +91,30 @@
           "version": "repo-lines-v1:sha256:303a5e83785ea00f62d379a040b76857e48baf09e83d99254d451ed102727828:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1OWMxYjhjNDVmOWJlZWJmNmQ1MzQwMjczYzFjYjUxZjQ4MTFjZDI5MWU3MDM5MjM3MDM0MTYyOGVmYmMwNGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkZGRjOTZjZDFjMmQ4ZTY4ZDUzZTdiYzQ4YTBhMDFlMTg5MzAwNGE1MTEwY2IyZjNkMDE2OWFkNTYyZGU1NDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0MGEyNzk1YWYzYjY5MzFiYzliYmZlYmIwNzRmMWVmM2E0ZTk1NzVjMTFhZjI1MzZlZWE2NjMyYTZhZDdlOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
         }
       ]
+    },
+    {
+      "id": "claim_9a4251425ef140bca37cac56fdaeda50",
+      "statement": "The workflow for the review starts when a pull request is opened or reopened, at each push to it and when it is marked ready. It names the checks that have to pass, and sets nothing for large changes or certain files.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/review-and-merge.yml#L5-L33",
+          "version": "repo-lines-v1:sha256:fafdb76c108d53f5f8e59cc44202c712c4f9ccd504f221b184f3f0f681920b2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5NmRjNDgxNDlmNWE4M2QxZWQ2ZGJiMzliYmM3ZTJiOTAyYWEzZDM0ZDZiZDVhZTRiMjkxYjY4ZGYwY2E3OWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlZmQ4NGRkNmRkYzRjZTk2NWRjZGEwNDljMGM0YzkwOWZiZjdiOWRiZWI1YTExMzYzMGRkY2M0ZjZhY2EzM2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhN2I2YjYwMDgwZWM0MzQxM2RkMmI2OTAxYTdhYzkwZjRjNTBlN2JkNjkyZTY1MmJhMDY5ZWZjN2I4NzI0ZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2446f31e56454c859682b3bf61f00d0b",
+      "statement": "Claude reads the whole repository only when somebody starts that by hand.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/reading.yml#L5-L5",
+          "version": "repo-lines-v1:sha256:6412a7a350f87e587b8e5dfc29fc28a3484bd139636e4518dead0b6121b7a816:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQxMmE3YTM1MGY4N2U1ODdiOGU1ZGZjMjlmYzI4YTM0ODRiZDEzOTYzNmU0NTE4ZGVhZDBiNjEyMWI3YTgxNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQxMmE3YTM1MGY4N2U1ODdiOGU1ZGZjMjlmYzI4YTM0ODRiZDEzOTYzNmU0NTE4ZGVhZDBiNjEyMWI3YTgxNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODBhYThmOGQ2N2VmOTE2MjI2OTUzZTM0YzM2NmNhNzM2ZGFmYWI2NmEyMWJiM2YxMTNjMzJhMTg0YmNiYTgyOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2UyNzQyMjRlOTgyODgxZDk4MWI4YWRkZmRkYzk4ODBiMmYxZDA3ODAzMTVkNzBkNWQ1MTkxYzc1Zjk1YTViMiJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T22:04:04.811Z"
+    "at": "2026-12-22T23:55:13.312Z"
   }
 }
