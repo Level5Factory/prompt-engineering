@@ -13,7 +13,8 @@ What these measures showed, and what others have found, is in [`reviews/`](revie
 | What does it cost? | Characters that the tool adds to fixed sessions | [`test_efficiency.py`](../tests/test_efficiency.py) | The same, at 2% |
 | Is anything lost, repeated or left in force? | Every session that a small project can have | [`test_every_session.py`](../tests/test_every_session.py) | Any fault |
 | Does splitting keep every line? | Many texts, and 200 random ones | [`test_split.py`](../tests/test_split.py) | Any fault |
-| Would the tests notice a fault? | Faults planted in the code, and how many of them a test finds | [December 2026](reviews/2026-12.md#sessions) | One that no test finds |
+| Does a "Never do these:" stay with its lines, does what comes fit the budget, and does a longer session hold? | Random guides, budgets and sessions | [`test_random.py`](../tests/test_random.py) | Any fault |
+| Would the tests notice a fault? | Faults planted in the code, and how many of them a test finds | By hand, last in [December 2026](reviews/2026-12.md#sessions) | One that no test finds |
 | Does the agent's work get better? | Tasks done and rules kept, with the prompts and without | Not measured well enough yet | |
 
 Two things need a person or a fresh agent: whether a newcomer can follow the guides, and whether a prompt that came was worth its place. How well a verifier checks isn't measured here.
@@ -30,11 +31,20 @@ Reports, and pull requests that rest on evidence, mark each statement that a dec
 
 A measurement on few cases comes with the smallest difference it could have shown. "No difference found" doesn't mean that there is none.
 
+## So that no effort is wasted
+
+- **First write down what result would change the decision.** If none would, don't run it.
+- **Take the cheapest method that can answer.** First calculate, then run a program over many cases, then try a small model on a few, and only then a trial with whole tasks. A model judges only what a program can't.
+- **Start small and stop as planned.** The plan names the highest cost, and the result at which the experiment ends early.
+- **When faults keep coming up in the same part, stop mending it case by case.** Take the part out, make it simpler, or test the whole kind of fault.
+- **A mend covers the kind and not the case.** Its test varies the example, because that is only the one that happened to be seen.
+- **The same thing isn't tried twice** without something new. The reports say what was tried and brought nothing.
+
 ## Which check for which part
 
 | Part | Method | What it can't show |
 | --- | --- | --- |
-| What a session remembers | Try every row of events on the real code, for a small project | Faults that need a larger project, files or time |
+| What a session remembers | Try every row of events on the real code, for a small project, and random rows for what lies outside | Faults that need time, or that the random rows happen to miss |
 | Splitting, settings and other texts that come in | Random texts, and a property that has to hold for each | Faults in texts of a kind that the random ones don't have |
 | Choosing | Messages by somebody who hasn't seen the guide, and two readers who label them without each other | How the agent works with what it got |
 | Cost | Calculate, and count on fixed sessions | What a real session looks like |
