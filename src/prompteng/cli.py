@@ -15,7 +15,7 @@ from . import __doc__ as about
 from . import config as settings
 from .choose import divide, prepend, render
 from .context import Context, ContextError, describe, from_pairs
-from .library import LibraryError, Prompt, is_prompt, load, load_file, missing
+from .library import LibraryError, Prompt, by_id, is_prompt, load, load_file, missing
 from .session import Session, session_here
 from .split import SIZE, apply, front_matter, plan, split_text, to_lines
 
@@ -155,21 +155,17 @@ def _show(args: argparse.Namespace, config: settings.Config) -> int:
         return 0
     if not args.id:
         raise LibraryError("name a prompt, or a context with -c")
-    by_id = {prompt.id: prompt for prompt in load(*config.libraries)}
-    if unknown := [name for name in args.id if name not in by_id]:
-        raise LibraryError(f"no prompt named {', '.join(unknown)}")
+    prompts = by_id(load(*config.libraries), args.id)
     if name:
-        Session(config, name).give(by_id[each] for each in args.id)
-    print("\n\n".join(by_id[each].body for each in args.id))
+        Session(config, name).give(prompts[each] for each in args.id)
+    print("\n\n".join(prompts[each].body for each in args.id))
     return 0
 
 
 def _prepend(args: argparse.Namespace, config: settings.Config) -> int:
     message = sys.stdin.read() if args.message == "-" else args.message
     session, changes = Session(config, args.session), _changes(args, config)
-    if args.start:
-        session.forget()
-    chosen, decision = session.before_response(message, use=args.use, context=changes)
+    chosen, decision = session.before_response(message, use=args.use, context=changes, start=args.start)
     warning = " ".join(filter(None, [chosen.warning, missing(*config.libraries)]))
     if args.json:
         answer = {

@@ -141,7 +141,7 @@ With `"allow"`, a verifier that gives no answer three times in a row is left alo
 
 With `"deny"`, a step that cannot be verified is held back. That is also so while a slip keeps `prompteng.toml` from being read, if a line of it says `"deny"` or gives `unavailable` any other value than `"allow"`.
 
-In a Claude Code session, a verifier can go missing: the repository was moved, or the settings are not in the branch that was checked out. With `"allow"` you are told with each message and at the end of each turn. With `"deny"` every step is held back. Both end when the settings are there again, or when you end the session and resume it.
+In a Claude Code session, a verifier can go missing: the repository was moved, or the settings are not in the branch that was checked out. With `"allow"` you are told with each message and at the end of each turn. With `"deny"` every step is held back. Both end when the settings are there again, or when you end the session and resume it. The agent is told why it is held back and that it has to come to you, but not how to go on without the checks, because an agent that is told a way around a refusal may take it. The same holds for a verifier that waits for your approval.
 
 ## The verifier
 

@@ -80,11 +80,9 @@ def build(config: Config) -> MCPServer:
         When decision is "deny", do not answer the message; when it is "ask", confirm first.
         """
         session, changes = of(agent), from_pairs(context or {}, config.contexts)
-        if start:
-            session.forget()
-        elif not kept:
+        if not start and not kept:
             session.compacted()
-        chosen, decision = session.before_response(message, use=ids, context=changes)
+        chosen, decision = session.before_response(message, use=ids, context=changes, start=start)
         warning = " ".join(filter(None, [chosen.warning, missing(*config.libraries)]))
         return {"text": render(chosen)} | _short({"warning": warning, **decision.as_dict()})
 

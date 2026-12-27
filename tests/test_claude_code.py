@@ -1,5 +1,10 @@
-"""Each case goes through the real entry point: `python -m prompteng hook`."""
+"""Each case goes through the command that Claude Code runs, `prompteng hook`.
 
+It runs in this process, because a new one for each event would take most of the time of all tests. That it also works
+in one of its own is tested here once, and in test_plugin.py as the plugin starts it.
+"""
+
+import io
 import json
 import os
 import shlex
@@ -7,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
@@ -20,16 +26,17 @@ from prompteng.workspace import Workspace, touched
 
 
 @pytest.fixture
-def hook(project):
+def hook(project, monkeypatch):
     main(["split", "handbook.md", "--max", "400"])
 
     def run(event, **fields):
         payload = {"hook_event_name": event, "session_id": "s1", "cwd": str(project), **fields}
-        done = subprocess.run(
-            [sys.executable, "-m", "prompteng", "hook"], input=json.dumps(payload), capture_output=True, text=True
-        )
-        assert (done.returncode, done.stderr) == (0, "")
-        return json.loads(done.stdout) if done.stdout else {}
+        said, errors = io.StringIO(), io.StringIO()
+        with monkeypatch.context() as patch, redirect_stdout(said), redirect_stderr(errors):
+            patch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(json.dumps(payload).encode())))
+            code = main(["hook"])
+        assert (code, errors.getvalue()) == (0, "")
+        return json.loads(said.getvalue()) if said.getvalue() else {}
 
     return run
 
@@ -826,6 +833,41 @@ def test_the_verifier_of_a_repository_below_waits_for_approval(hook, workspace, 
     assert held == ("deny" if unavailable == "deny" else None)
     hook("PreToolUse", **bash("ls"), cwd=str(workspace / "app"))  # the person began the session in that one
     assert sent(workspace / "app")["event"] == "before-tool"
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+@pytest.mark.parametrize("why, way", [("is gone", "resume it"), ("nobody approved", "PROMPTENG_TRUST")])
+def test_only_the_person_is_told_how_to_go_on_without_the_checks(hook, workspace, monkeypatch, unavailable, why, way):
+    where = {"cwd": str(workspace)}
+    settings(workspace / "app", unavailable=unavailable)
+    if why == "is gone":
+        hook("SessionStart", source="startup", **where)
+        (workspace / "app" / "prompteng.toml").unlink()
+    else:
+        monkeypatch.setenv("PROMPTENG_TRUST", str(workspace / "site"))
+    told = ""
+    for event, fields in (
+        ("UserPromptSubmit", {"prompt": "push to main"}),
+        ("PreToolUse", bash("ls app")),
+        ("PostToolUse", bash("ls app") | {"tool_response": ""}),
+        ("PostToolUseFailure", bash("ls app") | {"error": ""}),
+        ("Stop", {"last_assistant_message": "Done."}),
+        ("Stop", {"last_assistant_message": "Done.", "stop_hook_active": True}),
+        ("SessionStart", {"source": "compact"}),
+    ):
+        reply = hook(event, **fields, **where)
+        output, person = reply.get("hookSpecificOutput", {}), reply.get("systemMessage", "")
+        agent = output.get("additionalContext", "") + output.get("permissionDecisionReason", "")
+        if event == "UserPromptSubmit":  # Claude Code shows this reason to the person, and any other to the agent
+            person += reply.get("reason", "")
+        else:
+            agent += reply.get("reason", "")
+        assert way not in agent, event
+        if unavailable == "deny":
+            assert way in person, event
+            assert not agent or why in agent and "until the person puts this right" in agent, event
+        told += person
+    assert way in told
 
 
 def test_what_a_verifier_that_waits_for_approval_closed_stays_closed_without_it(hook, workspace, monkeypatch):

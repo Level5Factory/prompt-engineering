@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from html import escape
 
 from .context import Context, clip, describe, fits, known_values, unmatched
-from .library import SEPARATOR, LibraryError, Prompt
+from .library import SEPARATOR, Prompt, by_id
 
 _STOP = frozenset(
     """a about after all also am an and any are as at be been before but by can could did do does doing
@@ -172,12 +172,10 @@ def choose(
         if fit[prompt.id] is not False and (prompt.always or prompt.where and fit[prompt.id])
     ]
     taken = {choice.prompt.id for choice in picked}
-    by_id = {prompt.id: prompt for prompt in prompts}
+    with_id = by_id(prompts, asked)
     phrased: list[str] = []
     if use is not None:
-        if unknown := [name for name in asked if name not in by_id]:
-            raise LibraryError(f"no prompt named {', '.join(unknown)}")
-        found = [Choice(by_id[name], ASKED) for name in asked if name not in taken]
+        found = [Choice(with_id[name], ASKED) for name in asked if name not in taken]
     else:
         words = _words(message)
         found = []
@@ -196,8 +194,8 @@ def choose(
         anywhere = [prompt for prompt in prompts if not prompt.where and prompt.id not in taken]
         found += [choice for choice in _by_words(anywhere, message, least) if choice.prompt.id not in by_phrase]
         taken |= {choice.prompt.id for choice in found}
-        waited = [name for name in earlier if name in by_id and name not in taken]
-        found += [Choice(by_id[name], _EARLIER) for name in waited if fits(by_id[name].where, said) is not False]
+        waited = [with_id[name] for name in earlier if name in with_id and name not in taken]
+        found += [Choice(prompt, _EARLIER) for prompt in waited if fits(prompt.where, said) is not False]
     used: list[Choice] = []
     left_out: list[Choice] = []
     before: list[Choice] = []
