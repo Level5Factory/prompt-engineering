@@ -23,13 +23,18 @@ import { Prompteng } from "./adapter.mjs"
 import { readFileSync } from "node:fs"
 const { directory, steps } = JSON.parse(readFileSync(0, "utf8"))
 const seen = [], toasts = [], sent = []
-let said = [], turns = 0
+let said = [], turns = 0, refusal = ""
 const client = {
   tui: { showToast: async ({ body }) => { toasts.push(body.message) } },
   session: {
     get: async ({ path }) => ({ data: { id: path.id, parentID: { child: "main", grandchild: "child" }[path.id] } }),
     messages: async () => ({ data: said }),
-    promptAsync: async ({ body }) => { sent.push(body); return {} },
+    promptAsync: async ({ body }) => {
+      if (refusal === "throws") throw new Error("no such session")
+      if (refusal) return { error: { name: refusal } }
+      sent.push(body)
+      return {}
+    },
   },
 }
 const hooks = await Prompteng({ client, directory })
@@ -47,6 +52,8 @@ for (const [step, sessionID, value, more] of steps) {
       await hooks["tool.execute.before"]({ tool: "bash", sessionID, callID: "c" }, { args })
       await hooks["tool.execute.after"]({ tool: "bash", sessionID, callID: "c", args }, result)
       seen.push(result.output ?? result)
+    } else if (step === "refuse") {
+      refusal = value
     } else if (step === "env") {
       const env = {}
       await hooks["shell.env"]({ sessionID }, { env })
@@ -189,6 +196,20 @@ def test_a_tool_of_an_mcp_server_gives_opencode_its_output_in_parts(opencode, pr
     assert plain == {"content": [part]} and other == {"something": "new"} and "the word is there" in toasts[-1]
     assert found["content"][0] == part and "the word is there" in found["content"][1]["text"]
     assert sent(project)["tool"]["output"] == {"something": "new"}
+
+
+@needs_node
+@pytest.mark.parametrize("refusal", ["throws", "NotFoundError"])
+def test_the_person_reads_why_if_opencode_takes_no_message_that_goes_back(opencode, refusal):
+    _, toasts, sent = opencode(
+        ["message", "main", "hello"],
+        ["refuse", "main", refusal],
+        ["session.idle", "main", "rm -rf"],
+        ["refuse", "main", ""],
+        ["session.idle", "main", "rm -rf again"],
+    )
+    assert "the word is there" in toasts[-1] and not any("not verified" in toast for toast in toasts)
+    assert len(sent) == 1  # as the first one was no round
 
 
 @needs_node

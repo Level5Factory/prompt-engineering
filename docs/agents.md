@@ -16,7 +16,7 @@ prompteng is not tied to one company's agent or model. An agent that runs hooks 
 | [An agent that takes open plugins](#open-plugins) | A folder | `agent-plugins` |
 | Your own, or any other | [An adapter](adapters.md) | `plain` |
 
-The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Give it there to the agents in this table, and [to no other](adapters.md#if-the-agent-has-hooks-of-its-own-form). Without a name prompteng answers an agent that it doesn't recognise in the form of Claude Code, and one that expects another form may then go on with a step that was denied.
+The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Give it there to the agents in this table, apart from Claude Code, whose settings other agents can read too, and [to no other](adapters.md#if-the-agent-has-hooks-of-its-own-form). Without a name prompteng answers an agent that it doesn't recognise in the form of Claude Code, and one that expects another form may then go on with a step that was denied.
 
 Like the plugin for Claude Code, each of these does nothing in a project without prompts. In all but Claude Code, a project's verifier waits until [you approve it](#which-verifiers-run). Where the way needs the command `prompteng`, install it with `uv tool install git+https://github.com/Level5Factory/prompt-engineering` or [with pip](connect.md#anything-else).
 

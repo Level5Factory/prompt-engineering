@@ -103,7 +103,7 @@ The text for the model says how to fetch a prompt, as in `prompteng show ID --se
 
 ## If the agent has hooks of its own form
 
-You may not need a program in between. The names that Claude Code, Gemini CLI, Kimi Code and the open plugin format have for the events and their fields are understood in any case. What differs is the form of the answer. Let your agent run `prompteng hook` without a name if it took over the hooks of Claude Code, Codex or Gemini CLI. prompteng then looks at what it sends. If it takes open plugins, the name is `agent-plugins`.
+You may not need a program in between. The names that Claude Code, Gemini CLI, Kimi Code and the open plugin format have for the events and their fields are understood in any case. What differs is the form of the answer. Let your agent run `prompteng hook` without a name if it took over the hooks of Claude Code, Codex or Gemini CLI. prompteng then looks at what it sends. If it can't tell which agent that is, it holds an action back that needs the person, and has the agent pass on each note, as its program may not show it. If it takes open plugins, the name is `agent-plugins`.
 
 [The other names](agents.md#connect-it) are for the programs that they name, and for no other. They also say what that program is known to do. Under `codex` and `qwen-code`, for example, a missing response means that there was none, and under `claude-code` that the person was asked whether they trust the folder, so [the project's verifier](agents.md#which-verifiers-run) runs at once.
 

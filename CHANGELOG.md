@@ -13,7 +13,7 @@ What each version changes for somebody who uses prompteng. The text of a [releas
 
 - You have nothing to change in Claude Code, and nothing has to be split again. If you add a verifier during a session and it still has to be approved, you are told so with your next message.
 - In every agent but Claude Code, a project's verifier waits until you [approve it](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/agents.md#which-verifiers-run).
-- If you put `prompteng hook` into the settings of another agent yourself, name the agent with `--agent`. In Codex an action that needed you ran without asking.
+- If you put `prompteng hook` into the settings of another agent yourself, name the agent with `--agent` if it is [in this table](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/agents.md#connect-it). In Codex an action that needed you ran without asking.
 
 ## 0.1.0a2
 

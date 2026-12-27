@@ -33,6 +33,7 @@ class Heard:
 
     def __init__(self, model="", held="", reason="", person="", output=OUTPUT):
         self.model, self.held, self.reason, self.person, self.output = model, held, reason, person, output
+        self.unseen = ""  # what is for the person in the answer, but not shown
 
 
 class ClaudeCode:
@@ -201,7 +202,21 @@ class OpenCode(Plain):
         return super().takes(event, reply)
 
 
-EVERY = [ClaudeCode, Codex, Qwen, Copilot, Gemini, Kimi, OpenCode, Standard, Plain]
+class Unknown(Codex):
+    """One that took over the hooks of Claude Code, but shows no notice, never asks, and tells nothing of itself."""
+
+    name, variables = "", {}
+
+    def sends(self, event, text="", again=False):
+        return ClaudeCode.sends(self, event, text, again)
+
+    def takes(self, event, reply):
+        heard = super().takes(event, reply)
+        heard.person, heard.unseen = "", heard.person
+        return heard
+
+
+EVERY = [ClaudeCode, Codex, Qwen, Copilot, Gemini, Kimi, OpenCode, Standard, Plain, Unknown]
 HOOK = ("hook.start", {"hookType": "agentStop", "input": {"timestamp": datetime.fromisoformat(WHEN).timestamp() * 1000}})
 
 
@@ -242,13 +257,13 @@ def session(project, monkeypatch):
     return lambda agent: Session(agent())
 
 
-@pytest.fixture(params=EVERY, ids=lambda agent: agent.name)
+@pytest.fixture(params=EVERY, ids=lambda agent: agent.name or "unknown")
 def every(request, session):
     return session(request.param)
 
 
 def test_every_agent_is_tried_here():
-    assert {agent.name for agent in EVERY} == set(AGENTS)
+    assert {agent.name for agent in EVERY} == {*AGENTS, ""}
 
 
 def test_the_list_comes_at_the_start_and_the_prompts_with_a_message(every):
@@ -333,13 +348,14 @@ def test_a_verifier_runs_by_itself_only_in_claude_code(every, project, monkeypat
         where = {"cwd": str(project / "deeper")}
     monkeypatch.setenv("PROMPTENG_TRUST", str(project / "deeper"))
     start = every("start", **where)
-    said = start.person + every.errors.getvalue()
+    said = start.person + start.unseen + every.errors.getvalue()
     heard = every("before", "rm -rf /", **where)
     if every.agent.name == "claude-code":
         assert heard.held and "the word is there" in heard.reason and "nobody approved" not in said
         return
     assert not (project / "event.json").exists()
-    assert f"verifier of project is a command that nobody approved for {project.parent}" in said
+    why = f"verifier of project is a command that nobody approved for {project.parent}"
+    assert why in said and (start.person or why in start.model and "the person" in start.model)
     assert "set PROMPTENG_TRUST to that folder, or to the one of project" in said
     assert bool(heard.held) == (unavailable == "deny")
     monkeypatch.setenv("PROMPTENG_TRUST", str(project))
@@ -363,7 +379,7 @@ def test_that_no_verifier_runs_is_told_once_also_without_a_start(every, project,
     said = []
     for _ in range(2):
         heard = every("message", "hello")
-        said.append("Not verified" in heard.model + heard.person + every.errors.getvalue())
+        said.append("Not verified" in heard.model + heard.person + heard.unseen + every.errors.getvalue())
         every("end", "Hello.")
     runs = verifier and every.agent.name == "claude-code"
     assert said == [not (start or runs), False]
@@ -413,6 +429,19 @@ def test_only_what_is_known_to_be_claude_code_runs_the_verifier_of_a_stranger(se
     assert bool(this("before", "rm -rf /", trusted=True, transcript_path=record).held) == runs
 
 
+def test_claude_code_is_known_without_a_home_folder(session, monkeypatch):
+    def fails(_):
+        raise RuntimeError("Could not determine home directory.")
+
+    this = session(ClaudeCode)
+    monkeypatch.delenv("PROMPTENG_TRUST")
+    monkeypatch.setattr(Path, "expanduser", fails)
+    assert this("before", "rm -rf /").held and "failed" not in this("message", "hello").person
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
+    heard = this("message", "hello")
+    assert "nobody approved" in heard.person + heard.model and "failed" not in heard.person
+
+
 def test_an_event_that_nobody_asked_for_has_no_answer(every):
     for event in ("PreCompact", "PostCompact", "SessionEnd", "Notification", "", None):
         if event != (every.agent.compaction or [""])[0]:
@@ -430,13 +459,14 @@ def test_an_event_that_cannot_be_read_stops_nothing_and_is_told(every, monkeypat
     out, err = capsys.readouterr()
     assert "prompteng failed" in err and "deny" not in out
     reply = json.loads(out)
-    told = json.dumps([reply.get("systemMessage"), reply.get("notice")])
-    if every.agent.name in ("copilot", "kimi-code", "agent-plugins"):  # which show nothing
-        told = {**reply, **reply.get("hookSpecificOutput", {})}.get(
-            "additional_context" if every.agent.name == "agent-plugins" else "additionalContext", ""
-        )
-        assert told.startswith("Tell the person: ")
-    assert "prompteng failed" in told
+    fields = {**reply, **reply.get("hookSpecificOutput", {})}
+    shown = fields.get("systemMessage", fields.get("notice", ""))
+    told = [fields[name] for name in ("additionalContext", "additional_context", "context") if name in fields]
+    if every.agent.name in ("claude-code", "plain", "codex", "qwen-code", ""):
+        assert "prompteng failed" in shown and not told  # the last three can't take more, so its error output has it too
+    else:
+        assert told[0].startswith("Tell the person: prompteng failed")
+        assert ("prompteng failed" in shown) == (every.agent.name in ("gemini-cli", "opencode"))
 
 
 def test_a_closed_state_folder_takes_no_decision_away_and_no_warning(every, project, monkeypatch):
@@ -490,10 +520,10 @@ def test_only_the_person_learns_how_to_go_on_without_the_verifier(every, project
             continue
         heard = every(step, "ls", **where)
         model += heard.model + ("" if step == "message" else heard.reason)
-        person += heard.person + (heard.reason if step == "message" else "") + every.errors.getvalue()
+        person += heard.person + heard.unseen + (heard.reason if step == "message" else "") + every.errors.getvalue()
     assert way in person and way not in model
     assert "Not verified" in model + person
-    if not AGENTS[every.agent.name].shows:
+    if every.agent.name in ("copilot", "kimi-code", "agent-plugins", ""):  # which show nothing
         assert "What they can do is in prompteng's docs/settings.md" in model
 
 
@@ -671,6 +701,23 @@ def test_what_came_with_a_message_that_never_arrived_comes_again(session, agent)
     [first, again, later] = [this("message", "hello").model for _ in range(2)] + [this("after", "ls").model]
     assert 'id="handbook/tone"' in first and 'id="handbook/tone"' in again and 'id="handbook/tone"' not in later
     assert 'id="handbook/tone"' not in this("message", "hello").model
+
+
+def test_a_note_that_came_with_a_message_that_never_arrived_comes_again(every, project, monkeypatch):
+    monkeypatch.delenv("PROMPTENG_TRUST")
+    settings(project, verifier=False)
+    every("message", "hello")
+    every("after", "ls")
+    settings(project)
+    [first, again, later, last] = [
+        heard.person + heard.model
+        for heard in (every("message", "hello"), every("message", "hello"), every("after", "ls"), every("message", "hello"))
+    ]
+    if every.agent.name == "claude-code":
+        return
+    assert "nobody approved" in first and "nobody approved" not in later + last
+    if "Tell the person: " in first:  # and not where the program itself has shown it
+        assert again.count("Tell the person: ") == 1 and "nobody approved" in again
 
 
 def test_nobody_else_can_read_what_waits_on_the_disk(session):

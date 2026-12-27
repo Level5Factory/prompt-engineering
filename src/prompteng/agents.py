@@ -146,6 +146,8 @@ AGENTS = {
     "agent-plugins": Agent(_standard, asks=False, shows=(), ends=False, deaf=(_BEFORE,)),
     "plain": Agent(_plain, keeps=True),
 }
+# One that has taken over the hooks of Claude Code, as far as anybody can tell. Nothing is known of what it can do.
+_UNKNOWN = Agent(_claude_code, asks=False, everywhere=False)
 
 
 def _is_claude_code(payload: dict) -> bool:
@@ -154,12 +156,12 @@ def _is_claude_code(payload: dict) -> bool:
     An agent that only took over its hooks can run them in any folder, so such a one must not pass for it.
     """
     session, record = payload.get("session_id"), Path(str(payload.get("transcript_path")))
-    if not session:
-        return False
-    own = Path(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
-    return session == os.environ.get("CLAUDE_CODE_SESSION_ID") or (
-        record.name == f"{session}.jsonl" and record.parent.parent == own / "projects"
-    )
+    if not session or session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        return bool(session)
+    with suppress(RuntimeError):  # there is no home folder
+        own = Path(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
+        return record.name == f"{session}.jsonl" and record.parent.parent == own / "projects"
+    return False
 
 
 def _whose(payload: dict) -> Agent:
@@ -176,8 +178,8 @@ def _whose(payload: dict) -> Agent:
         return replace(AGENTS["codex"], silent="turn_id" in payload)
     elif payload.get("hook_event_name") in (*_GEMINI, "PreCompress"):
         name = "gemini-cli"
-    else:  # one that has taken over the hooks of Claude Code, as far as anybody can tell
-        return replace(AGENTS["claude-code"], silent=False, vouches=False)
+    else:
+        return _UNKNOWN
     return AGENTS[name]
 
 
@@ -285,7 +287,7 @@ class _Owed:
                 self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
                 draft = file.with_suffix(f".{os.getpid()}")
                 draft.touch(mode=0o600)  # it can quote what the agent did
-                draft.write_text(json.dumps(text) if kind in ("owed", "said") else "")
+                draft.write_text(json.dumps(text) if kind in ("owed", "sent", "said") else "")
                 now = time.time_ns()
                 os.utime(draft, ns=(now, now))  # by the clock of the files two can come at the same time
                 draft.replace(file)
@@ -317,6 +319,10 @@ class _Owed:
             if self._folder:
                 self._folder.rmdir()
         return texts
+
+    def sends(self, text: str) -> None:
+        """A text goes out with a message. Without `arrived` it is owed again, as in `pay`."""
+        self._write(clip(text, _ROOM), "sent")
 
     def _turn_into(self, before: str, after: str = "") -> None:
         for file in self._files(before):
@@ -419,6 +425,8 @@ def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
             new = "\n\n".join(context)
         before = owed.pay(room - len(new), sure=event != _MESSAGE)
         new = "\n\n".join(filter(None, [*(text for text in before if text.removeprefix(_PASS_ON) not in new), new]))
+        if event == _MESSAGE and text in context:
+            owed.sends(text)  # as it may be a note that is told once in a session
         if event == _START and agent.form is _gemini and new:
             owed.said(new)
     notices += [_UNKEPT.format(clip(text, _SOME)) for text in unkept]
@@ -438,8 +446,10 @@ def answer(text: str, settings: Path | None = None, name: str = "") -> dict:
     except Exception as error:
         reply = failed(error)
         print(reply.notice, file=sys.stderr)
-        if not agent.shows:
-            reply = Reply(context=f"{_PASS_ON}{reply.notice}")
+        # The answer can't name its event here. With a word for the model in it, Codex refuses all of it, and Qwen Code
+        # goes on where the turn should end (both tried). So agents with hooks like these get the notice alone.
+        if agent.form is not _claude_code and not (agent.shows and agent.everywhere):
+            reply = Reply(notice=reply.notice if agent.shows else "", context=f"{_PASS_ON}{reply.notice}")
         return agent.form("", reply, {})
     event = payload["hook_event_name"]
     if not event:
