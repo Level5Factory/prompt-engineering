@@ -156,8 +156,9 @@ def _is_claude_code(payload: dict) -> bool:
     session, record = payload.get("session_id"), Path(str(payload.get("transcript_path")))
     if not session:
         return False
+    own = Path(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
     return session == os.environ.get("CLAUDE_CODE_SESSION_ID") or (
-        record.name == f"{session}.jsonl" and record.parent.parent.name == "projects"
+        record.name == f"{session}.jsonl" and record.parent.parent == own / "projects"
     )
 
 
@@ -166,7 +167,7 @@ def _whose(payload: dict) -> Agent:
     root, session = os.environ.get("PLUGIN_ROOT"), payload.get("session_id")
     if _is_claude_code(payload):
         name = "claude-code"
-    elif os.environ.get("COPILOT_PLUGIN_ROOT"):
+    elif os.environ.get("COPILOT_PLUGIN_ROOT"):  # which the commands that its agent runs don't have
         name = "copilot"
     elif session and session == os.environ.get("QWEN_CODE_SESSION_ID"):
         name = "qwen-code"
@@ -429,7 +430,7 @@ def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
 
 def answer(text: str, settings: Path | None = None, name: str = "") -> dict:
     """The JSON that an agent expects back for one hook event; empty when there is nothing to say."""
-    agent = AGENTS[name or "claude-code"]
+    agent = AGENTS[name] if name else _whose({})  # by its variables, until the event can be read
     try:
         given = json.loads(text)
         agent = AGENTS[name] if name else _whose(given)

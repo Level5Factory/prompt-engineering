@@ -27,7 +27,7 @@ let said = [], turns = 0
 const client = {
   tui: { showToast: async ({ body }) => { toasts.push(body.message) } },
   session: {
-    get: async ({ path }) => ({ data: { id: path.id, parentID: path.id === "child" ? "main" : undefined } }),
+    get: async ({ path }) => ({ data: { id: path.id, parentID: { child: "main", grandchild: "child" }[path.id] } }),
     messages: async () => ({ data: said }),
     promptAsync: async ({ body }) => { sent.push(body); return {} },
   },
@@ -200,9 +200,10 @@ def test_the_compaction_of_a_subagent_is_not_one_of_the_session(opencode):
 
 
 @needs_node
-def test_a_subagent_of_opencode_works_under_the_session_it_works_for(opencode, project):
+@pytest.mark.parametrize("agent", ["child", "grandchild"])
+def test_a_subagent_of_opencode_works_under_the_session_it_works_for(opencode, project, agent):
     seen, _, _ = opencode(
-        ["message", "main", "hello"], ["message", "child", "push to main"], ["tool", "child", "rm -rf /"], ["env", "child"]
+        ["message", "main", "hello"], ["message", agent, "push to main"], ["tool", agent, "rm -rf /"], ["env", agent]
     )
     assert seen[1] == ["push to main", "a file"] and "the word is there" in seen[2]["held"]
     assert sent(project)["session"] == "main" and seen[3] == {"PROMPTENG_SESSION": "main"}

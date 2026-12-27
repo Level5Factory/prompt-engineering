@@ -35,7 +35,6 @@ _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
-_BEGAN = "SessionStart"  # what was told then need not come with the first message
 _NEVER_HEARD = "Not verified: this agent does not tell its hooks what it answers, so no response is checked."
 _GONE = "Not verified: the verifier that this session had for {} is gone, as its settings name none or are not there."
 _HOW_IT_ENDS = "Put them back, or end the session and resume it, to go on without."
@@ -285,10 +284,13 @@ class _Project:
     def answer(self, room: int) -> None:
         """Set the reply. A fault never leaves the others without theirs."""
         try:
-            self.reply = self._respond(self._open(), room)
-            if self.event == "UserPromptSubmit" and self._open().first(_BEGAN) and not self.gone:
-                unsaid = self._unverified(self._open())  # as no start came that told it
-                self.reply |= Reply(notice=f"{self.reply.notice} {unsaid}".strip())
+            session = self._open()
+            self.reply = self._respond(session, room)
+            why = "" if self.gone else self._unverified(session)
+            # The start tells it. No start may have come, or it failed, or the settings changed after it.
+            if why and self.event in ("SessionStart", "UserPromptSubmit") and session.first(for_agent(why)):
+                if why not in self.reply.notice:
+                    self.reply |= Reply(notice=f"{self.reply.notice} {why}".strip())
         except Exception as error:  # any fault at all, so that it reaches the person
             self._fail(error)
 
@@ -305,7 +307,7 @@ class _Project:
             self._fail(error)
 
     def _unverified(self, session: Session) -> str:
-        """What the person has to know from the start on: why nothing is verified, or no response."""
+        """Why nothing is verified, or no response, which the person is told once."""
         if session.config.verifier:
             return _NEVER_HEARD if self.payload.get("never_heard") else ""
         return self.whole_note
@@ -331,7 +333,6 @@ class _Project:
             if payload.get("source") in ("startup", "clear"):
                 session.forget()  # after a resume the agent still has its prompts
             session.restart(self.anew)
-            session.first(_BEGAN)
             gap = missing(*session.config.libraries)
             again, notes = "", [gap, self._unverified(session)]
             if payload.get("source") == "compact" and self.aside:

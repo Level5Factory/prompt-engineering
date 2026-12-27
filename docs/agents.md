@@ -16,7 +16,7 @@ prompteng is not tied to one company's agent or model. An agent that runs hooks 
 | [An agent that takes open plugins](#open-plugins) | A folder | `agent-plugins` |
 | Your own, or any other | [An adapter](adapters.md) | `plain` |
 
-The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Always give it there, and never the one of another agent unless [the guide to adapters](adapters.md#if-the-agent-has-hooks-of-its-own-form) says so. Without a name prompteng answers an agent that it doesn't recognise in the form of Claude Code, and one that expects another form may then go on with a step that was denied.
+The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Give it there to the agents in this table, and [to no other](adapters.md#if-the-agent-has-hooks-of-its-own-form). Without a name prompteng answers an agent that it doesn't recognise in the form of Claude Code, and one that expects another form may then go on with a step that was denied.
 
 Like the plugin for Claude Code, each of these does nothing in a project without prompts. In all but Claude Code, a project's verifier waits until [you approve it](#which-verifiers-run). Where the way needs the command `prompteng`, install it with `uv tool install git+https://github.com/Level5Factory/prompt-engineering` or [with pip](connect.md#anything-else).
 
@@ -40,14 +40,14 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 [^3]: Not after a tool that failed: a plugin is not told of that.
 [^4]: Copilot CLI doesn't tell its hooks what the response was. It is read from the session's record on your disk. If it isn't there in time, the response counts as not verified.
 [^5]: Not with `kimi -p`, which runs no hook at the end.
-[^6]: The standard gives a hook no text of the response, so there is nothing to check. If the project has a verifier, the agent is asked to tell you so when a session starts.
+[^6]: The standard gives a hook no text of the response, so there is nothing to check. If the project has a verifier, the agent is asked to tell you so when a session starts. That is also so with `unavailable = "deny"`, which holds back every other step that can't be verified.
 [^7]: When Gemini CLI compacts by itself, no hook can tell. Then it returns after ten messages at the latest.
 [^8]: Its terminal shows them at the end of a turn only.
 [^9]: Where nobody can answer, as in a run with `-p`, the action is held back.
 
 Where an action that needs you is held back, it stays so even if you agree to it in the chat. Run it yourself, or change that rule of your verifier.
 
-"With the next step" means with the output of the next tool or with your next message, whichever comes first. What a subagent can't be told at once goes to the agent that started it. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. "Both" means that its terminal shows them, and that the agent is asked too, because it can also run where nothing shows them, such as in an editor. It is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
+"With the next step" means with the output of the next tool or with your next message, whichever comes first. What a subagent can't be told at once goes to the agent that started it. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. "Both" means that its terminal shows them, and that the agent is asked too, because it can also run where nothing shows them, such as in an editor. So in an agent whose program shows you nothing, what is wrong with the last response of a session reaches you only if you write again. The agent is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
 
 One note is left out in Copilot CLI, Qwen Code, Kimi Code and open plugins, since it would come in every session: that a project has no verifier. The others show it when a session starts.
 
@@ -66,9 +66,11 @@ A repository's `prompteng.toml` can name [a verifier](verifier.md), which is a c
   export PROMPTENG_TRUST="$HOME/work"
   ```
 
+  Such a folder also approves each project that is put into it later. If others' repositories can land there, name single projects instead.
+
 Until then the steps go on without a check, or are held back if the project says [`unavailable = "deny"`](settings.md#when-the-verifier-gives-no-answer). You are told which it is. The prompts of a repository reach the agent in any case, as its `AGENTS.md` does.
 
-Some agents, such as Qwen Code, also take variables from a project's `.env`, and `PROMPTENG_TRUST` can be one of them. Start such an agent only in folders that you trust.
+An agent can also take variables from a project's `.env`, as Qwen Code does, and `PROMPTENG_TRUST` can be one of them. Start such an agent only in folders that you trust.
 
 Over MCP and from a shell, the verifier of the folder runs as soon as it is asked.
 
@@ -95,6 +97,8 @@ copilot plugin install prompteng@prompteng
 ```sh
 qwen extensions install Level5Factory/prompt-engineering
 ```
+
+Qwen Code takes variables from a project's `.env`, so a project there can approve its own verifier. Start it only in folders that you trust.
 
 ## Kimi Code
 

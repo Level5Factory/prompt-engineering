@@ -6,7 +6,7 @@ const COMMAND = ["prompteng", "hook", "--agent", "opencode"]
 const HERE = "PROMPTENG_SESSION" // tells the commands that the agent runs which session they are in
 
 export const Prompteng = async ({ client, directory }) => {
-  const parents = new Map() // the session that each one works for, or nothing if it is the person's own
+  const parents = new Map() // the person's session that each one works for, or nothing if it is that one
   const begun = new Set() // those that a message came to
   const starts = new Map() // what the start of a session said, until a message brings it
   const rounds = new Map() // sessions that go on because the end of their turn was held back, with the reason
@@ -44,7 +44,8 @@ export const Prompteng = async ({ client, directory }) => {
   const parentOf = async (session) => {
     if (!parents.has(session)) {
       const { data } = await client.session.get({ path: { id: session } }).catch(() => ({}))
-      parents.set(session, data?.parentID ?? "")
+      const parent = data?.parentID ?? ""
+      parents.set(session, parent && ((await parentOf(parent)) || parent)) // a subagent can have some of its own
     }
     return parents.get(session)
   }

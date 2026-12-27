@@ -369,10 +369,31 @@ def test_that_no_verifier_runs_is_told_once_also_without_a_start(every, project,
     assert said == [not (start or runs), False]
 
 
+@pytest.mark.parametrize("fault", [False, True])
+def test_a_verifier_that_comes_during_the_session_is_told_to_wait(every, project, monkeypatch, fault):
+    monkeypatch.delenv("PROMPTENG_TRUST")
+    settings(project, verifier=fault)
+    prompt = project / "prompts" / "handbook" / "tone.md"
+    whole = prompt.read_text()
+    if fault:  # the start tells of nothing else then
+        prompt.write_text("+++\ndamaged")
+    every("start")
+    every("message", "hello")
+    prompt.write_text(whole)
+    settings(project)
+    told = []
+    for _ in range(2):
+        heard = every("message", "hello")
+        told.append("nobody approved" in heard.model + heard.person + every.errors.getvalue())
+        every("end", "Hello.")
+    assert told == [every.agent.name != "claude-code", False]
+
+
 @pytest.mark.parametrize(
     "record, runs",
     [
         (f"/home/me/.claude/projects/-home-me-work/{SESSION}.jsonl", True),
+        (f"/home/me/elsewhere/projects/-home-me-work/{SESSION}.jsonl", False),
         (f"/home/me/.qwen/projects/-home-me-work/chats/{SESSION}.jsonl", False),
         ("/home/me/.claude/projects/-home-me-work/another.jsonl", False),
         ("", False),
@@ -385,6 +406,10 @@ def test_only_what_is_known_to_be_claude_code_runs_the_verifier_of_a_stranger(se
     this = session(ClaudeCode)
     monkeypatch.delenv("PROMPTENG_TRUST")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", named)  # an older version names none, or the one around it
+    monkeypatch.setenv("HOME", "/home/me")
+    if named:
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/etc/claude")
+        record = str(record).replace("/home/me/.claude", "/etc/claude")
     assert bool(this("before", "rm -rf /", trusted=True, transcript_path=record).held) == runs
 
 
@@ -403,7 +428,15 @@ def test_an_event_that_cannot_be_read_stops_nothing_and_is_told(every, monkeypat
     monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(b"[1, 2")))
     assert main(["hook", *every.agent.option]) == 0
     out, err = capsys.readouterr()
-    assert "deny" not in out and "prompteng failed" in (out + err if AGENTS[every.agent.name].shows else out)
+    assert "prompteng failed" in err and "deny" not in out
+    reply = json.loads(out)
+    told = json.dumps([reply.get("systemMessage"), reply.get("notice")])
+    if every.agent.name in ("copilot", "kimi-code", "agent-plugins"):  # which show nothing
+        told = {**reply, **reply.get("hookSpecificOutput", {})}.get(
+            "additional_context" if every.agent.name == "agent-plugins" else "additionalContext", ""
+        )
+        assert told.startswith("Tell the person: ")
+    assert "prompteng failed" in told
 
 
 def test_a_closed_state_folder_takes_no_decision_away_and_no_warning(every, project, monkeypatch):
