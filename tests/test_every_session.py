@@ -95,7 +95,8 @@ def judge(agent: Agent, event: tuple, chosen, now: Session, due_anew: bool, prom
     if chosen is None:
         return agent, []
     faults = []
-    has, follows, surely, owed, excused = map(set, list(vars(agent).values())[:-1])
+    has, follows, surely = set(agent.has), set(agent.follows), set(agent.surely)
+    owed, excused = set(agent.owed), set(agent.excused)
     if kind == "compaction":
         has, surely = set(), set()
     if due_anew:
@@ -139,7 +140,8 @@ def judge(agent: Agent, event: tuple, chosen, now: Session, due_anew: bool, prom
             if force - follows - excused:
                 faults.append("the verifier holds the agent to what it was not told")
     works = agent.works if kind == "compaction" else kind in ("reaches", "elsewhere", "work")
-    return Agent(*map(frozenset, (has, follows, surely, owed, excused)), works), faults
+    held = frozenset(has), frozenset(follows), frozenset(surely), frozenset(owed), frozenset(excused)
+    return Agent(*held, works), faults
 
 
 def search(prompts: list, tops: tuple, words: tuple) -> tuple[int, dict[str, list]]:
@@ -151,7 +153,8 @@ def search(prompts: list, tops: tuple, words: tuple) -> tuple[int, dict[str, lis
     events = [*product(("reaches", "interrupted", "never", "elsewhere"), messages), ("work", ""), ("compaction", "")]
     start = state(first), Agent()
     came: dict = {start: None}
-    waiting, known, faults = deque([start]), {start[0]: first}, {}
+    waiting, known = deque([start]), {start[0]: first}
+    faults: dict[str, list] = {}
     steps: dict = {}  # the session's own part of a step, which is the same whatever is true of the agent
     while waiting and not faults and len(came) < MOST:
         here = waiting.popleft()
