@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -183,6 +183,14 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
     )
     prompt = replace(prompt, overruled=fields.get("from_source", prompt.settings_digest) != prompt.settings_digest)
     return prompt, prompt.digest != fields["digest"]
+
+
+def by_id(prompts: Iterable[Prompt], ids: Iterable[str] = ()) -> dict[str, Prompt]:
+    """The prompts under their ids. Those that somebody asked for have to be among them."""
+    found = {prompt.id: prompt for prompt in prompts}
+    if unknown := [name for name in ids if name not in found]:
+        raise LibraryError(f"no prompt named {', '.join(unknown)}")
+    return found
 
 
 def missing(folder: Path, *shared: Path) -> str:

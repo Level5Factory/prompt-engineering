@@ -33,10 +33,11 @@ _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
-_GONE = "Not verified: the verifier that this session had for {} is gone, as its settings name none or are not there. "
+_GONE = "Not verified: the verifier that this session had for {} is gone, as its settings name none or are not there."
 _HOW_IT_ENDS = "Put them back, or end the session and resume it, to go on without."
 _IT_ENDED = "The session goes on without it."
 _TELL = "Tell the person that the checks have stopped."
+_HELD = "Every step is held back until the person puts this right. Stop, and tell them why."
 _WHICH = "prompteng could not find out which project this step is about: {}"
 _NO_PROMPTS = "prompteng failed after this step was checked, so it has no prompts: {}"
 
@@ -87,8 +88,11 @@ def _with_prompts(event: str, reply: dict, chosen: Chosen, given: bool = True) -
     return reply
 
 
-def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> dict:
-    """A decision in the form each event takes. `allow` says nothing, so the usual permissions apply."""
+def _answer(event: str, decision: Decision, payload: dict, share: int = 1, way: str = "") -> dict:
+    """A decision in the form each event takes. `allow` says nothing, so the usual permissions apply.
+
+    A `way` to go on without the checks is told to the person only. An agent that is told one may take it.
+    """
     if decision.action == "allow":
         # What stays true for the whole session is said at its start, or once a turn, not at every step.
         silent = decision.note == NOT_CONFIGURED or decision.note == STOOD_DOWN and event != "Stop"
@@ -100,6 +104,10 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
         return {"systemMessage": decision.note} | passed_on
     found = decision.explain() if decision.verified else decision.note
     text = clip(found if decision.note else f"The verifier answered {decision.action}.\n{found}", _FINDINGS // share)
+    whole, beside = text, {}  # for the person
+    if way:
+        whole, text = f"{text} {way}", f"{text} {_HELD}"
+        beside = {"systemMessage": whole}
     held = decision.action in ("ask", "deny")
     if event == "PreToolUse" and held:
         return {
@@ -108,20 +116,20 @@ def _answer(event: str, decision: Decision, payload: dict, share: int = 1) -> di
                 "permissionDecision": decision.action,
                 "permissionDecisionReason": text,
             }
-        }
+        } | beside
     if event == "UserPromptSubmit":
-        if decision.action == "deny":
-            return {"decision": "block", "reason": text}
+        if decision.action == "deny":  # the person reads the reason, and the agent does not
+            return {"decision": "block", "reason": whole}
         return _context(event, text + ("\nConfirm this with the person first." if held else ""))
     if event == "Stop":
         # One round to put it right. After that the turn ends, and the person is told.
         if held and not payload.get("stop_hook_active"):
-            return {"decision": "block", "reason": text}
-        return {"systemMessage": text}
+            return {"decision": "block", "reason": text} | beside
+        return {"systemMessage": whole}
     if event == "PostToolUse" and held:
-        return {"decision": "block", "reason": text}
+        return {"decision": "block", "reason": text} | beside
     # These events hold nothing back. That nothing was verified is for the person too.
-    return _context(event, text) | ({} if decision.verified else {"systemMessage": text})
+    return _context(event, text) | ({} if decision.verified else {"systemMessage": whole})
 
 
 @dataclass
@@ -142,6 +150,7 @@ class _Project:
     session: Session | None = None
     deny: bool = False  # its settings close what cannot be verified
     note: str = NOT_CONFIGURED  # why nothing is verified, when no verifier is asked
+    way: str = ""  # what the person can do about that
     chosen: Chosen | None = None  # for the message, unless its own verifier holds it back
     checked: dict | None = None  # what the verifier's decision alone comes to, once there is one
     reply: dict = field(default_factory=dict)
@@ -153,12 +162,20 @@ class _Project:
         return f"{folder}/{name}" if self.below and name == folder else name
 
     @property
+    def whole_note(self) -> str:
+        """The note for the person."""
+        return f"{self.note} {self.way}".rstrip()
+
+    @property
     def event(self) -> str:
         return self.payload.get("hook_event_name", "")
 
     @property
     def anew(self) -> bool:
-        """Whether the session begins or is taken up again. What is gone by then no longer counts, as this is told."""
+        """Whether the session begins or is taken up again. What is gone by then no longer counts.
+
+        After a resume this is told. A session that was cleared is a new one to Claude Code, with another name.
+        """
         return self.event == "SessionStart" and self.payload.get("source") != "compact"
 
     def _open(self) -> Session:
@@ -167,7 +184,11 @@ class _Project:
         self.deny = self.had == "deny"  # until its settings can be read
         config = None if self.lost else named(self.place, above=self.above)
         if self.had and not (config and config.verifier):
-            self.gone, self.note = True, _GONE.format(self.place) + (_IT_ENDED if self.anew else _HOW_IT_ENDS)
+            self.gone, self.note = True, _GONE.format(self.place)
+            if self.anew:
+                self.note += f" {_IT_ENDED}"
+            else:
+                self.way = _HOW_IT_ENDS
         if not config or self.gone and self.deny and self.event != "SessionStart":  # that one holds nothing back
             raise ConfigError(self.note)
         self.deny = config.unavailable == "deny"
@@ -175,10 +196,10 @@ class _Project:
             self.had = config.unavailable  # also if nobody approved it, so that what it closed stays closed without it
         if self.below and config.verifier and not trusted(self.place):
             folder = self.place.parent
-            self.note = f"Not verified: the verifier of {self.name} is a command that nobody approved for {folder}. "
+            self.note = f"Not verified: the verifier of {self.name} is a command that nobody approved for {folder}."
             real = self.place.resolve()  # a link does not approve what it leads to
             both = real.is_relative_to(folder.resolve())
-            self.note += f"To run it, set {TRUST} to {'that folder, or to the one of ' + self.name if both else real}."
+            self.way = f"To run it, set {TRUST} to {'that folder, or to the one of ' + self.name if both else real}."
             if self.deny:
                 raise ConfigError(self.note)
             config = replace(config, verifier=())
@@ -196,16 +217,16 @@ class _Project:
     def _fail(self, error: Exception) -> None:
         # What the verifier found before the fault stays, and what it held back stays held.
         found = self.checked or {}
-        note = str(error)
+        note, way = str(error), self.way
         if note != self.note:  # that a verifier is gone or not approved is no fault in here
-            note = (_FAILED if self.checked is None else _NO_PROMPTS).format(note)
+            note, way = (_FAILED if self.checked is None else _NO_PROMPTS).format(note), ""
         if "decision" not in found and (self.deny or isinstance(error, ConfigError) and error.deny):
             decision = Decision("deny", verified=False, note=note)
-            self.reply = found | _answer(self.event, decision, self.payload, self.share)
+            self.reply = found | _answer(self.event, decision, self.payload, self.share, way)
         elif self.lost:
             self.reply = self._unchecked()
         else:
-            self.reply = found | {"systemMessage": f"{note} {found.get('systemMessage', '')}".strip()}
+            self.reply = found | {"systemMessage": " ".join(filter(None, [note, way, found.get("systemMessage")]))}
 
     def wants(self) -> int:
         """How many characters it would add to the context if there were no other project."""
@@ -252,8 +273,8 @@ class _Project:
     def _unchecked(self) -> dict:
         """That its verifier is gone, once a turn. What the agent does then needs no word of it at every step."""
         if self.event in ("SessionStart", "UserPromptSubmit"):
-            return {"systemMessage": self.note} | _context(self.event, f"{self.note} {_TELL}")
-        return {"systemMessage": self.note} if self.event == "Stop" else {}
+            return {"systemMessage": self.whole_note} | _context(self.event, f"{self.note} {_TELL}")
+        return {"systemMessage": self.whole_note} if self.event == "Stop" else {}
 
     def _say(self, session: Session, decision: Decision) -> dict:
         """The decision as an answer. That no check is set up for a step is told with the first one of its kind."""
@@ -271,7 +292,7 @@ class _Project:
                 session.forget()  # after a resume the agent still has its prompts
             session.restart(self.anew)
             gap = missing(*session.config.libraries)
-            again, notes = "", [gap, "" if session.config.verifier else self.note]
+            again, notes = "", [gap, "" if session.config.verifier else self.whole_note]
             if payload.get("source") == "compact" and self.aside:
                 session.compacted()
                 self.chosen = session.catch_up()
@@ -281,7 +302,8 @@ class _Project:
                 self.chosen = session.catch_up(room - min(_CATALOGUE, room // 4))
                 again = render(self.chosen)
                 notes.insert(0, self.chosen.warning)
-            told = f"{self.note} {_TELL}" if self.gone else ""
+            closed = self.gone and self.had == "deny" and not self.anew
+            told = f"{self.note} {_HELD if closed else _TELL}" if self.gone else ""
             listed = catalogue(session, room - len(gap) - len(again) - len(told))
             reply = _context(event, "\n".join(filter(None, [again, listed, gap, told])))
             return reply | ({"systemMessage": " ".join(filter(None, notes))} if any(notes) else {})

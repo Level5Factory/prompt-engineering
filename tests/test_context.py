@@ -258,6 +258,7 @@ def test_many_lines_for_one_context_are_cut_like_one(session):
 def test_a_slip_in_the_context_leaves_the_session_as_it_was(playbook, session):
     session.before_response("", context=BUILDER)
     assert main(["prepend", "hello", "--session", "s1", "--start", "-c", "rol=reviewer"]) == 2
+    assert main(["prepend", "hello", "--session", "s1", "--start", "--use", "nope"]) == 2
     assert open_session(playbook).context == BUILDER
 
 

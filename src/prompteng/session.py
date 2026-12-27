@@ -12,7 +12,7 @@ import os
 import shlex
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from contextlib import suppress
 from dataclasses import replace
 from itertools import chain
@@ -24,7 +24,7 @@ from . import verifier
 from .choose import Chosen, choose
 from .config import Config
 from .context import Context, fits, follow, from_message
-from .library import Prompt, load
+from .library import Prompt, by_id, load
 from .message import Said, read
 from .verifier import Decision
 
@@ -143,6 +143,8 @@ class Session:
         # and whether it changed the context.
         self._unsure: set[str] = set()
         self._unsaid: set[str] = set()
+        # Those of these ids that are in force and that the last message did not name. They stay unsaid when it arrives.
+        self._quiet: set[str] = set()
         self._moved = False
         self._messages = 0  # since what applies was last given anew
         self._begun = False  # whether there was a message at all
@@ -170,6 +172,7 @@ class Session:
                     self._messages, self._begun = entry["messages"], True
                     # The file can be of an earlier version, which did not know all of these.
                     self._unsure, self._unsaid = set(entry.get("unsure", ())), set(entry.get("unsaid", ()))
+                    self._quiet = set(entry.get("quiet", ()))
                     self._moved, self.waiting = entry.get("moved", False), None
                     self._waited = entry.get("waited", [])
                 elif "waiting" in entry:
@@ -230,7 +233,7 @@ class Session:
 
     def _settle(self) -> None:
         self._unsure.clear()
-        self._unsaid.clear()
+        self._unsaid = set(self._quiet)
         self._moved, self._waited = False, []
 
     def _drop_unsure(self) -> None:
@@ -261,7 +264,7 @@ class Session:
 
     def arrived(self) -> None:
         """The agent works on, so what was given for its last message has reached it. What still waits has not."""
-        if self.waiting is None and (self._unsure or self._unsaid or self._moved or self._waited):
+        if self.waiting is None and (self._unsure or self._unsaid - self._quiet or self._moved or self._waited):
             self._settle()
             self._try_to_keep({"arrived": True})
 
@@ -289,6 +292,7 @@ class Session:
         self.context, self.failures, self._begun, self.waiting = {}, 0, False, None
         self._given.clear()
         self._forget_texts()
+        self._quiet.clear()
         self._settle()
         if self._file:
             self._file.unlink(missing_ok=True)
@@ -375,14 +379,16 @@ class Session:
             self._keep({"context": new})
         self.give(choice.prompt for choice in (*chosen.used, *chosen.before))
         self._messages, self._begun, self.waiting = self._messages + message, True, None
+        in_force = {entry["id"] for entry in self.in_force}
+        self._unsaid |= until_now ^ in_force
+        self._quiet = self._unsaid & in_force - {choice.prompt.id for choice in (*chosen.used, *chosen.before)}
         if sure:
             self._settle()
         else:
             self._unsure = {choice.prompt.id for choice in chosen.used}
-            self._unsaid |= until_now ^ {entry["id"] for entry in self.in_force}
             self._moved |= bool(new)
             self._waited = waited
-        state = {"unsure": sorted(self._unsure), "unsaid": sorted(self._unsaid)}
+        state = {"unsure": sorted(self._unsure), "unsaid": sorted(self._unsaid), "quiet": sorted(self._quiet)}
         self._keep({"messages": self._messages, **state, "moved": self._moved, "waited": self._waited})
 
     def hold(self, chosen: Chosen, message: bool = True) -> None:
@@ -429,9 +435,20 @@ class Session:
         return self.choose(message, budget=budget, earlier=self._owed())
 
     def before_response(
-        self, message: str, *, use: Iterable[str] | None = None, context: Context | None = None
+        self,
+        message: str,
+        *,
+        use: Sequence[str] | None = None,
+        context: Context | None = None,
+        start: bool = False,
     ) -> tuple[Chosen, Decision]:
-        """Choose the prompts for a message, check both, and put the prompts in force."""
+        """Choose the prompts for a message, check both, and put the prompts in force.
+
+        With `start` the session begins anew, but not for a message that is refused because of a slip.
+        """
+        if start:
+            by_id(load(*self.config.libraries), use or ())
+            self.forget()
         waiting = self.waiting
         chosen = self.choose(message, use=use, context=context, earlier=waiting or ())
         decision = self.check_message(message, chosen)
