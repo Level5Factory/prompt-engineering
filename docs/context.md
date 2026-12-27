@@ -35,6 +35,7 @@ Put one comment right above a heading of your guide:
 | `role=builder,reviewer` | For either of them, as with `role=builder role=reviewer`. With several names, all have to fit |
 | `always` | With the first message, whatever it says. Next to a context: also while that context is not known |
 | `when="ship it"` | When a message says this. Can be repeated. Next to a context: also while that context is not known |
+| `like="the page loads forever"` | An example of a message that it is for, in words that the text does not have. Can be repeated. The words help to find it, and no agent is shown them. Next to a context it changes nothing |
 | `kind=guardrail` | A word of your own that tells the agent and the verifier what sort of text this is |
 | `rule="pack/rule-id"` | The verifier's rule that checks it, if there is one |
 

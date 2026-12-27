@@ -31,6 +31,16 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
 
    If a prompt is missing, add words to its `when` list, such as `when = ["ship it"]`. A later split keeps them, unless the file has [settings above its headings](context.md). Then add the words there.
 
+   To have more found from the start, give an agent this task:
+
+   ```text
+   Read each file in prompts/ that has neither `for` nor `always = true`. Think of six short messages with which
+   somebody could ask for work that it is about, in words that it does not have. Add them above its `always` line,
+   as in like = ["customers can't log in", "the page loads forever"]. Invent them. Copy none from real people.
+   ```
+
+   The words of these examples help to find a prompt, and no agent is shown them. They are kept like the words in `when`.
+
    If a part of the file is only for one stage of the work, one role or one kind of situation, [say so above its heading](context.md).
 
 4. **Tell agents that have no plugin.** Add this to `AGENTS.md`, with your commit:

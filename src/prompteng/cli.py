@@ -8,7 +8,7 @@ import os
 import re
 import sys
 from contextlib import suppress
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from . import __doc__ as about
@@ -110,7 +110,7 @@ def _split_one(
 def _settings(prompt: Prompt) -> str:
     said = [describe(prompt.where)] * bool(prompt.where) + ["always"] * prompt.always
     said += [f"{name}={getattr(prompt, name)}" for name in ("kind", "rule") if getattr(prompt, name)]
-    return " ".join(said + [f'when="{phrase}"' for phrase in prompt.when])
+    return " ".join(said + [f'{name}="{each}"' for name in ("when", "like") for each in getattr(prompt, name)])
 
 
 def _list(args: argparse.Namespace, config: settings.Config) -> int:
@@ -125,7 +125,8 @@ def _list(args: argparse.Namespace, config: settings.Config) -> int:
         print(json.dumps(shown, ensure_ascii=False))
     else:
         for prompt in prompts:
-            print(f"{prompt.id}\t{_settings(prompt)}\t{prompt.title}")
+            said = _settings(replace(prompt, like=()))  # an agent can run this too, and those would tell it nothing
+            print(f"{prompt.id}\t{said}\t{prompt.title}")
     return 0
 
 

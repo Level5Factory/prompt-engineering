@@ -40,6 +40,7 @@ class Prompt:
     from_source: bool = False  # the source says all of this, so nothing that is set here is kept
     overruled: bool = False  # somebody has set something here all the same
     max: int = 0  # the size it was split for, if that was not the usual one
+    like: tuple[str, ...] = ()  # messages that it is for: their words help to find it, and no agent is shown them
 
     @property
     def digest(self) -> str:
@@ -47,8 +48,10 @@ class Prompt:
 
     @property
     def settings_digest(self) -> str:
-        settings = json.dumps([self.when, self.always, self.where, self.kind, self.rule])
-        return hashlib.sha256(settings.encode()).hexdigest()[:16]
+        settings = [self.when, self.always, self.where, self.kind, self.rule]
+        if self.like:  # it came later, and a prompt without it keeps the digest that was written for it before
+            settings.append(self.like)
+        return hashlib.sha256(json.dumps(settings).encode()).hexdigest()[:16]
 
     @property
     def purpose(self) -> dict[str, object]:
@@ -75,7 +78,7 @@ def topic(titles: Sequence[str]) -> str:
 
 
 _FIELDS = {"id": str, "title": str, "source": str, "lines": list, "when": list, "always": bool, "digest": str}
-_OPTIONAL = {"for": dict, "kind": str, "rule": str, "from_source": str, "max": int}
+_OPTIONAL = {"for": dict, "kind": str, "rule": str, "from_source": str, "max": int, "like": list}
 
 
 def dump(prompt: Prompt) -> str:
@@ -90,6 +93,7 @@ def dump(prompt: Prompt) -> str:
             f"id = {text(prompt.id)}",
             f"title = {text(prompt.title)}",
             f"when = {text(list(prompt.when))}",
+            *([f"like = {text(list(prompt.like))}"] if prompt.like else []),
             f"always = {text(prompt.always)}",
             *([f"for = {{ {conditions} }}"] if conditions else []),
             *([f"kind = {text(prompt.kind)}"] if prompt.kind else []),
@@ -156,11 +160,12 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
     for name, kind in _OPTIONAL.items():
         if not isinstance(fields.get(name, kind()), kind):
             raise LibraryError(f"{path}: {name} has the wrong type")
-    lines, when, where = fields["lines"], fields["when"], fields.get("for", {})
+    lines, where = fields["lines"], fields.get("for", {})
     if len(lines) != 2 or not all(isinstance(n, int) for n in lines):
         raise LibraryError(f"{path}: lines must be two line numbers")
-    if not all(isinstance(phrase, str) and SAYS.search(phrase) for phrase in when):
-        raise LibraryError(f"{path}: when must be a list of words or phrases")
+    for name in ("when", "like"):
+        if not all(isinstance(phrase, str) and SAYS.search(phrase) for phrase in fields.get(name, ())):
+            raise LibraryError(f"{path}: {name} must be a list of words or phrases")
     if not all(
         NAME.fullmatch(name) and isinstance(values, list) and values and all(isinstance(v, str) for v in values)
         for name, values in where.items()
@@ -172,7 +177,7 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
         source=fields["source"],
         lines=(lines[0], lines[1]),
         body=body.strip("\n"),
-        when=tuple(when),
+        when=tuple(fields["when"]),
         always=fields["always"],
         path=str(path),
         where=tuple((name, tuple(values)) for name, values in where.items()),
@@ -180,6 +185,7 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
         rule=fields.get("rule", ""),
         from_source="from_source" in fields,
         max=fields.get("max", 0),
+        like=tuple(fields.get("like", ())),
     )
     prompt = replace(prompt, overruled=fields.get("from_source", prompt.settings_digest) != prompt.settings_digest)
     return prompt, prompt.digest != fields["digest"]

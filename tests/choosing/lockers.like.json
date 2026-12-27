@@ -1,0 +1,466 @@
+{
+ "Database migrations": [
+  "alter schema on a huge table",
+  "ALTER TABLE NOT NULL without downtime",
+  "backfill new field then enforce it",
+  "remove unused field from Postgres",
+  "will this lock production writes",
+  "split DDL from application change"
+ ],
+ "Carrier API versions": [
+  "extend payload of public courier endpoint",
+  "is this a breaking change for integrators",
+  "deprecate old REST interface",
+  "enum order changed, integration broke",
+  "backwards compatibility of shipping company integration",
+  "sunset an endpoint, how much warning"
+ ],
+ "Background jobs": [
+  "async worker executed twice",
+  "make task idempotent",
+  "add a nightly cron",
+  "Celery style task dies halfway",
+  "which worker lane should this use",
+  "lengthy process keeps restarting"
+ ],
+ "Timeouts for outgoing calls": [
+  "HTTP request to DHL hangs",
+  "fail fast when upstream is down",
+  "exponential backoff with jitter",
+  "upstream API slow, how long to wait",
+  "charged twice after network error",
+  "should I resend if no response"
+ ],
+ "Feature flags": [
+  "gradual rollout behind a toggle",
+  "hide unfinished functionality from users",
+  "canary to small percentage of users",
+  "clean up stale toggle",
+  "CI is red because of expired toggle",
+  "what do I call an A/B toggle"
+ ],
+ "Fees and rounding": [
+  "overdue pickup penalty",
+  "customer billed a penny too much",
+  "where is overdue charge computed",
+  "change our pricing",
+  "money as float or int",
+  "maximum surcharge for overdue parcel"
+ ],
+ "Memory limits": [
+  "microcontroller runs out of space",
+  "can I use malloc here",
+  "malloc crash on embedded target",
+  "binary uses too much SRAM",
+  "new or vector in embedded C++",
+  "move literals to PROGMEM"
+ ],
+ "Door control code": [
+  "modify the lock actuator logic",
+  "unlock pulse duration",
+  "latch does not release",
+  "who must approve safety-critical changes",
+  "debounce the reed switch",
+  "electromagnet overheating"
+ ],
+ "Watchdog and long work": [
+  "device keeps rebooting itself",
+  "firmware blocks and freezes",
+  "unexpected reboot, kick the timer",
+  "stuck in limp state after crashes",
+  "writing to EEPROM takes ages",
+  "CPU starved by slow function"
+ ],
+ "Board revisions": [
+  "different hardware generations of the PCB",
+  "ifdef for older hardware",
+  "detect hardware model programmatically",
+  "GPIO behaves strangely on some units",
+  "does old hardware support Bluetooth",
+  "one binary for every hardware variant"
+ ],
+ "Offline pickup codes": [
+  "collect package while internet is down",
+  "PIN entry without connection",
+  "too many incorrect PIN attempts",
+  "customer typed longer PIN than usual",
+  "validate PIN locally without server",
+  "upload stored events after reconnecting"
+ ],
+ "Compartment bus protocol": [
+  "RS-485 message format",
+  "add new opcode for the slave modules",
+  "serial packets get dropped",
+  "broadcast to every module at once",
+  "CRC mismatch on serial line",
+  "minimum pause after each packet"
+ ],
+ "Building and flashing": [
+  "compile the firmware",
+  "upload new binary to my test device",
+  "binary has different hash than official",
+  "toolchain docker setup",
+  "upgrade U-Boot over the air",
+  "load firmware onto the bench board"
+ ],
+ "Texts and translations": [
+  "change wording of a label",
+  "i18n string missing for Stockholm users",
+  "localise the new screen",
+  "add Norwegian wording",
+  "copy change in the mobile UI",
+  "screen not localised yet"
+ ],
+ "Unlocking by phone": [
+  "Bluetooth proximity not detected",
+  "cannot press unlock, control disabled",
+  "app asks for GPS access",
+  "QR scan at the machine",
+  "user far away tries remote release",
+  "pressed it but nothing happened"
+ ],
+ "Push messages": [
+  "notification sent in the middle of night",
+  "user gets too many alerts",
+  "FCM APNs notification wording",
+  "send promo to all app users",
+  "still nagged after picking it up",
+  "do not disturb at night"
+ ],
+ "Accessible screens": [
+  "VoiceOver or TalkBack problem",
+  "red-green blindness",
+  "WCAG a11y check of mobile UI",
+  "larger font breaks layout",
+  "wheelchair user cannot reach top row",
+  "blind customer cannot use app"
+ ],
+ "Usage events": [
+  "add analytics tracking",
+  "record button clicks",
+  "GDPR opt-in for telemetry",
+  "what may we track about users",
+  "tracking plan, Mixpanel style",
+  "measure how often people tap something"
+ ],
+ "Layers of models": [
+  "where does this dbt SQL file belong",
+  "staging versus presentation tables",
+  "SQL transformation missing from this morning's refresh",
+  "bronze silver gold structure",
+  "can dashboard query source tables",
+  "new table for analysts"
+ ],
+ "Duplicate door events": [
+  "same opening counted twice",
+  "deduplicate sensor rows",
+  "double rows in the opening log",
+  "delayed sensor data shows up afterwards",
+  "counts too high after outage",
+  "unique key for opening records"
+ ],
+ "Days and time zones": [
+  "numbers shifted by sixty minutes",
+  "daylight saving bug in dashboard",
+  "convert timestamp to date",
+  "Helsinki figures land on wrong date",
+  "gap in March chart after DST",
+  "accounting period cut-off date"
+ ],
+ "Backfills": [
+  "recompute historical numbers",
+  "reprocess last year after bug fix",
+  "rerun the pipeline for past dates",
+  "how expensive is this BigQuery job",
+  "reload history without breaking dashboards",
+  "refill missing history"
+ ],
+ "Occupancy figure": [
+  "how well used are our machines",
+  "utilisation rate KPI",
+  "capacity usage per location",
+  "usage percentage differs from earlier presentation",
+  "fill rate for the board deck",
+  "which locations are underused"
+ ],
+ "Personal columns": [
+  "where is PII stored",
+  "mailing list for analysis",
+  "anonymise or pseudonymise users",
+  "track returning users long term",
+  "small sample privacy threshold",
+  "who are these users, contact list"
+ ],
+ "Severity levels": [
+  "how bad is this outage",
+  "should I wake someone up now",
+  "P1 or P2",
+  "who do I page at night",
+  "can this wait until tomorrow",
+  "priority of a production problem"
+ ],
+ "Searching the logs": [
+  "find error message in Kibana",
+  "grep what happened to one shipment",
+  "exception from a few days ago",
+  "how far back can we look",
+  "correlate requests between systems",
+  "Kibana query takes forever"
+ ],
+ "Locker shows offline": [
+  "machine not responding",
+  "no heartbeat from a site",
+  "electricity or connection lost",
+  "reboot a dead unit from afar",
+  "unit overheated and stopped responding",
+  "several machines unreachable at once"
+ ],
+ "Unexplained door opening": [
+  "box popped by itself",
+  "parcel stolen, box was empty",
+  "burglary or break-in suspected",
+  "unauthorised access to a parcel",
+  "preserve evidence after suspicious unlock",
+  "nobody entered PIN but it unlocked"
+ ],
+ "Rolling back the service": [
+  "revert the latest deploy",
+  "production broke since deploy, undo it",
+  "return to previous backend build",
+  "restore earlier build quickly",
+  "is downgrade safe after schema change",
+  "bad deploy, drivers cannot work"
+ ],
+ "Incident review": [
+  "do a postmortem",
+  "root cause analysis after outage",
+  "blameless retrospective",
+  "lessons learned document",
+  "same outage happened again",
+  "follow-up tasks after last night's downtime"
+ ],
+ "Service release days": [
+  "when can we deploy the backend",
+  "Friday deploy allowed",
+  "Christmas code freeze",
+  "push to production today",
+  "what to check after deploying",
+  "deployment checklist for the backend"
+ ],
+ "Firmware rollout waves": [
+  "OTA update schedule for all devices",
+  "staged update of embedded software",
+  "how long until every device is upgraded",
+  "devices bricked after OTA",
+  "which devices get upgraded first",
+  "pause the over-the-air update"
+ ],
+ "App store submissions": [
+  "Apple rejected our build",
+  "publish new version on Google Play",
+  "TestFlight, staged percentage on iOS",
+  "how often do we ship iOS",
+  "Apple tester wants demo credentials",
+  "mobile app unstable, pause distribution"
+ ],
+ "Release notes": [
+  "draft the changelog",
+  "new features text for users",
+  "tell helpdesk about upcoming differences",
+  "announce the new build internally",
+  "summarise merged PRs",
+  "may we disclose the patched vulnerability"
+ ],
+ "Urgent fixes": [
+  "emergency patch for live system",
+  "critical bug, can't wait until Monday",
+  "cherry-pick to live version",
+  "which commit do I start off",
+  "ship a patch on weekend",
+  "quick patch skipping full pipeline"
+ ],
+ "Fleet settings": [
+  "turn down beeper loudness",
+  "dim brightness on several machines",
+  "remote configuration of devices",
+  "edited config not showing up",
+  "device ignores my new parameter",
+  "adjust temperature in winter"
+ ],
+ "Booking the rig": [
+  "try on physical hardware",
+  "reserve lab time",
+  "hardware-in-the-loop access",
+  "is the hardware bench free tonight",
+  "clean up after hardware session",
+  "real device in the lab"
+ ],
+ "Locker simulator": [
+  "try it without physical hardware",
+  "emulator for local development",
+  "fake device in Docker",
+  "reproduce a blocked box on my laptop",
+  "simulate connection drop",
+  "replay captured traffic"
+ ],
+ "Carrier contract tests": [
+  "Pact is red after JSON edit",
+  "mock payloads of shipping companies",
+  "integration fixtures per delivery company",
+  "does our payload still match DHL",
+  "edit expected JSON fixture",
+  "consumer-driven API checks"
+ ],
+ "Load tests": [
+  "performance benchmark with k6",
+  "can we handle peak traffic",
+  "stress the backend before Black Friday",
+  "p95 latency at peak",
+  "simulate thousands of concurrent users",
+  "how many requests can we take"
+ ],
+ "Runbooks": [
+  "on-call playbook for an alert",
+  "troubleshooting guide for pager",
+  "steps for the night shift",
+  "what to do when alert fires",
+  "alert has no instructions",
+  "outdated on-call checklist"
+ ],
+ "Partner API pages": [
+  "Swagger docs for delivery companies",
+  "external developer documentation is wrong",
+  "describe a new route for integrators",
+  "typo in public developer reference",
+  "explain what a 409 means",
+  "curl sample for integrators"
+ ],
+ "Decision records": [
+  "create an ADR",
+  "why don't we use Kafka",
+  "rewrite embedded software in Rust",
+  "propose switching to MongoDB",
+  "document an architecture trade-off",
+  "why was it built this way"
+ ],
+ "Installer handbook": [
+  "mounting manual for field crew",
+  "paper guide for assembly",
+  "how to bolt unit to wall",
+  "manual has wrong screw size",
+  "wiring diagram for electricians",
+  "setup guide with pictures"
+ ],
+ "Tracing a parcel": [
+  "where is my package",
+  "tracking says delivered but nothing here",
+  "customer never received PIN",
+  "package has not moved since Monday",
+  "shipment lost",
+  "package was sent back"
+ ],
+ "Refunds and goodwill": [
+  "customer wants money back",
+  "compensation for bad experience",
+  "waive the overdue charge",
+  "broken item, who pays",
+  "give a voucher or credit",
+  "complaint about being charged unfairly"
+ ],
+ "Proof of identity": [
+  "verify caller is really the recipient",
+  "recipient lost PIN, can I tell them",
+  "got new mobile, can't receive SMS",
+  "wife wants to collect husband's package",
+  "unlock it during the call",
+  "officer wants data about someone"
+ ],
+ "Questions from shops": [
+  "store owner asks about commission",
+  "retailer wants the machine relocated",
+  "when do we get our payout",
+  "kiosk changes its closing time",
+  "supermarket owner wrote to us",
+  "landlord of the location got in touch"
+ ],
+ "Reply drafts": [
+  "respond to this ticket",
+  "compose a response to an angry user",
+  "tone and length of support emails",
+  "message is in German, how to respond",
+  "canned response for common question",
+  "user threatens to sue us"
+ ],
+ "Sending a technician": [
+  "someone must repair it on location",
+  "dispatch a field engineer",
+  "package trapped inside, needs mechanic",
+  "schedule a maintenance visit",
+  "how soon can somebody come out",
+  "call off the repair appointment"
+ ],
+ "Locker camera pictures": [
+  "CCTV footage of the thief",
+  "who is on the video",
+  "surveillance image request",
+  "recognise faces in footage",
+  "how long is footage kept",
+  "look at snapshot from train platform"
+ ],
+ "Customer deletion requests": [
+  "right to be forgotten",
+  "GDPR erasure of my account",
+  "user wants all data removed",
+  "close account and wipe personal data",
+  "Article 17 mail received",
+  "purge a person from every system"
+ ],
+ "Keys and certificates": [
+  "API token leaked on GitHub",
+  "where do I find the password",
+  "rotate credentials",
+  "TLS cert expired on device",
+  "need production access",
+  "committed .env by accident"
+ ],
+ "Dependency updates": [
+  "npm package outdated",
+  "Dependabot or Renovate PR",
+  "can I add this open source package",
+  "upgrade breaks semver",
+  "may we use GPL software",
+  "CVE in an npm module"
+ ],
+ "Work in railway stations": [
+  "maintenance at the train platform",
+  "fire alarm behaviour at the terminal",
+  "night access permission for tracks area",
+  "speaker too loud for passengers",
+  "contact the rail company",
+  "installing at metro or train hub"
+ ],
+ "Adding a carrier": [
+  "onboard a new delivery company",
+  "DHL wants to join us",
+  "integrate another shipping firm",
+  "how long does onboarding DPD take",
+  "limit space per delivery firm",
+  "driver badges for the new firm"
+ ],
+ "Opening a site": [
+  "install lockers at a new location",
+  "new place, what do we need",
+  "is reception good enough there",
+  "electricity requirements for installation",
+  "register another location in the system",
+  "go-live checklist for a location"
+ ],
+ "Closing a site": [
+  "decommission a machine",
+  "remove machine from a supermarket",
+  "shut down a location permanently",
+  "location contract ended, dismantle",
+  "what happens to remaining packages",
+  "take unit out of service forever"
+ ]
+}

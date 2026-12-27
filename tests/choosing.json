@@ -6,11 +6,25 @@
     "of the messages that need none, left alone": 0.412,
     "characters for a message": 2345
   },
+  "lockers, with example messages": {
+    "of the sections that are needed, found": 0.611,
+    "of the messages that need some, with all of them": 0.538,
+    "of the prompts that come, of use": 0.158,
+    "of the messages that need none, left alone": 0.412,
+    "characters for a message": 2477
+  },
   "library": {
     "of the sections that are needed, found": 0.54,
     "of the messages that need some, with all of them": 0.481,
     "of the prompts that come, of use": 0.119,
     "of the messages that need none, left alone": 0.25,
     "characters for a message": 2606
+  },
+  "library, with example messages": {
+    "of the sections that are needed, found": 0.587,
+    "of the messages that need some, with all of them": 0.558,
+    "of the prompts that come, of use": 0.129,
+    "of the messages that need none, left alone": 0.222,
+    "characters for a message": 2651
   }
 }

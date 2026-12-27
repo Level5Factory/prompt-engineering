@@ -52,6 +52,17 @@ def test_a_when_phrase_can_be_a_line_that_names_the_stage_of_the_work():
     assert not ids(choose([prompt], "ACTIVE_NODE: 2.3.12 - Review\n\nCarry on."))
 
 
+def test_the_words_of_an_example_message_help_to_find_a_prompt_and_are_never_shown(prompts):
+    message = "nobody can log in since the last deploy"
+    assert "incidents" not in ids(choose(prompts, message))
+    examples = "customers can't log in", "the page loads forever"
+    like = [Prompt(**{**vars(p), "like": examples}) if p.id == "handbook/incidents" else p for p in prompts]
+    chosen = choose(like, message.replace("nobody", "customers"))
+    assert "incidents" in ids(chosen) and "forever" not in render(chosen)
+    assert "incidents" not in ids(choose(like, "thank the customers"))  # one word in common is not enough
+    assert "incidents" not in ids(choose(like, "hi"))
+
+
 def test_a_prompt_marked_always_goes_first_with_every_message(prompts):
     marked = [Prompt(**{**vars(p), "always": p.id.endswith("always-apply")}) for p in prompts]
     assert ids(choose(marked, "hi")) == ["rules-that-always-apply"]
