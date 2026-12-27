@@ -1,0 +1,466 @@
+{
+ "Shared inbox routine": [
+  "which message do I handle next",
+  "sort and tag incoming messages",
+  "how fast must we respond",
+  "reporter asks us for comment",
+  "email from a politician",
+  "when do my replies get sent"
+ ],
+ "Lost library cards": [
+  "my wallet was stolen",
+  "can't find my membership pass",
+  "replacement pass price",
+  "someone else used my pass",
+  "deactivate a missing pass",
+  "mail me a replacement pass"
+ ],
+ "Fines and waivers": [
+  "overdue charges too high",
+  "I returned it late, please forgive",
+  "cancel my late fee",
+  "was in surgery, couldn't bring back",
+  "daily overdue charge",
+  "goodwill reduction of what I owe"
+ ],
+ "Renewing loans": [
+  "keep my novel longer",
+  "prolong the due date",
+  "need more time to finish reading",
+  "can't prolong, someone else wants it",
+  "keep a DVD another week",
+  "how often can I prolong"
+ ],
+ "Reservation questions": [
+  "put a hold on a title",
+  "when is it my turn",
+  "how many people are before me",
+  "collect my hold somewhere else",
+  "hold expired before I came",
+  "how long for this popular novel"
+ ],
+ "Complaints": [
+  "angry visitor about rude employee",
+  "someone wants a novel banned",
+  "toilets were filthy",
+  "unhappy with your service",
+  "parent objects to offensive picture book",
+  "too loud in the building"
+ ],
+ "Replies in other languages": [
+  "message written in Arabic",
+  "visitor doesn't speak our tongue",
+  "answer in Spanish",
+  "is DeepL allowed",
+  "who can proofread foreign text",
+  "I don't understand this foreign email"
+ ],
+ "Reference questions": [
+  "help me look into a historical topic",
+  "who was mayor in 1920",
+  "find my ancestors",
+  "legal or health information request",
+  "look up an article from 1930",
+  "genealogy enquiry"
+ ],
+ "Death of a member": [
+  "my father passed away",
+  "widow writes about her husband",
+  "condolence reply",
+  "deceased user still gets overdue notices",
+  "bereaved family writes to us",
+  "she died last month"
+ ],
+ "Children's cards": [
+  "get my son his own pass",
+  "mum asks what her daughter is reading",
+  "how old to register a kid",
+  "divorced mum and dad disagree",
+  "teenager's privacy",
+  "turning adult, what happens"
+ ],
+ "Joining by e-mail": [
+  "how do I sign up",
+  "become a library user online",
+  "register without coming in",
+  "I'm from another town, can I register",
+  "temporary online account",
+  "which papers to bring for enrolment"
+ ],
+ "New title records": [
+  "catalogue a book we just got",
+  "MARC entry for unknown book",
+  "book not found in our system",
+  "add metadata for new arrival",
+  "blurb for the entry",
+  "import bibliographic data"
+ ],
+ "Shelf marks": [
+  "where does this book go",
+  "call number for a thriller",
+  "Dewey classification",
+  "spine sticker for a novel",
+  "which section for cookery books",
+  "which shelf for manga"
+ ],
+ "Subject terms": [
+  "keywords for a book",
+  "tagging topics in the catalogue",
+  "thesaurus entry is offensive",
+  "controlled vocabulary headings",
+  "no suitable keyword exists",
+  "search by theme finds nothing"
+ ],
+ "Merging duplicate records": [
+  "book listed twice",
+  "double entries in the catalogue",
+  "combine entries for one book",
+  "search shows identical hits",
+  "hardback and paperback separate entries",
+  "deduplicate the database"
+ ],
+ "Author name forms": [
+  "writer spelled in different ways",
+  "pseudonym of a novelist",
+  "Tolstoy or Tolstoi",
+  "transliterate Cyrillic or Arabic surname",
+  "trans writer asks to drop deadname",
+  "authority control for writers"
+ ],
+ "Local history items": [
+  "old postcard of the port",
+  "digitise vintage photographs",
+  "describe archive material",
+  "copyright of a historical picture",
+  "catalogue an antique document",
+  "who is in this 1950s snapshot"
+ ],
+ "Withdrawing old titles": [
+  "weeding the shelves",
+  "get rid of unread novels",
+  "discard obsolete material",
+  "shelves are too full",
+  "what do we throw away",
+  "remove what nobody borrows"
+ ],
+ "Age labels": [
+  "is this suitable for seven-year-olds",
+  "reading level sticker",
+  "dot sticker for kids",
+  "how old for this story",
+  "too scary for little ones",
+  "manga for grown-ups sticker"
+ ],
+ "Budget lines": [
+  "how much funding is left",
+  "can we still spend anything",
+  "funds for foreign-language books",
+  "overspent on kids' books",
+  "shift funds to another category",
+  "last date for purchases"
+ ],
+ "Weekly order list": [
+  "prepare this week's purchases",
+  "how many of the hyped novel",
+  "prepare the purchase proposal",
+  "restock popular novel",
+  "just buy it right now",
+  "acquisitions deadline this week"
+ ],
+ "Suggestions from members": [
+  "could you purchase this for me",
+  "reader wishes you had a title",
+  "purchase request from a visitor",
+  "why did you reject my proposal",
+  "recommend something for your collection",
+  "writer wants us to carry his novel"
+ ],
+ "E-book licences": [
+  "Libby copies running out",
+  "digital titles about to expire",
+  "buy more digital copies",
+  "popular ebook has huge queue",
+  "OverDrive purchasing model",
+  "per-checkout or time-limited access"
+ ],
+ "Donated books": [
+  "I have boxes to give away",
+  "grandma's novels, want them",
+  "emptying the attic, take my paperbacks",
+  "drop off second-hand reading",
+  "is my gift deductible",
+  "inherited private library"
+ ],
+ "Damaged and lost items": [
+  "dog chewed my novel",
+  "I spilled coffee on it",
+  "can't find the DVD I borrowed",
+  "how much must I reimburse",
+  "puzzle incomplete after borrowing",
+  "found it again, refund please"
+ ],
+ "Planning an event": [
+  "organise a poetry night",
+  "organise a workshop next season",
+  "propose a talk",
+  "how early must I submit",
+  "how many people must come",
+  "get something into the brochure"
+ ],
+ "Children's sessions": [
+  "kids' craft afternoon",
+  "supervision ratio for little ones",
+  "background check for instructor",
+  "mother is late picking up",
+  "toddler reading hour",
+  "nut intolerance at baking class"
+ ],
+ "Authors and speakers": [
+  "invite a writer for a reading",
+  "how much do we pay a lecturer",
+  "hotel and travel costs for lecturer",
+  "honorarium amount",
+  "book a novelist",
+  "agreement with performer"
+ ],
+ "Sign-up lists": [
+  "register for the workshop",
+  "course is full, any spots left",
+  "registered but never came",
+  "overbooking a lecture",
+  "RSVP and attendance",
+  "participant data, how long kept"
+ ],
+ "Event publicity": [
+  "design a flyer",
+  "promote the reading on Instagram",
+  "advertise our workshop",
+  "announcement blurb for concert",
+  "press release about a concert",
+  "Facebook announcement for Saturday"
+ ],
+ "Cancelled events": [
+  "lecturer is ill, call it off",
+  "too few participants",
+  "workshop won't take place",
+  "refund people who paid",
+  "postpone tonight's lecture",
+  "notify attendees it's off"
+ ],
+ "Evening use": [
+  "concert runs past ten",
+  "last person out, what to do",
+  "siren went off after concert",
+  "working after hours, extra pay",
+  "stay open until midnight",
+  "shut down the building at night"
+ ],
+ "Bookings by outside groups": [
+  "our club wants to rent a space",
+  "hire the hall for a birthday",
+  "company seminar rental price",
+  "can a party hold a meeting",
+  "yoga association needs a venue",
+  "external hire enquiry"
+ ],
+ "Room sizes": [
+  "how many chairs fit",
+  "maximum capacity",
+  "which venue for fifty guests",
+  "wheelchair access to meeting space",
+  "space for a noisy concert",
+  "seating layout and floor map"
+ ],
+ "Study rooms": [
+  "quiet place to learn for finals",
+  "group work space for students",
+  "reserve a cubicle",
+  "neighbours next door are loud",
+  "someone didn't show up for slot",
+  "where can I revise with friends"
+ ],
+ "Publishing pages": [
+  "put new content online",
+  "fix a typo on the website",
+  "CMS, make it go live",
+  "rename a URL",
+  "link gives 404",
+  "outdated information on our homepage"
+ ],
+ "Changing opening hours": [
+  "are you there at Easter",
+  "bank holiday, update website",
+  "Google Maps shows wrong times",
+  "new timetable for a location",
+  "we shut earlier from March",
+  "Christmas closing times"
+ ],
+ "Accessible web content": [
+  "alt attribute for images",
+  "WCAG audit of our site",
+  "screen reader users",
+  "captions for clip",
+  "plain wording for weak readers",
+  "upload a brochure for download"
+ ],
+ "Web forms": [
+  "Typeform or SurveyMonkey allowed",
+  "make an online questionnaire",
+  "let people apply through the website",
+  "GDPR approval for input page",
+  "add a contact page",
+  "where do submissions go"
+ ],
+ "Monthly newsletter": [
+  "mailing list text",
+  "how many people read our mailing",
+  "unsubscribe me",
+  "write the email bulletin",
+  "Mailchimp campaign",
+  "topics for the coming issue"
+ ],
+ "Monthly figures": [
+  "statistics for November",
+  "how many books were lent",
+  "fill in the KPI spreadsheet",
+  "wrong number in March stats",
+  "circulation numbers don't match",
+  "explain the big drop versus 2025"
+ ],
+ "Counting visitors": [
+  "footfall sensor broken",
+  "how many came in",
+  "gate shows zero",
+  "coffee shop customers distort footfall",
+  "attendance per day estimate",
+  "numbers look doubled at the entrance"
+ ],
+ "Annual report": [
+  "yearbook for politicians",
+  "compile our twelve-month review",
+  "yearly summary, deadlines",
+  "quote a reader's personal experience",
+  "brochure about our achievements",
+  "who does the introduction"
+ ],
+ "Questions from the council": [
+  "politician requests information",
+  "official inquiry from town hall",
+  "alderman wants to know our costs",
+  "formal response to elected representatives",
+  "parliamentary-style inquiry with reference",
+  "municipality asks for data"
+ ],
+ "Member surveys": [
+  "gather feedback from users",
+  "customer satisfaction poll",
+  "questionnaire about our service",
+  "analyse open-ended responses",
+  "how satisfied are readers",
+  "too few people replied"
+ ],
+ "Van between branches": [
+  "when does the delivery truck come",
+  "transport books to another location",
+  "courier schedule",
+  "send chairs to another location",
+  "how long until my item arrives there",
+  "which box colour for damaged books"
+ ],
+ "Old Customs House building": [
+  "hang a poster in historic rooms",
+  "drill a hole for a hook",
+  "heritage protection restrictions",
+  "archive room too damp",
+  "elevator for wheelchair user",
+  "fix a broken light there"
+ ],
+ "Saltmarsh self-service hours": [
+  "get in when nobody is there",
+  "unstaffed early morning access",
+  "entrance won't let me in at 7",
+  "bring a friend along in the evening",
+  "24/7 style access",
+  "automated entry without librarian"
+ ],
+ "Unplanned closures": [
+  "emergency, we must shut today",
+  "snow, nobody can get to work",
+  "burst pipe, building evacuated",
+  "electricity is out",
+  "staff sick, can't open",
+  "people can't return things, we're shut"
+ ],
+ "Printing and copying": [
+  "photocopy a document",
+  "send document from my phone",
+  "how much per page",
+  "printer jammed, page came out blank",
+  "digitise my passport",
+  "refund my remaining credit"
+ ],
+ "Public computers": [
+  "use the internet at the library",
+  "my document disappeared from the PC",
+  "website is not accessible from here",
+  "Wi-Fi or PC time limit",
+  "staff help with online payment",
+  "PC is broken"
+ ],
+ "E-book problems": [
+  "Libby won't open my download",
+  "Kindle or Kobo doesn't work",
+  "can't log in on tablet",
+  "digital title shows error",
+  "download fails",
+  "forgot my password"
+ ],
+ "Lending devices": [
+  "borrow an iPad",
+  "rent a Singer to make clothes",
+  "can I take home a Kindle",
+  "borrow equipment for stargazing",
+  "dropped the iPad I borrowed",
+  "gadgets available to borrow"
+ ],
+ "School class visits": [
+  "bring my students to you",
+  "guided tour for kids",
+  "field trip for third graders",
+  "information literacy lesson",
+  "kindergarten group coming",
+  "educational programme for students"
+ ],
+ "Volunteers": [
+  "I want to help out unpaid",
+  "retired, looking for something useful",
+  "helper replaces ill employee",
+  "reimburse a helper's bus ticket",
+  "become a mentor",
+  "honorary work at the library"
+ ],
+ "Home delivery": [
+  "housebound, can't leave my flat",
+  "bring novels to my elderly mother",
+  "broken leg, unable to visit",
+  "disabled reader needs books brought",
+  "pick reading for bedridden person",
+  "books on wheels for seniors"
+ ],
+ "Interlibrary loans": [
+  "book you don't have, get it elsewhere",
+  "borrow from a university",
+  "get an article from another town",
+  "ILL enquiry",
+  "out-of-print academic work needed",
+  "get book from foreign country"
+ ],
+ "Grants and sponsors": [
+  "apply for funding",
+  "company wants to donate cash",
+  "write a subsidy proposal",
+  "find someone to pay for this",
+  "brewery offers to support us",
+  "fundraising for new furniture"
+ ]
+}

@@ -18,7 +18,7 @@ Where = tuple[tuple[str, Values], ...]  # as in a context: every name has to fit
 
 LONGEST = 100  # characters that a line or an option may give for one name; more is a text, and not a value
 SAYS = re.compile(r"[^\W_]")  # a phrase needs a letter or a digit, as only words are compared
-NAME = re.compile(r"(?!(?:kind|rule|when|always)$)[a-z][a-z0-9_-]*")
+NAME = re.compile(r"(?!(?:kind|rule|when|like|always)$)[a-z][a-z0-9_-]*")
 
 
 class ContextError(Exception):
@@ -136,6 +136,7 @@ class Settings:
     kind: str = ""
     rule: str = ""
     when: Values = ()
+    like: Values = ()
     always: bool = False
 
     def over(self, outer: Settings) -> Settings:
@@ -145,6 +146,7 @@ class Settings:
             self.kind or outer.kind,
             self.rule or outer.rule,
             self.when or outer.when,
+            self.like or outer.like,
             self.always or outer.always,
         )
 
@@ -152,7 +154,8 @@ class Settings:
 def read_settings(text: str, names: Iterable[str]) -> Settings:
     """`stage=2.3 role=Builder,Verifier kind=guardrail always when="ship it"`, in any order."""
     where: dict[str, Values] = {}
-    words, when, always = {"kind": "", "rule": ""}, [], False
+    words, always = {"kind": "", "rule": ""}, False
+    phrases: dict[str, list[str]] = {"when": [], "like": []}
     try:
         parts = shlex.split(text)
     except ValueError as error:
@@ -167,11 +170,12 @@ def read_settings(text: str, names: Iterable[str]) -> Settings:
             if words[name]:
                 raise ContextError(f"{part!r}: a section has one {name}, and this one is {words[name]!r} already")
             words[name] = value
-        elif name == "when":
+        elif name in phrases:
             if not SAYS.search(value):
                 raise ContextError(f"{part!r}: only words are compared, and this has no letter or digit")
-            when.append(value)
+            phrases[name].append(value)
         else:
             # A name that is given twice has the values of both, as with `-c`.
             where[_named(name, names)] = tuple(dict.fromkeys((*where.get(name, ()), *_values(value))))
-    return Settings(tuple(where.items()), words["kind"], words["rule"], tuple(when), always)
+    when, like = tuple(phrases["when"]), tuple(phrases["like"])
+    return Settings(tuple(where.items()), words["kind"], words["rule"], when, like, always)

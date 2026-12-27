@@ -10,7 +10,10 @@ import random
 import re
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
+
+import pytest
 
 from prompteng.choose import choose, render
 from prompteng.config import find
@@ -447,15 +450,81 @@ def test_what_is_chosen_fits_the_budget_and_comes_once():
     assert not [fault for seed in range(100) for fault in faults_in_choice(seed)]
 
 
-def test_a_session_knows_what_the_agent_has(tmp_path, monkeypatch):
+@pytest.fixture
+def sessions(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    assert not [fault for seed in range(40) for fault in faults_in_session(seed, tmp_path)]
+    return lambda: [fault for seed in range(40) for fault in faults_in_session(seed, tmp_path)]
+
+
+def test_a_session_knows_what_the_agent_has(sessions):
+    assert not sessions()
+
+
+@pytest.mark.parametrize("title, fault", [("Rules", "lost its prohibition"), ("Never do these", "got one")])
+def test_a_title_that_is_wrong_is_found(monkeypatch, title, fault):
+    def broken(*given, split=split_text):
+        return [replace(prompt, title=title) for prompt in split(*given)]
+
+    monkeypatch.setitem(globals(), "split_text", broken)
+    assert any(fault in found for seed in range(20) for found in faults_in_guide(seed))
+
+
+@pytest.mark.parametrize(
+    "setting, more, fault", [("budget", 300, "characters in a budget"), ("limit", 1, "more than"), ("used", 0, "twice")]
+)
+def test_a_choice_that_is_wrong_is_found(monkeypatch, setting, more, fault):
+    def broken(*given, choose=choose, **settings):
+        if setting in settings:
+            return choose(*given, **settings | {setting: settings[setting] + more})
+        chosen = choose(*given, **settings)
+        return replace(chosen, before=(*chosen.before, *chosen.used))
+
+    monkeypatch.setitem(globals(), "choose", broken)
+    assert any(fault in found for seed in range(20) for found in faults_in_choice(seed))
+
+
+@pytest.mark.parametrize(
+    "name, broken, fault",
+    [
+        ("_quiet", property(lambda now: set(), lambda now, _: None), "was said to have ended"),
+        ("_forget_texts", lambda now: None, "it never got what it has"),
+        ("_applying", lambda now, _: now.in_force, "the verifier holds it to what it was not told"),
+    ],
+)
+def test_a_session_that_is_wrong_is_found(sessions, monkeypatch, name, broken, fault):
+    monkeypatch.setattr(Session, name, broken, raising=False)
+    assert any(fault in found for found in sessions())
+
+
+def try_all(seeds: range) -> int:
+    """Print every fault, and say as the exit code whether there is one."""
+    code = 0
+    with tempfile.TemporaryDirectory() as here:
+        os.environ["XDG_STATE_HOME"] = f"{here}/state"
+        for seed in seeds:
+            for find_faults in (faults_in_guide, faults_in_choice, lambda seed: faults_in_session(seed, Path(here))):
+                try:
+                    found = find_faults(seed)
+                except Exception as error:
+                    found = [f"seed {seed}: {error!r}"]
+                for fault in found:
+                    print(fault)
+                    code = 1
+    return code
+
+
+def test_as_a_script_it_prints_every_fault_with_its_seed(monkeypatch, capsys):
+    monkeypatch.setenv("XDG_STATE_HOME", "")  # so that it is put back afterwards
+    assert (try_all(range(1)), capsys.readouterr().out) == (0, "")
+
+    def broken(*_, **settings):
+        raise ValueError("broken")
+
+    monkeypatch.setitem(globals(), "choose", broken)
+    monkeypatch.setitem(globals(), "faults_in_guide", lambda seed: [f"guide {seed}: wrong"])
+    assert try_all(range(7, 8)) == 1
+    assert capsys.readouterr().out == "guide 7: wrong\nseed 7: ValueError('broken')\n"
 
 
 if __name__ == "__main__":
-    seeds = range(int(sys.argv[1]), int(sys.argv[2]))
-    with tempfile.TemporaryDirectory() as here:
-        os.environ["XDG_STATE_HOME"] = f"{here}/state"
-        for one in seeds:
-            for each in (*faults_in_guide(one), *faults_in_choice(one), *faults_in_session(one, Path(here))):
-                print(each)
+    sys.exit(try_all(range(int(sys.argv[1]), int(sys.argv[2]))))

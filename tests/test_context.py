@@ -179,6 +179,30 @@ def test_a_source_that_has_settings_decides_them_all(playbook, capsys):
     assert 'set by hand in guide/two is not kept: when="ship it". Now: nothing' in capsys.readouterr().out
 
 
+def test_example_messages_are_a_setting_like_the_others(playbook, capsys):
+    plain, like = SOURCE.replace(COMMENT, ""), ("it is broken", "nothing works")
+    assert split(playbook, plain)["two"].like == ()
+    file = playbook / "prompts" / "guide" / "two.md"
+    file.write_text(file.read_text().replace("always = ", f"like = {json.dumps(like)}\nalways = "))
+    assert split(playbook, plain)["two"].like == like and "by hand" not in capsys.readouterr().out
+    assert main(["list"]) == 0
+    assert "guide/two" in (listed := capsys.readouterr().out) and "broken" not in listed
+    above = SOURCE.replace("role=builder", 'role=builder like="it is slow" like="it takes forever"')
+    prompts = split(playbook, above)
+    assert (prompts["one"].like, prompts["two"].like) == (("it is slow", "it takes forever"), ())
+    said = 'set by hand in guide/two is not kept: like="it is broken" like="nothing works". Now: nothing'
+    assert said in capsys.readouterr().out
+    file.write_text(file.read_text().replace("always = ", 'like = ["?"]\nalways = '))
+    with pytest.raises(LibraryError, match="like must be a list of words or phrases"):
+        load(playbook / "prompts")
+
+
+def test_prompts_that_were_split_before_there_were_example_messages_still_match_their_source():
+    where = (("role", ("builder",)),)
+    prompt = Prompt("x/a", "A", "x.md", (1, 1), "Text.", when=("ship it",), where=where, kind="k")
+    assert prompt.settings_digest == "d784a142e2c173c7"  # as version 0.1.0a1 wrote it
+
+
 def test_always_is_said_above_the_headings_where_the_source_has_settings(playbook, capsys):
     two = split(playbook, SOURCE)["two"]
     assert main(["split", "guide.md", "--always", "two"]) == 2
@@ -311,6 +335,7 @@ def test_the_values_that_there_are_take_no_more_room_than_they_need():
     "line",
     [
         'kind = "K"',
+        'like = "L"',
         'Stage = "S"',
         "stage = 3",
         'stage = { within = "role" }',

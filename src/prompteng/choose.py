@@ -96,12 +96,12 @@ class Chosen:
 
 
 def _by_words(prompts: Sequence[Prompt], message: str, least: float) -> list[Choice]:
-    """BM25 over titles and bodies, keeping only prompts that share enough telling words."""
+    """BM25 over titles, bodies and example messages, keeping only prompts that share enough telling words."""
     asked = set(_telling(message))
     titles = [set(_telling(prompt.topic)) for prompt in prompts]
     counts = []
     for prompt, title in zip(prompts, titles):
-        count = Counter(_telling(prompt.body))
+        count = Counter(_telling("\n".join((prompt.body, *prompt.like))))
         count.update(dict.fromkeys(title, _TITLE_WEIGHT))
         counts.append(count)
     if not asked or not counts:
