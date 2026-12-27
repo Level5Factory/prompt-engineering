@@ -44,7 +44,8 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
    or into the comment that is there, and run `prompteng split` at the end.
    ```
 
-   The words of these examples help to find a prompt, and no agent is shown them.
+   The words of these examples help to find a prompt, and no agent is shown them. Those in a comment count for every
+   prompt from below its heading.
 
    If a part of the file is only for one stage of the work, one role or one kind of situation, [say so above its heading](context.md).
 
@@ -66,11 +67,11 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
    uvx --from git+https://github.com/Level5Factory/prompt-engineering@COMMIT prompteng split --check
    ```
 
-An agent gets each prompt once in a session, and the ones that apply again after a compaction and after ten messages. If you rewind a conversation, run `/compact`, because [no hook tells of it](../README.md#claude-code).
+An agent gets each prompt once in a session, and the ones that apply again after a compaction and after ten messages. If you rewind a conversation, run `/compact`, because [no hook tells of it](connect.md#claude-code).
 
-Then turn on the [Claude Code plugin](../README.md#claude-code), once for each person or account and not for each repository.
+Then turn on the [Claude Code plugin](connect.md#claude-code), once for each person or account and not for each repository.
 
-If a [verifier](../README.md#the-verifier) is to check each step too, name it in `prompteng.toml`. With `unavailable = "deny"`, one that goes missing holds back every step of a session, for example after a branch without `prompteng.toml` was checked out. The README says [how that ends](../README.md#settings).
+If a [verifier](verifier.md) is to check each step too, name it in `prompteng.toml`. With `unavailable = "deny"`, one that goes missing holds back every step of a session, for example after a branch without `prompteng.toml` was checked out. [How that ends](settings.md#when-the-verifier-gives-no-answer) is in the guide to the settings.
 
 ## What works where
 
@@ -78,12 +79,12 @@ If a [verifier](../README.md#the-verifier) is to check each step too, name it in
 | --- | --- |
 | Claude Code in a terminal, an editor or the desktop app | The plugin, installed on that computer |
 | A cloud session, or a thread in a Project | The plugin, turned on in the claude.ai account. A thread in a Project does not run the hooks in a repository's `.claude/settings.json` |
-| Another agent that speaks MCP | [`prompteng mcp`](../README.md#any-agent-that-speaks-mcp), when the agent calls it |
+| Another agent that speaks MCP | [`prompteng mcp`](connect.md#any-agent-that-speaks-mcp), when the agent calls it |
 | Any other agent | The command in `AGENTS.md`, when the agent runs it |
 
 To see that the plugin is on, start a session and ask the agent which prompts it was given a list of.
 
-A cloud session runs in the folder above its repositories. There the prompts come in by themselves, from the repositories that the work is about, but a repository's verifier needs [your approval](../README.md#claude-code). Set `PROMPTENG_TRUST=/home/user` in the variables of the cloud environment to approve those of all its repositories.
+A cloud session runs in the folder above its repositories. There the prompts come in by themselves, from the repositories that the work is about, but a repository's verifier needs [your approval](connect.md#claude-code). To approve those of all its repositories, set `PROMPTENG_TRUST` to that folder in the variables of the cloud environment. prompteng names it when it says that nobody approved a verifier.
 
 ## When a program wraps the messages
 

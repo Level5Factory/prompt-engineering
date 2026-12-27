@@ -72,7 +72,7 @@ def build(config: Config) -> MCPServer:
         Call this before answering a message, and follow the returned text as if it stood in front
         of the message. It is empty when nothing applies. Without ids the
         prompts are found by the words of the message; pass ids to choose them yourself. Pass what
-        changes in the context you work in, such as {"stage": "2.3.1"}; the rest of it stays. Set
+        changes in the context you work in, such as {"stage": "release"}; the rest of it stays. Set
         kept while the texts that this tool returned before are still in front of you, and they are not
         repeated. Set start on the first message of a conversation, together with the whole context, so
         that nothing of an earlier one stays in force. A subagent, or a second conversation at the same

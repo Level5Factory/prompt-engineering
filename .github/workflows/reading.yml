@@ -2,7 +2,7 @@
 # Guide: https://github.com/Level5Factory/agent-infrastructure-operations#use-a-workflow-in-a-repository
 name: reading
 
-on: workflow_dispatch # it costs as much as several reviews, so nothing starts it by itself
+on: workflow_dispatch # only when somebody starts it
 
 permissions:
   contents: read
