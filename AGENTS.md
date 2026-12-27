@@ -8,7 +8,7 @@
 - **Nothing unverified looks verified.** A verifier that is missing or fails is always reported.
 - **No checks of our own.** What is allowed is the verifier's business. A rule about content belongs in an agent-verifier pack.
 - **One place for the exchange.** What is sent to the verifier and read back stays in `src/prompteng/verifier.py` and in `session.py`: `_entry`, `Session._ask` and the four methods that call it, so that it can follow agent-verifier's protocol.
-- **Evidence.** A choice that is hard to take back rests on a measurement or a source. [docs/quality.md](docs/quality.md) says how to mark what is measured, read, inferred or assumed, and when to stop.
+- **Evidence.** A choice that is hard to take back rests on a measurement or a source. [docs/quality.md](docs/quality.md) says how to mark what is measured, read, inferred or assumed.
 - **Tests plant a fault.** Each test must be able to fail. Run `python -m pytest -q` before a merge.
 - **For any repository.** Nothing has to be installed or changed here to use the tool elsewhere. What a new user must know goes in `docs/adopting.md`.
 - **Nothing confidential.** Examples are invented. Nothing from another repository that uses the tool appears here.
