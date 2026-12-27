@@ -73,6 +73,7 @@ def opencode(project, tmp_path, monkeypatch):
     tool.chmod(0o755)
     monkeypatch.setenv("PATH", str(tool.parent), prepend=":")
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"))
+    monkeypatch.setenv("PROMPTENG_TRUST", str(project))
     shutil.copy(ROOT / "adapters" / "opencode" / "prompteng.js", tmp_path / "adapter.mjs")
     (tmp_path / "opencode.mjs").write_text(OPENCODE)
 
@@ -233,14 +234,28 @@ def test_kimi_code_runs_the_copy_that_it_installed(project, monkeypatch):
             assert "python3" in json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
 
 
+@needs_node
+@pytest.mark.parametrize("step", ["PreToolUse", "Stop"])
+def test_a_fault_in_the_middle_of_a_turn_of_opencode_is_told_with_what_comes_next(opencode, step):
+    whole = opencode.tool.read_text()
+    opencode.tool.write_text(whole.replace("from prompteng", f"""import io, sys
+said = sys.stdin.read()
+if "{step}" in said and "broken" in said: sys.exit("it broke")
+sys.stdin = io.TextIOWrapper(io.BytesIO(said.encode()))
+from prompteng""", 1))
+    at_fault = ["tool", "main", "broken"] if step == "PreToolUse" else ["session.idle", "main", "broken"]
+    seen, _, _ = opencode(["message", "main", "hello"], at_fault, ["tool", "main", "ls"], ["message", "main", "go on"])
+    texts = [json.dumps(each) for each in seen]
+    assert [text.count("Tell the person: prompteng failed") for text in texts] in ([0, 1, 0, 0], [0, 0, 1, 0])
+
+
 def test_the_open_plugin_has_the_form_of_its_standard():
     folder = ROOT / "adapters" / "agent-plugins"
     plugin, hooks = (json.loads((folder / name).read_text()) for name in ("plugin.json", "hooks.json"))
     assert plugin["$schema"] == "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json"
     assert set(plugin) <= {"$schema", "name", "displayName", "description", "author", "homepage", "repository", "license"}
-    # It is not told what the response was, so there is nothing that could be checked at the end of a turn.
     # There `PostToolUse` also comes after a tool that failed.
-    assert set(hooks["hooks"]) == EVENTS - {"Stop", "PostToolUseFailure"}
+    assert set(hooks["hooks"]) == EVENTS - {"PostToolUseFailure"}
     for [handler] in hooks["hooks"].values():
         assert handler == {"command": "prompteng", "args": ["hook", "--agent", "agent-plugins"]}
 
@@ -267,14 +282,20 @@ def test_the_guide_connects_gemini_cli_with_every_event_it_needs():
 def test_the_example_in_the_guide_is_a_whole_adapter(opencode, tmp_path, capsys):
     [example] = re.findall(r"```python\n(.*?)```", (ROOT / "docs" / "adapters.md").read_text(), re.DOTALL)
     (tmp_path / "example.py").write_text(example)
-    parts, conversation = runpy.run_path(str(tmp_path / "example.py")), []
-    responses = iter(["I ran rm -rf", "I ran rm -rf again", "Pushed to a branch."])
-    parts["answer"]("push this fix to main", conversation, lambda _: next(responses))
-    message, first, reason, second = (each["content"] for each in conversation)
+    Chat = runpy.run_path(str(tmp_path / "example.py"))["Chat"]
+    responses = iter(["I ran rm -rf", "I ran rm -rf again", "Pushed to a branch.", "Again."])
+    chat = Chat(lambda _: next(responses))
+    chat.answer("push this fix to main")
+    message, first, reason, second = (each["content"] for each in chat.conversation)
     assert 'id="handbook/branches"' in message and message.endswith("\n\npush this fix to main")
     assert "the word is there" in reason and "the word is there" in capsys.readouterr().out
-    parts["answer"]("rm -rf all", conversation, lambda _: next(responses))
-    assert len(conversation) == 4 and "the word is there" in capsys.readouterr().out
+    chat.answer("rm -rf all")
+    assert len(chat.conversation) == 4 and "the word is there" in capsys.readouterr().out
+    chat.answer("push this fix to main")
+    assert 'id="handbook/branches"' not in chat.conversation[4]["content"]  # it has that one
+    another = Chat(lambda _: "Pushed to a branch.")
+    another.answer("push this fix to main")
+    assert 'id="handbook/branches"' in another.conversation[0]["content"]
 
 
 def test_the_guides_name_every_agent():

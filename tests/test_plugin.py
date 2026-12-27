@@ -25,7 +25,7 @@ def run(command, project, **fields):
     return json.loads(done.stdout) if done.stdout else {}
 
 
-def test_the_plugin_answers_every_event_and_says_how_to_reach_it_again(project):
+def test_the_plugin_answers_every_event_and_says_how_to_reach_it_again(project, in_claude_code):
     main(["split", "handbook.md", "--max", "400"])
     hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]
     commands = {event: group["hooks"][0]["command"] for event, [group] in hooks.items()}

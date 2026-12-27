@@ -34,6 +34,12 @@ def no_agent_around():
 
 
 @pytest.fixture
+def in_claude_code(monkeypatch):
+    """By this variable a hook knows that Claude Code runs it."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+
+
+@pytest.fixture
 def project(tmp_path, monkeypatch):
     """A project folder with its own settings, prompts and stand-in verifier."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))

@@ -19,7 +19,9 @@ Each event has these three fields:
 | `session_id` | A name for this conversation, the same in all its events and in no other. Without it nothing is remembered, so prompts come again with every message |
 | `cwd` | The folder that the agent works in |
 
-Only the second event is needed. Each of the others adds what the last column says:
+A repository's `prompteng.toml` can name a verifier, which is a command. Say `"trusted": true` with each event if the person has said that this folder may run its commands, or if your program only ever works in folders of its own. Otherwise that command waits for [the person's approval](agents.md#which-verifiers-run).
+
+Two events are needed: `UserPromptSubmit`, and one that shows that the agent got it. That can be `Stop` or an event around an action. Without it the prompts for a message come again with the next one, since the last may never have arrived. Each event adds what the last column says:
 
 | Event | When | Its own fields | What it is for |
 | --- | --- | --- | --- |
@@ -47,42 +49,48 @@ A verifier can stop your agent only if you heed `decision`. Without one every st
 
 ## An example
 
-This is a whole adapter in Python, for a chat that calls a model itself and has no tools:
+This is a whole adapter in Python, for a chat that calls a model itself, has no tools and always works in a folder of its own:
 
 ```python
 import json
 import subprocess
+import uuid
 
 
-def prompteng(event, **fields):
-    payload = {"hook_event_name": event, "session_id": "s1", "cwd": ".", **fields}
-    command = ["prompteng", "hook", "--agent", "plain"]
-    try:
-        done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError) as error:
-        print(f"This step has no prompts and was not verified: {error}")
-        return {}
-    reply = json.loads(done.stdout or "{}")
-    if reply.get("notice"):
-        print(reply["notice"])
-    return reply
+class Chat:
+    """A conversation with a model, which is a function from the conversation to the next response."""
 
+    def __init__(self, model):
+        self.model, self.conversation, self.name = model, [], str(uuid.uuid4())
 
-def answer(message, conversation, model):
-    """Add the message and the model's answer to the conversation."""
-    reply = prompteng("UserPromptSubmit", prompt=message)
-    if reply.get("decision") == "deny":
-        return print(reply["reason"])
-    conversation.append({"role": "user", "content": f"{reply.get('context', '')}\n\n{message}".strip()})
-    again = False
-    while True:
-        response = model(conversation)
-        conversation.append({"role": "assistant", "content": response})
-        reply = prompteng("Stop", last_assistant_message=response, stop_hook_active=again)
-        if reply.get("decision") != "deny":
-            return None
-        conversation.append({"role": "user", "content": reply["reason"]})
-        again = True
+    def prompteng(self, event, **fields):
+        payload = {"hook_event_name": event, "session_id": self.name, "cwd": ".", "trusted": True, **fields}
+        command = ["prompteng", "hook", "--agent", "plain"]
+        try:
+            done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, check=True)
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"This step has no prompts and was not verified: {error}")
+            return {}
+        reply = json.loads(done.stdout or "{}")
+        if reply.get("notice"):
+            print(reply["notice"])
+        return reply
+
+    def answer(self, message):
+        """Add the message and the model's answer to the conversation."""
+        reply = self.prompteng("UserPromptSubmit", prompt=message)
+        if reply.get("decision") == "deny":
+            return print(reply["reason"])
+        self.conversation.append({"role": "user", "content": f"{reply.get('context', '')}\n\n{message}".strip()})
+        again = False
+        while True:
+            response = self.model(self.conversation)
+            self.conversation.append({"role": "assistant", "content": response})
+            reply = self.prompteng("Stop", last_assistant_message=response, stop_hook_active=again)
+            if reply.get("decision") != "deny":
+                return None
+            self.conversation.append({"role": "user", "content": reply["reason"]})
+            again = True
 ```
 
 [The adapter for OpenCode](../adapters/opencode/prompteng.js) is a longer one, in JavaScript.

@@ -36,7 +36,7 @@ _FIELDS = {  # what `hooks.py` reads, and what else that is called
 }
 _GLUED = "<hook_context>"  # what `gemini -p` puts around the words of its hooks, in front of the first message
 _MAIN = "main"  # what Kimi Code calls the agent that is no subagent
-_CUT = 2000  # characters of a tool's output that Kimi Code shows to a hook
+_CUT = 2000  # characters of a tool's output that Kimi Code shows to a hook, as JavaScript counts them
 _WRITES = 2.0  # seconds that Copilot has for writing down what the agent said
 _ROOM = 9_900  # characters. Claude Code and Codex cut a longer text at 10,000, and Copilot CLI one after an action
 _MORE = 20_000  # what some were seen to take whole beside a message
@@ -110,6 +110,7 @@ class Agent:
     everywhere: bool = True  # whether it can so wherever the agent runs, and not only in its terminal
     ends: bool = True  # whether it tells its hooks what the response was
     silent: bool = False  # whether it leaves the response out, or says null, when there was none
+    vouches: bool = False  # whether it runs no hook of the person's in a folder that they don't trust
     keeps: bool = False  # whether the model gets both a tool's output and what a hook objects to in it
     deaf: tuple[str, ...] = ()  # the events at which a hook can't tell the model something
     only: tuple[str, ...] = ()  # the tools after which it can, if not after all of them
@@ -119,11 +120,13 @@ class Agent:
 
 
 AGENTS = {
-    "claude-code": Agent(_claude_code, silent=True, keeps=True),
+    "claude-code": Agent(_claude_code, silent=True, vouches=True, keeps=True),
     "codex": Agent(_claude_code, asks=False, everywhere=False, silent=True, session="CODEX_SESSION_ID"),
-    "copilot": Agent(_copilot, shows=(), room=_MORE, session="COPILOT_AGENT_SESSION_ID", compacts="PreCompact"),
+    "copilot": Agent(
+        _copilot, shows=(), vouches=True, room=_MORE, session="COPILOT_AGENT_SESSION_ID", compacts="PreCompact"
+    ),
     "gemini-cli": Agent(
-        _gemini, asks=False, everywhere=False, deaf=(_BEFORE,), room=_MORE, compacts="PreCompress"
+        _gemini, asks=False, everywhere=False, vouches=True, deaf=(_BEFORE,), room=_MORE, compacts="PreCompress"
     ),
     "kimi-code": Agent(
         _kimi,
@@ -159,7 +162,7 @@ def _whose(payload: dict) -> Agent:
     elif payload.get("hook_event_name") in (*_GEMINI, "PreCompress"):
         name = "gemini-cli"
     else:  # one that has taken over the hooks of Claude Code, as far as anybody can tell
-        return replace(AGENTS["claude-code"], silent=False)
+        return replace(AGENTS["claude-code"], silent=False, vouches=False)
     return AGENTS[name]
 
 
@@ -209,21 +212,21 @@ def _read(given: dict, agent: Agent) -> dict:
             if other in payload:
                 payload.setdefault(name, payload.pop(other))
     event = payload["hook_event_name"] = _OURS.get(given.get("hook_event_name", ""), "")
+    payload["trusted"] = agent.vouches or agent.form is _plain and given.get("trusted") is True
+    payload["never_heard"] = not agent.ends
+    if payload.get("agent_id") == _MAIN:
+        del payload["agent_id"]
     if _compacted(given, agent):
         # What applies comes back as after a compaction in Claude Code, only that it has to wait for the next step.
         return payload | {"hook_event_name": _START, "source": "compact"}
-    if event == _START:
-        payload["never_heard"] = not agent.ends
-        if payload.get("source") == "new":
-            payload["source"] = "startup"
+    if event == _START and payload.get("source") == "new":
+        payload["source"] = "startup"
     if isinstance(prompt := payload.get("prompt"), list):  # of parts, some of which can be pictures
         prompt = "\n".join(str(part["text"]) for part in prompt if isinstance(part, dict) and part.get("text"))
     if event == _MESSAGE:
         payload["prompt"] = prompt or ""
         if agent.form is _gemini:
             payload["prompt"] = _Owed(payload.get("session_id", "")).unglued(payload["prompt"])
-    if payload.get("agent_id") == _MAIN:
-        del payload["agent_id"]
     output = payload.get("tool_response")
     if event == _AFTER and agent.form is _gemini and isinstance(output, dict) and output.get("error"):
         payload |= {"hook_event_name": _AFTER_FAILURE, "error": output["error"]}
@@ -268,6 +271,8 @@ class _Owed:
                 draft = file.with_suffix(f".{os.getpid()}")
                 draft.touch(mode=0o600)  # it can quote what the agent did
                 draft.write_text(json.dumps(text) if kind in ("owed", "said") else "")
+                now = time.time_ns()
+                os.utime(draft, ns=(now, now))  # by the clock of the files two can come at the same time
                 draft.replace(file)
                 return True
         return False
@@ -384,11 +389,11 @@ def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
     waits = waits or event in agent.deaf or event == _END or event == _MESSAGE and bool(decision)
     if event == _AFTER and agent.only:
         output = payload.get("tool_response")
-        waits = waits or payload.get("tool_name") not in agent.only or not isinstance(output, str) or len(output) >= _CUT
+        whole = isinstance(output, str) and len(output.encode("utf-16-le", "surrogatepass")) < 2 * _CUT
+        waits = waits or payload.get("tool_name") not in agent.only or not whole
     context = [text for text in context if text]
     if waits:
-        if context and not owed.owe(new := "\n\n".join(context)):
-            unkept.append(new)
+        unkept += [text for text in context if not owed.owe(text)]
         context = []
     new = "\n\n".join(context)
     if not waits and not aside:

@@ -167,6 +167,7 @@ class _Project:
     place: Path  # its folder, or its settings file
     below: bool = False  # found below the session's folder
     above: bool = False  # it is the session's folder, so settings above that count for it too
+    strange: bool = False  # nobody has said that its settings may name a command that runs
     share: int = 1  # how many projects there are
     aside: bool = False  # the message is about others, so this one's prompts wait until the agent works here
     here: bool = False  # the agent has just worked in it
@@ -221,12 +222,13 @@ class _Project:
         self.deny = config.unavailable == "deny"
         if config.verifier and (self.had or self.deny):
             self.had = config.unavailable  # also if nobody approved it, so that what it closed stays closed without it
-        if self.below and config.verifier and not trusted(self.place):
-            folder = self.place.parent
-            self.note = f"Not verified: the verifier of {self.name} is a command that nobody approved for {folder}."
-            real = self.place.resolve()  # a link does not approve what it leads to
+        whose = self.place if self.below else config.root
+        if self.strange and config.verifier and not trusted(whose):
+            name, folder = self.name if self.below else whose.name, whose.parent
+            self.note = f"Not verified: the verifier of {name} is a command that nobody approved for {folder}."
+            real = whose.resolve()  # a link does not approve what it leads to
             both = real.is_relative_to(folder.resolve())
-            which = "that folder, or to the one of " + self.name if both else real
+            which = f"that folder, or to the one of {name}" if both else real
             self.way = _aside(f"To run it, set {TRUST} to {which}.")
             if self.deny:
                 raise ConfigError(self.note)
@@ -351,6 +353,8 @@ class _Project:
         # What a subagent does in the background shows nothing about the message to the agent.
         if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop") and not payload.get("agent_id"):
             session.arrived()
+        if event == "Stop" and payload.get("never_heard"):
+            return Reply()  # as was said at the start
         if event == "PreToolUse":
             decision = session.before_action(tool, arguments)
         elif event == "PostToolUse":
@@ -413,6 +417,7 @@ def respond(payload: dict, settings: Path | None = None) -> Reply:
             place,
             below=not settings and place != folder,
             above=not settings and place == folder,
+            strange=not settings and (place != folder or not payload.get("trusted", True)),
             share=len(places),
             had=workspace.had.get(str(place), ""),
             lost=place in workspace.lost,

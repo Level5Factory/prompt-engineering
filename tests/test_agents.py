@@ -213,6 +213,7 @@ def record(*entries):
 @pytest.fixture
 def session(project, monkeypatch):
     main(["split", "handbook.md", "--max", "400", "--always", "Tone"])
+    monkeypatch.setenv("PROMPTENG_TRUST", str(project))
 
     class Session:
         def __init__(self, agent):
@@ -296,8 +297,8 @@ def test_a_message_that_is_held_back_brings_nothing_and_counts_for_nothing(every
 
 def test_the_end_of_a_turn_is_held_back_once(every):
     first, second = every("end", "rm -rf"), every("end", "rm -rf", again=True)
-    if every.agent.name == "agent-plugins":  # it does not say what the response was
-        assert not first.held and "did not tell its hooks" in every("message", "hello").model
+    if every.agent.name == "agent-plugins":  # it does not say what the response was, as was told at the start
+        assert not first.held and "Not verified" not in every("message", "hello").model
         return
     assert first.held and "the word is there" in first.reason and not second.held
     told = second.person + every.errors.getvalue() + every("message", "hello").model
@@ -313,6 +314,51 @@ def test_what_always_applies_comes_back_after_a_compaction(every):
     later = every("after", "ls").model
     assert (at_once + later).count('id="handbook/tone"') == 1 and "- handbook/branches: " in at_once + later
     assert 'id="handbook/tone"' not in every("message", "hello").model
+
+
+def test_prompts_come_once_also_when_the_agent_uses_no_tool(every):
+    assert 'id="handbook/tone"' in every("message", "hello").model
+    every("end", "Hello.")
+    assert 'id="handbook/tone"' not in every("message", "hello").model
+
+
+@pytest.mark.parametrize("unavailable", ["allow", "deny"])
+@pytest.mark.parametrize("above", [False, True])
+def test_a_verifier_runs_by_itself_only_where_the_agent_knows_that_the_person_trusts_the_folder(
+    every, project, monkeypatch, unavailable, above
+):
+    settings(project, unavailable=unavailable)
+    where = {"cwd": str(project)}
+    if above:
+        (project / "deeper").mkdir()
+        where = {"cwd": str(project / "deeper")}
+    monkeypatch.setenv("PROMPTENG_TRUST", str(project / "deeper"))
+    start = every("start", **where)
+    said = start.person + every.errors.getvalue()
+    heard = every("before", "rm -rf /", **where)
+    if AGENTS[every.agent.name].vouches:
+        assert heard.held and "the word is there" in heard.reason and "nobody approved" not in said
+        return
+    assert not (project / "event.json").exists()
+    assert f"verifier of project is a command that nobody approved for {project.parent}" in said
+    assert "set PROMPTENG_TRUST to that folder, or to the one of project" in said
+    assert bool(heard.held) == (unavailable == "deny")
+    monkeypatch.setenv("PROMPTENG_TRUST", str(project))
+    assert "the word is there" in every("before", "rm -rf /", **where).reason
+
+
+@pytest.mark.parametrize("trusted, runs", [(True, True), (False, False), ("yes", False), (None, False)])
+def test_an_adapter_can_say_that_the_person_trusts_the_folder(session, monkeypatch, trusted, runs):
+    plain = session(Plain)
+    monkeypatch.delenv("PROMPTENG_TRUST")
+    assert bool(plain("before", "rm -rf /", trusted=trusted).held) == runs
+
+
+def test_no_agent_that_nobody_knows_runs_the_verifier_of_a_stranger(session, monkeypatch):
+    this = session(ClaudeCode)
+    for name in ("PROMPTENG_TRUST", "CLAUDE_CODE_SESSION_ID"):
+        monkeypatch.delenv(name)
+    assert not this("before", "rm -rf /", trusted=True).held
 
 
 def test_an_event_that_nobody_asked_for_has_no_answer(every):
@@ -369,10 +415,12 @@ def test_the_person_hears_of_a_fault_that_a_subagent_met(every):
 
 @pytest.mark.parametrize("unavailable", ["allow", "deny"])
 @pytest.mark.parametrize("way", ["resume it", "PROMPTENG_TRUST"])
-def test_only_the_person_learns_how_to_go_on_without_the_verifier(every, project, unavailable, way):
+def test_only_the_person_learns_how_to_go_on_without_the_verifier(every, project, monkeypatch, unavailable, way):
     settings(project, unavailable=unavailable)
     where = {"cwd": str(project.parent)}
-    if way == "resume it":
+    if way == "PROMPTENG_TRUST":
+        monkeypatch.delenv(way)
+    else:
         where = {}
         every("start")
         settings(project, verifier=False, unavailable=unavailable)
@@ -447,9 +495,18 @@ def test_no_answer_after_an_action_gets_too_long_for_copilot(session):
     copilot("message", "hello")
     copilot("after", "ls")
     copilot.compact()
-    [rules] = owed()
-    assert len(rules) > 6000 and _Owed(SESSION).owe("y" * 4000)
-    assert [copilot("after", "ls").model for _ in range(2)] == [rules, "y" * 4000]
+    note, rules = sorted(owed(), key=len)
+    assert len(rules) > 6000 and "did not fit" in rules and _Owed(SESSION).owe("y" * 4000)
+    assert [copilot("after", "ls").model for _ in range(2)] == [f"{rules}\n\n{note}", "y" * 4000]
+
+
+def test_a_long_note_does_not_hold_up_what_always_applies(session, monkeypatch):
+    rules = "p" * 8000
+    monkeypatch.setattr("prompteng.agents.respond", lambda *_: Reply(context=rules, notice="n" * 2500))
+    copilot = session(Copilot)
+    copilot.compact()
+    monkeypatch.setattr("prompteng.agents.respond", lambda *_: Reply())
+    assert [copilot("after", "ls").model for _ in range(2)] == [rules, "Tell the person: " + "n" * 2500]
 
 
 def test_what_is_new_leaves_no_answer_too_long_either(session, monkeypatch):
@@ -586,12 +643,20 @@ def test_kimi_code_gets_no_output_that_its_tool_did_not_write(session, fields):
     assert "the word is there" in kimi("message", "hello").model
 
 
-@pytest.mark.parametrize("tool, output", [("Bash", "x" * 2000), ("ReadMediaFile", "a picture")])
+@pytest.mark.parametrize("tool, output", [("Bash", "x" * 2000), ("Bash", "🎉" * 1000), ("ReadMediaFile", "a picture")])
 def test_kimi_code_loses_no_output_that_its_hook_did_not_see_whole(session, tool, output):
     kimi = session(Kimi)
     fields = {"tool_name": tool, "tool_input": {"command": "rm -rf"}, "tool_output": output, "agent_id": "main"}
     assert kimi.hook("PostToolUse", **fields) == {}
     assert "the word is there" in kimi("message", "hello").model
+
+
+def test_the_agent_of_kimi_code_is_no_subagent_after_a_compaction_either(session, project):
+    kimi = session(Kimi)
+    kimi("start")
+    settings(project, verifier=False)
+    kimi.hook("PostCompact", agent_id="main")
+    assert kimi("after", "ls").model.count("is gone") == 1
 
 
 def test_what_waits_is_not_given_to_a_subagent(session):
@@ -659,6 +724,25 @@ def test_a_response_that_copilot_has_not_written_down_is_not_verified(session, m
     assert not Path("event.json").exists()
     told = reply.get("reason", "") if unavailable == "deny" else copilot("message", "hello").model
     assert "Not verified" in told
+
+
+def test_a_response_of_the_turn_before_is_not_taken_for_the_new_one(session, monkeypatch):
+    monkeypatch.setattr("prompteng.agents._WRITES", 0.01)
+    copilot = session(Copilot)
+    before = ("hook.start", {"hookType": "agentStop", "input": {"timestamp": HOOK[1]["input"]["timestamp"] - 5000}})
+    record(("user.message", {}), ("assistant.message", {"content": "fine"}), before)
+    copilot.hook("Stop", transcript_path=RECORD, timestamp=WHEN)
+    assert not Path("event.json").exists()
+
+
+def test_the_hook_waits_until_copilot_has_written_down_the_response(session, monkeypatch):
+    copilot = session(Copilot)
+    record(("user.message", {}), ("assistant.message", {"content": "rm -rf"}))
+    monkeypatch.setattr(
+        "prompteng.agents.time.sleep",
+        lambda _: record(("user.message", {}), ("assistant.message", {"content": "rm -rf"}), HOOK),
+    )
+    assert copilot.hook("Stop", transcript_path=RECORD, timestamp=WHEN)["decision"] == "block"
 
 
 def test_what_copilot_wrote_down_is_verified(session):

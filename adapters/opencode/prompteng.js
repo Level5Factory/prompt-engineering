@@ -11,6 +11,8 @@ export const Prompteng = async ({ client, directory }) => {
   const starts = new Map() // what the start of a session said, until a message brings it
   const rounds = new Map() // sessions that go on because the end of their turn was held back, with the reason
   const checked = new Map() // the last response of each session that was checked
+  const faults = new Map() // that the person may not have seen, for the model to tell with what it gets next
+  const told = new Map() // the last one that it got in this turn
   const choice = new Map() // the agent and the model that the person chose for the last message
 
   const say = (message) =>
@@ -21,15 +23,22 @@ export const Prompteng = async ({ client, directory }) => {
     const parent = parents.get(session)
     const payload = { hook_event_name: event, session_id: parent || session, cwd: directory, ...fields }
     if (parent) payload.agent_id = session
-    try {
-      const reply = await run(payload, directory)
-      if (reply.notice) say(reply.notice)
-      return reply
-    } catch (error) {
-      const fault = `prompteng failed, so this step has no prompts and is not verified: ${error.message}`
-      say(fault)
-      return event === "UserPromptSubmit" ? { context: `Tell the person: ${fault}` } : {} // for where nobody sees that
+    if (event === "UserPromptSubmit") told.delete(session)
+    const reply = await run(payload, directory).catch((error) => {
+      const notice = `prompteng failed, so this step has no prompts and is not verified: ${error.message}`
+      if (told.get(parent || session) !== notice) faults.set(parent || session, notice)
+      return { notice }
+    })
+    if (reply.notice) say(reply.notice)
+    if (!parent && !reply.decision && ["UserPromptSubmit", "PostToolUse"].includes(event)) {
+      const fault = faults.get(session)
+      if (fault) {
+        reply.context = [`Tell the person: ${fault}`, reply.context].filter(Boolean).join("\n\n")
+        told.set(session, fault)
+        faults.delete(session)
+      }
     }
+    return reply
   }
 
   const parentOf = async (session) => {

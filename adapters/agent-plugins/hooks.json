@@ -4,6 +4,7 @@
     "SessionStart": [{ "command": "prompteng", "args": ["hook", "--agent", "agent-plugins"] }],
     "UserPromptSubmit": [{ "command": "prompteng", "args": ["hook", "--agent", "agent-plugins"] }],
     "PreToolUse": [{ "command": "prompteng", "args": ["hook", "--agent", "agent-plugins"] }],
-    "PostToolUse": [{ "command": "prompteng", "args": ["hook", "--agent", "agent-plugins"] }]
+    "PostToolUse": [{ "command": "prompteng", "args": ["hook", "--agent", "agent-plugins"] }],
+    "Stop": [{ "command": "prompteng", "args": ["hook", "--agent", "agent-plugins"] }]
   }
 }

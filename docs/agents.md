@@ -27,6 +27,7 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 | Tried with version | 2.1.358 | 0.180.0 | 1.0.129 | 0.32.0 | 2.11.1 | 0.74.1 | 1.19.6, 7.11.3 | 1.1, in Copilot CLI and Qwen Code |
 | The list of prompts at the start | yes | yes | yes | yes | yes | yes [^1] | with the first message | yes |
 | The prompts for each message | yes | yes | yes | yes | yes | yes | yes | yes |
+| [The project's verifier runs](#which-verifiers-run) | at once | once you approve it | at once | once you approve it | once you approve it | at once | once you approve it | once you approve it |
 | A denied message is held back | yes | yes | yes | yes | yes | yes | yes | yes |
 | A denied action is held back | yes | yes | yes | yes | yes | yes [^1] | yes | yes |
 | An action that needs you | you are asked [^9] | held back | you are asked [^9] | you are asked [^9] | held back | held back | held back | held back |
@@ -47,9 +48,26 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 
 "With the next step" means with the output of the next tool or with your next message, whichever comes first. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. "Both" means that its terminal shows them, and that the agent is asked too, because it can also run where nothing shows them, such as in an editor. It is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
 
+One note is left out in Copilot CLI, Qwen Code, Kimi Code and open plugins, since it would come in every session: that a project has no verifier. The others show it when a session starts.
+
 We ran each of these programs with prompts and a verifier, on Linux and with a stand-in for the model. That shows what each program passes on, and not how well a model follows it. They change often, so a later version can behave differently. If yours does, [open an issue](https://github.com/Level5Factory/prompt-engineering/issues/new/choose).
 
 A verifier gets the names of the tools as the agent has them. The shell is `Bash` in Claude Code, Codex, Copilot CLI and Kimi Code, `run_shell_command` in Qwen Code and Gemini CLI, and `bash` in OpenCode and Kilo Code. So a rule about the shell needs each name that your agents use.
+
+## Which verifiers run
+
+A repository's `prompteng.toml` can name [a verifier](verifier.md), which is a command that runs with your rights. So nobody else's should run before you agree to it:
+
+- Claude Code, Copilot CLI and Gemini CLI run no hook in a folder until you have said that you trust it. There the verifier of that folder runs at once. In a run with `-p`, Claude Code and Copilot CLI don't ask, so start one only in a folder that you trust.
+- Codex, Qwen Code, Kimi Code, OpenCode and Kilo Code run your hooks in any folder. There, and with an open plugin, a verifier waits for your approval. Name the folders with the projects that you trust in the variable `PROMPTENG_TRUST`, separated by `:`, where you start the agent:
+
+  ```sh
+  export PROMPTENG_TRUST="$HOME/work"
+  ```
+
+Until then the steps go on without a check, or are held back if the project says [`unavailable = "deny"`](settings.md#when-the-verifier-gives-no-answer). You are told which it is. The prompts of a repository reach the agent in any case, as its `AGENTS.md` does.
+
+Over MCP and from a shell, the verifier of the folder runs as soon as it is asked.
 
 ## Codex
 
