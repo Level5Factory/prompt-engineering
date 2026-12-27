@@ -1,6 +1,13 @@
 # Have each step checked
 
-A verifier is a command of your choice that looks at what the agent does. prompteng asks it before each response, before and after each action, and after the response, and holds back what it denies. prompteng itself judges nothing: without a verifier every result says that it was not verified.
+A verifier is a command of your choice that looks at what the agent does. prompteng asks it before each response, before and after each action, and after the response. prompteng itself judges nothing: without a verifier every result says that it was not verified.
+
+What a `deny` does depends on where your agent runs:
+
+- **In Claude Code**, with [the plugin](connect.md#claude-code), every step is checked without anybody asking. A message or an action that the verifier denies is held back. A response goes back to the agent once. An action that is denied only after it has run can't be undone, so the agent is told.
+- **Over MCP and from a shell** your agent or a script has to ask, and to heed the answer. Nothing forces it to.
+
+**When the verifier gives no answer, the step goes on**, and you are told that it was not verified. To have it denied instead, set [`unavailable = "deny"`](settings.md#when-the-verifier-gives-no-answer). A step for which you have set up no check goes on in any case. So a verifier catches slips, but for something that must never happen, take the permission away.
 
 You name the command in [`prompteng.toml`](settings.md). It is run once per check. It reads one JSON event from standard input and writes one JSON decision to standard output, in the form of [agent-verifier's harness protocol](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PROTOCOL.md). So agent-verifier answers it, or a command of your own.
 
@@ -38,7 +45,7 @@ You name the command in [`prompteng.toml`](settings.md). It is run once per chec
 
    Words that not everybody may see stay out of the repository: put them into a file elsewhere, one on each line, and name it in the variable `AGENT_VERIFIER_DISCLOSURE`. Then leave `required = false` out, so that a missing file is told and not taken for a list without words.
 
-**What is checked then.** Only the steps that have a suite, and only by packs that read such a step. Of the packs that come with agent-verifier, `disclosure`, `readings`, `records` and `test-reports` read messages and responses, and of these only `disclosure` reads an action. For any other rule about actions, [write a pack](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PACKS.md) with a check for the surface `tool`. A step without a suite goes on and counts as not verified. In Claude Code you are told so with the first step of each kind in a session, and not again. With a suite that cannot judge the step you are told each time, and the `unavailable` setting applies. To see what is checked, run `prompteng verify` with a text or an action that has to be denied.
+**What is checked then.** Only the steps that have a suite, and only by packs that read such a step. Of [the packs that come with agent-verifier](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PACKS.md#3-the-packs-here), `disclosure`, `readings`, `records` and `test-reports` read messages and responses so far, and of these only `disclosure` reads an action. For any other rule about actions, [write a pack](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PACKS.md) with a check for the surface `tool`. A step without a suite goes on and counts as not verified. In Claude Code you are told so with the first step of each kind in a session, and not again. With a suite that cannot judge the step you are told each time, and the `unavailable` setting applies. To see what is checked, run `prompteng verify` with a text or an action that has to be denied.
 
 ## What it is asked
 

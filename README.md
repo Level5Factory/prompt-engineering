@@ -15,7 +15,7 @@ It can also ask a program of your choice to check each message, action and respo
 Something else fits better when
 
 - your file is short. Leave it whole: then cutting it up saves next to nothing.
-- something must never happen. A prompt only asks. Take the permission away, or have [each step checked](docs/verifier.md).
+- something must never happen. A prompt only asks, so take the permission away instead. A [check of each step](docs/verifier.md) can add to that, and doesn't replace it.
 
 What it saves is text that an agent reads. Whether the agent's work gets better too [is not known yet](docs/quality.md#what-we-still-only-assume).
 
@@ -57,7 +57,7 @@ Everything else in the handbook, such as the rules for refunds and for the datab
 
 1. **Split.** It breaks a Markdown file into small prompts at its headings and labels, without rewording or losing a line. You keep editing the file, and split it again.
 2. **Prepend.** It finds prompts by the words of the message, and by a [context](docs/context.md) if you define one, such as the stage of the work or the agent's role. An agent gets each prompt once, and not again with every message.
-3. **Verify.** If you name a [verifier](docs/verifier.md), it is asked before each response, before and after each action, and after the response.
+3. **Verify.** If you name a [verifier](docs/verifier.md), it is asked before each response, before and after each action, and after the response. In Claude Code that happens by itself. Elsewhere your agent or a script has to ask.
 
 There is no language model inside: the same message always brings the same prompts. Words miss a prompt that says the same thing in other words, so [mark what an agent must never miss](docs/prompts.md#when-a-prompt-is-chosen).
 

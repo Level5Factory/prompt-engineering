@@ -28,7 +28,7 @@ The plugin runs `python3`, which has to be 3.11 or later, and takes about 0.1 s 
 - An allowed action still goes through your usual permissions. The verifier can hold an action back, and never approves one for you.
 - A response that the verifier denies goes back to the agent once. If it is denied again, the turn ends and you see why.
 
-Without the plugin, put the events of [`hooks/hooks.json`](../hooks/hooks.json) in `.claude/settings.json`, with `prompteng hook` as the command. Use one of the two, or every prompt comes twice.
+Without the plugin, [install the command](#anything-else), and put the events of [`hooks/hooks.json`](../hooks/hooks.json) in `.claude/settings.json`, with `prompteng hook` as the command. Use one of the two, or every prompt comes twice.
 
 ## Any agent that speaks MCP
 
@@ -36,6 +36,6 @@ Without the plugin, put the events of [`hooks/hooks.json`](../hooks/hooks.json) 
 
 ## Anything else
 
-`prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and each prompt is given once and the verifier is told which were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
+Install the command where your agent or script finds it, with `pip install git+https://github.com/Level5Factory/prompt-engineering`. Then `prompteng prepend` and `prompteng verify` do the same from a shell. Give both the same `--session NAME`, and each prompt is given once and the verifier is told which were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
 
 If your program calls a model itself, [the guide to caching](caching.md) says where the cache can end.

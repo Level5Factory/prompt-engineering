@@ -84,7 +84,7 @@ If a [verifier](verifier.md) is to check each step too, name it in `prompteng.to
 
 To see that the plugin is on, start a session and ask the agent which prompts it was given a list of.
 
-A cloud session runs in the folder above its repositories. There the prompts come in by themselves, from the repositories that the work is about, but a repository's verifier needs [your approval](connect.md#claude-code). To approve those of all its repositories, set `PROMPTENG_TRUST` to that folder in the variables of the cloud environment. An agent there can tell you its path.
+A cloud session runs in the folder above its repositories. There the prompts come in by themselves, from the repositories that the work is about, but a repository's verifier needs [your approval](connect.md#claude-code). To approve those of all its repositories, set `PROMPTENG_TRUST` to that folder in the variables of the cloud environment. prompteng names it when it says that nobody approved a verifier.
 
 ## When a program wraps the messages
 
