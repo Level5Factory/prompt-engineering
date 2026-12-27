@@ -1,0 +1,13 @@
+# What a version is made of, for .github/workflows/release.yml.
+publish_at_once = [] # every version waits as a draft, and a person publishes it
+tag_format = "v{version}"
+
+[[line]]
+tag = "prompteng"
+title = "prompteng"
+paths = ["./"]
+unversioned = ["./"] # a change needs no new version: raise it when there should be a release
+version = "pyproject.toml"
+changelog = "CHANGELOG.md"
+setup = "python3 -m pip install -q build"
+package = "."
