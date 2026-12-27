@@ -35,6 +35,7 @@ _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
+_BEGAN = "SessionStart"  # what was told then need not come with the first message
 _NEVER_HEARD = "Not verified: this agent does not tell its hooks what it answers, so no response is checked."
 _GONE = "Not verified: the verifier that this session had for {} is gone, as its settings name none or are not there."
 _HOW_IT_ENDS = "Put them back, or end the session and resume it, to go on without."
@@ -285,6 +286,9 @@ class _Project:
         """Set the reply. A fault never leaves the others without theirs."""
         try:
             self.reply = self._respond(self._open(), room)
+            if self.event == "UserPromptSubmit" and self._open().first(_BEGAN) and not self.gone:
+                unsaid = self._unverified(self._open())  # as no start came that told it
+                self.reply |= Reply(notice=f"{self.reply.notice} {unsaid}".strip())
         except Exception as error:  # any fault at all, so that it reaches the person
             self._fail(error)
 
@@ -299,6 +303,12 @@ class _Project:
                 self.session.accept(self.chosen, sure=not message, message=message)
         except Exception as error:
             self._fail(error)
+
+    def _unverified(self, session: Session) -> str:
+        """What the person has to know from the start on: why nothing is verified, or no response."""
+        if session.config.verifier:
+            return _NEVER_HEARD if self.payload.get("never_heard") else ""
+        return self.whole_note
 
     def _unchecked(self) -> Reply:
         """That its verifier is gone, once a turn. What the agent does then needs no word of it at every step."""
@@ -321,9 +331,9 @@ class _Project:
             if payload.get("source") in ("startup", "clear"):
                 session.forget()  # after a resume the agent still has its prompts
             session.restart(self.anew)
+            session.first(_BEGAN)
             gap = missing(*session.config.libraries)
-            unheard = _NEVER_HEARD if payload.get("never_heard") else ""
-            again, notes = "", [gap, unheard if session.config.verifier else self.whole_note]
+            again, notes = "", [gap, self._unverified(session)]
             if payload.get("source") == "compact" and self.aside:
                 session.compacted()
                 self.chosen = session.catch_up()

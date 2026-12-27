@@ -16,9 +16,9 @@ prompteng is not tied to one company's agent or model. An agent that runs hooks 
 | [An agent that takes open plugins](#open-plugins) | A folder | `agent-plugins` |
 | Your own, or any other | [An adapter](adapters.md) | `plain` |
 
-The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Always give it there. Without it prompteng answers an agent that it doesn't recognise as if that were Claude Code, and one that expects another form may then go on with a step that was denied.
+The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Always give it there, and never the one of another agent unless [the guide to adapters](adapters.md#if-the-agent-has-hooks-of-its-own-form) says so. Without a name prompteng answers an agent that it doesn't recognise in the form of Claude Code, and one that expects another form may then go on with a step that was denied.
 
-Like the plugin for Claude Code, each of these does nothing in a project without prompts. Where the way needs the command `prompteng`, install it with `uv tool install git+https://github.com/Level5Factory/prompt-engineering` or [with pip](connect.md#anything-else).
+Like the plugin for Claude Code, each of these does nothing in a project without prompts. In all but Claude Code, a project's verifier waits until [you approve it](#which-verifiers-run). Where the way needs the command `prompteng`, install it with `uv tool install git+https://github.com/Level5Factory/prompt-engineering` or [with pip](connect.md#anything-else).
 
 ## What works where
 
@@ -27,7 +27,6 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 | Tried with version | 2.1.358 | 0.180.0 | 1.0.129 | 0.32.0 | 2.11.1 | 0.74.1 | 1.19.6, 7.11.3 | 1.1, in Copilot CLI and Qwen Code |
 | The list of prompts at the start | yes | yes | yes | yes | yes | yes [^1] | with the first message | yes |
 | The prompts for each message | yes | yes | yes | yes | yes | yes | yes | yes |
-| [The project's verifier runs](#which-verifiers-run) | at once | once you approve it | at once | once you approve it | once you approve it | at once | once you approve it | once you approve it |
 | A denied message is held back | yes | yes | yes | yes | yes | yes | yes | yes |
 | A denied action is held back | yes | yes | yes | yes | yes | yes [^1] | yes | yes |
 | An action that needs you | you are asked [^9] | held back | you are asked [^9] | you are asked [^9] | held back | held back | held back | held back |
@@ -46,7 +45,9 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 [^8]: Its terminal shows them at the end of a turn only.
 [^9]: Where nobody can answer, as in a run with `-p`, the action is held back.
 
-"With the next step" means with the output of the next tool or with your next message, whichever comes first. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. "Both" means that its terminal shows them, and that the agent is asked too, because it can also run where nothing shows them, such as in an editor. It is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
+Where an action that needs you is held back, it stays so even if you agree to it in the chat. Run it yourself, or change that rule of your verifier.
+
+"With the next step" means with the output of the next tool or with your next message, whichever comes first. What a subagent can't be told at once goes to the agent that started it. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. "Both" means that its terminal shows them, and that the agent is asked too, because it can also run where nothing shows them, such as in an editor. It is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
 
 One note is left out in Copilot CLI, Qwen Code, Kimi Code and open plugins, since it would come in every session: that a project has no verifier. The others show it when a session starts.
 
@@ -58,14 +59,16 @@ A verifier gets the names of the tools as the agent has them. The shell is `Bash
 
 A repository's `prompteng.toml` can name [a verifier](verifier.md), which is a command that runs with your rights. So nobody else's should run before you agree to it:
 
-- Claude Code, Copilot CLI and Gemini CLI run no hook in a folder until you have said that you trust it. There the verifier of that folder runs at once. In a run with `-p`, Claude Code and Copilot CLI don't ask, so start one only in a folder that you trust.
-- Codex, Qwen Code, Kimi Code, OpenCode and Kilo Code run your hooks in any folder. There, and with an open plugin, a verifier waits for your approval. Name the folders with the projects that you trust in the variable `PROMPTENG_TRUST`, separated by `:`, where you start the agent:
+- Claude Code asks whether you trust a folder before it runs any hook there. So the verifier of that folder runs at once. In a run with `-p` it doesn't ask, so start one only in a folder that you trust.
+- In every other agent a verifier waits for your approval. Some run your hooks in any folder, and others ask only in their terminal. Name the folders with the projects that you trust in the variable `PROMPTENG_TRUST`, separated by `:`, where you start the agent:
 
   ```sh
   export PROMPTENG_TRUST="$HOME/work"
   ```
 
 Until then the steps go on without a check, or are held back if the project says [`unavailable = "deny"`](settings.md#when-the-verifier-gives-no-answer). You are told which it is. The prompts of a repository reach the agent in any case, as its `AGENTS.md` does.
+
+Some agents, such as Qwen Code, also take variables from a project's `.env`, and `PROMPTENG_TRUST` can be one of them. Start such an agent only in folders that you trust.
 
 Over MCP and from a shell, the verifier of the folder runs as soon as it is asked.
 

@@ -296,6 +296,7 @@ def test_a_message_that_is_held_back_brings_nothing_and_counts_for_nothing(every
 
 
 def test_the_end_of_a_turn_is_held_back_once(every):
+    every("start")
     first, second = every("end", "rm -rf"), every("end", "rm -rf", again=True)
     if every.agent.name == "agent-plugins":  # it does not say what the response was, as was told at the start
         assert not first.held and "Not verified" not in every("message", "hello").model
@@ -324,9 +325,7 @@ def test_prompts_come_once_also_when_the_agent_uses_no_tool(every):
 
 @pytest.mark.parametrize("unavailable", ["allow", "deny"])
 @pytest.mark.parametrize("above", [False, True])
-def test_a_verifier_runs_by_itself_only_where_the_agent_knows_that_the_person_trusts_the_folder(
-    every, project, monkeypatch, unavailable, above
-):
+def test_a_verifier_runs_by_itself_only_in_claude_code(every, project, monkeypatch, unavailable, above):
     settings(project, unavailable=unavailable)
     where = {"cwd": str(project)}
     if above:
@@ -336,7 +335,7 @@ def test_a_verifier_runs_by_itself_only_where_the_agent_knows_that_the_person_tr
     start = every("start", **where)
     said = start.person + every.errors.getvalue()
     heard = every("before", "rm -rf /", **where)
-    if AGENTS[every.agent.name].vouches:
+    if every.agent.name == "claude-code":
         assert heard.held and "the word is there" in heard.reason and "nobody approved" not in said
         return
     assert not (project / "event.json").exists()
@@ -354,11 +353,39 @@ def test_an_adapter_can_say_that_the_person_trusts_the_folder(session, monkeypat
     assert bool(plain("before", "rm -rf /", trusted=trusted).held) == runs
 
 
-def test_no_agent_that_nobody_knows_runs_the_verifier_of_a_stranger(session, monkeypatch):
+@pytest.mark.parametrize("start", [False, True])
+@pytest.mark.parametrize("verifier", [False, True])
+def test_that_no_verifier_runs_is_told_once_also_without_a_start(every, project, monkeypatch, start, verifier):
+    settings(project, verifier=verifier)
+    monkeypatch.delenv("PROMPTENG_TRUST")
+    if start:
+        every("start")
+    said = []
+    for _ in range(2):
+        heard = every("message", "hello")
+        said.append("Not verified" in heard.model + heard.person + every.errors.getvalue())
+        every("end", "Hello.")
+    runs = verifier and every.agent.name == "claude-code"
+    assert said == [not (start or runs), False]
+
+
+@pytest.mark.parametrize(
+    "record, runs",
+    [
+        (f"/home/me/.claude/projects/-home-me-work/{SESSION}.jsonl", True),
+        (f"/home/me/.qwen/projects/-home-me-work/chats/{SESSION}.jsonl", False),
+        ("/home/me/.claude/projects/-home-me-work/another.jsonl", False),
+        ("", False),
+        (None, False),
+        (7, False),
+    ],
+)
+@pytest.mark.parametrize("named", ["", "around"])
+def test_only_what_is_known_to_be_claude_code_runs_the_verifier_of_a_stranger(session, monkeypatch, record, runs, named):
     this = session(ClaudeCode)
-    for name in ("PROMPTENG_TRUST", "CLAUDE_CODE_SESSION_ID"):
-        monkeypatch.delenv(name)
-    assert not this("before", "rm -rf /", trusted=True).held
+    monkeypatch.delenv("PROMPTENG_TRUST")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", named)  # an older version names none, or the one around it
+    assert bool(this("before", "rm -rf /", trusted=True, transcript_path=record).held) == runs
 
 
 def test_an_event_that_nobody_asked_for_has_no_answer(every):
@@ -376,7 +403,7 @@ def test_an_event_that_cannot_be_read_stops_nothing_and_is_told(every, monkeypat
     monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(b"[1, 2")))
     assert main(["hook", *every.agent.option]) == 0
     out, err = capsys.readouterr()
-    assert "deny" not in out and "prompteng failed" in out + err
+    assert "deny" not in out and "prompteng failed" in (out + err if AGENTS[every.agent.name].shows else out)
 
 
 def test_a_closed_state_folder_takes_no_decision_away_and_no_warning(every, project, monkeypatch):
@@ -664,6 +691,19 @@ def test_what_waits_is_not_given_to_a_subagent(session):
     gemini("before", "maybe")
     assert not gemini("after", "ls", agent_id="a7").model
     assert "the word is there" in gemini("after", "ls").model
+
+
+def test_the_agent_learns_that_what_waited_is_about_a_subagent(session):
+    kimi = session(Kimi)
+    kimi("after", "rm -rf", agent_id="a7", tool_response="x" * 3000)
+    assert "about what a subagent did with Bash: The verifier answered deny" in kimi("after", "ls").model
+    kimi("after", "rm -rf", tool_response="x" * 3000)
+    assert "a subagent" not in kimi("after", "ls").model
+
+
+def test_a_text_that_never_fits_holds_up_nothing(project):
+    assert _Owed(SESSION).owe("x" * 20_000) and _Owed(SESSION).owe("another")
+    assert [len(text) for text in _Owed(SESSION).pay(9_900) + _Owed(SESSION).pay(9_900)] == [9_900, 7]
 
 
 @pytest.mark.parametrize("agent", [Gemini, Kimi, Plain, OpenCode], ids=lambda each: each.name)

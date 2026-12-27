@@ -43,6 +43,7 @@ _MORE = 20_000  # what some were seen to take whole beside a message
 _SOME = 1200  # of a text that could not be kept, for the person
 _UNKEPT = "prompteng could not keep this for the agent, which was not told: {}"
 _PASS_ON = "Tell the person: "
+_ELSEWHERE = "This is about what a subagent did with {}: {}"
 _SEE = "What they can do is in prompteng's docs/settings.md, under 'When the verifier gives no answer'."
 _ALONE = "Only the person can allow this step, and they can't be asked here. Tell them what it is for and stop."
 
@@ -110,7 +111,7 @@ class Agent:
     everywhere: bool = True  # whether it can so wherever the agent runs, and not only in its terminal
     ends: bool = True  # whether it tells its hooks what the response was
     silent: bool = False  # whether it leaves the response out, or says null, when there was none
-    vouches: bool = False  # whether it runs no hook of the person's in a folder that they don't trust
+    vouches: bool = False  # whether it runs hooks only in a folder of which the person has said that they trust it
     keeps: bool = False  # whether the model gets both a tool's output and what a hook objects to in it
     deaf: tuple[str, ...] = ()  # the events at which a hook can't tell the model something
     only: tuple[str, ...] = ()  # the tools after which it can, if not after all of them
@@ -123,10 +124,10 @@ AGENTS = {
     "claude-code": Agent(_claude_code, silent=True, vouches=True, keeps=True),
     "codex": Agent(_claude_code, asks=False, everywhere=False, silent=True, session="CODEX_SESSION_ID"),
     "copilot": Agent(
-        _copilot, shows=(), vouches=True, room=_MORE, session="COPILOT_AGENT_SESSION_ID", compacts="PreCompact"
+        _copilot, shows=(), room=_MORE, session="COPILOT_AGENT_SESSION_ID", compacts="PreCompact"
     ),
     "gemini-cli": Agent(
-        _gemini, asks=False, everywhere=False, vouches=True, deaf=(_BEFORE,), room=_MORE, compacts="PreCompress"
+        _gemini, asks=False, everywhere=False, deaf=(_BEFORE,), room=_MORE, compacts="PreCompress"
     ),
     "kimi-code": Agent(
         _kimi,
@@ -147,10 +148,23 @@ AGENTS = {
 }
 
 
+def _is_claude_code(payload: dict) -> bool:
+    """Whether it names the session to its hooks, or as older versions do not, keeps its record where Claude Code does.
+
+    An agent that only took over its hooks can run them in any folder, so such a one must not pass for it.
+    """
+    session, record = payload.get("session_id"), Path(str(payload.get("transcript_path")))
+    if not session:
+        return False
+    return session == os.environ.get("CLAUDE_CODE_SESSION_ID") or (
+        record.name == f"{session}.jsonl" and record.parent.parent.name == "projects"
+    )
+
+
 def _whose(payload: dict) -> Agent:
     """The agent that runs this hook. Several take the plugin of Claude Code, and set variables of their own."""
     root, session = os.environ.get("PLUGIN_ROOT"), payload.get("session_id")
-    if session and session == os.environ.get("CLAUDE_CODE_SESSION_ID"):
+    if _is_claude_code(payload):
         name = "claude-code"
     elif os.environ.get("COPILOT_PLUGIN_ROOT"):
         name = "copilot"
@@ -279,7 +293,7 @@ class _Owed:
 
     def owe(self, text: str) -> bool:
         """Keep a text for the next event that can carry it. False if that is not possible."""
-        return self._write(text, "owed")
+        return self._write(clip(text, _ROOM), "owed")  # one that never fits would keep back all that come after it
 
     def pay(self, room: int, sure: bool = True) -> list[str]:
         """What is owed, as far as there is room for it. The rest stays owed.
@@ -392,6 +406,8 @@ def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
         whole = isinstance(output, str) and len(output.encode("utf-16-le", "surrogatepass")) < 2 * _CUT
         waits = waits or payload.get("tool_name") not in agent.only or not whole
     context = [text for text in context if text]
+    if waits and aside:  # the agent that is told it later knows nothing of that step
+        context = [_ELSEWHERE.format(payload.get("tool_name") or "a tool", text) for text in context]
     if waits:
         unkept += [text for text in context if not owed.owe(text)]
         context = []
@@ -421,7 +437,9 @@ def answer(text: str, settings: Path | None = None, name: str = "") -> dict:
     except Exception as error:
         reply = failed(error)
         print(reply.notice, file=sys.stderr)
-        return agent.form("", reply, {}) if agent.shows else {}
+        if not agent.shows:
+            reply = Reply(context=f"{_PASS_ON}{reply.notice}")
+        return agent.form("", reply, {})
     event = payload["hook_event_name"]
     if not event:
         return {}

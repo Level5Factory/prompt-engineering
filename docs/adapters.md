@@ -21,6 +21,8 @@ Each event has these three fields:
 
 A repository's `prompteng.toml` can name a verifier, which is a command. Say `"trusted": true` with each event if the person has said that this folder may run its commands, or if your program only ever works in folders of its own. Otherwise that command waits for [the person's approval](agents.md#which-verifiers-run).
 
+The first answer of a conversation, to its start or else to its first message, says in `notice` if that command waits, or if there is none.
+
 Two events are needed: `UserPromptSubmit`, and one that shows that the agent got it. That can be `Stop` or an event around an action. Without it the prompts for a message come again with the next one, since the last may never have arrived. Each event adds what the last column says:
 
 | Event | When | Its own fields | What it is for |
@@ -45,7 +47,7 @@ If you can't tell what the response was, leave `last_assistant_message` out or s
 
 A field that has nothing to say is not there. `context` stays under 10,000 characters. If the command ends with another code than 0 or can't be started, tell the person that this step has no prompts and was not verified, and go on.
 
-A verifier can stop your agent only if you heed `decision`. Without one every step is allowed, and `notice` says at the start that nothing is verified.
+A verifier can stop your agent only if you heed `decision`. Without one every step is allowed, and `notice` says once that nothing is verified.
 
 ## An example
 
@@ -101,7 +103,9 @@ The text for the model says how to fetch a prompt, as in `prompteng show ID --se
 
 ## If the agent has hooks of its own form
 
-You may not need a program in between. The names that Claude Code, Gemini CLI, Kimi Code and the open plugin format have for the events and their fields are understood in any case. What differs is the form of the answer. `--agent` chooses it: `claude-code`, `codex`, `copilot`, `gemini-cli`, `kimi-code`, `qwen-code`, `opencode`, `agent-plugins` or `plain`. An agent that took over the hooks of another one can use the other's name.
+You may not need a program in between. The names that Claude Code, Gemini CLI, Kimi Code and the open plugin format have for the events and their fields are understood in any case. What differs is the form of the answer. `--agent` chooses it: `codex`, `copilot`, `gemini-cli`, `kimi-code`, `qwen-code`, `opencode`, `agent-plugins` or `plain`. An agent that took over the hooks of one of these can use the other's name.
+
+For an agent that took over the hooks of Claude Code, leave `--agent` out. The name `claude-code` is for Claude Code alone, because it also says that the person was asked whether they trust the folder. With it [the project's verifier](agents.md#which-verifiers-run) runs at once.
 
 ## Add it here
 
