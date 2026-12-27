@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2a97f39756fe2394d02c3384f3a71a37abb0f6ff2d3590960e55e4cecaff4e14",
+  "pageVersion": "sha256:7a338949b4109d5d9adcd0c199ca08e22d6c2867af08304d79862f23647441d7",
   "claims": [
     {
       "id": "claim_5906f1d142014552ae30a90520328881",
@@ -27,8 +27,8 @@
       "statement": "Below the folder of the session, a verifier that nobody approved is not run. If the settings of its project deny what cannot be verified, that is an error.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L176-L184",
-          "version": "repo-lines-v1:sha256:5dc7d17d01702d7dc2082ef82539b26549f6568e05f5e38171491f52e2a4f463:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRjYTk5ZjVkOTVmOGJmNjE2M2MwMWU3NmY0MTIwNzVjMWJlNTAzMjJhMmYxZjk1ZTE0YWI4NTg3MmJjZmIzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDMxMjg4YTYzYjYyMTZkNzYwMzczOWI4NTcxOWM4YzQxODlkMDAwNDlkMTUzMmMxZTYwYWFiNWFhODA5MzhmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTM1ZWJlYzkzOTc0MjZjYTJiMzljZmVkODc0MGU1MjU0NjBkNWNmYzFmMTAyYmFlM2I5OGEwNGUzOTIxMmI1MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWNmY2YwMjk1NmJlNDliZWFjZTU0NDg5OTVhZmMwMDE4Y2U1ZWRiZTNlYjM1OTk5NGRjN2Q1OWRlOWIzZWQ0MyJ9"
+          "resource": "repo://src/prompteng/claude_code.py#L197-L205",
+          "version": "repo-lines-v1:sha256:bb1cb15e57f1e2e8839c1c88d834aade906632be3357fe1d3d93614bb0c6a07c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRjYTk5ZjVkOTVmOGJmNjE2M2MwMWU3NmY0MTIwNzVjMWJlNTAzMjJhMmYxZjk1ZTE0YWI4NTg3MmJjZmIzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDMxMjg4YTYzYjYyMTZkNzYwMzczOWI4NTcxOWM4YzQxODlkMDAwNDlkMTUzMmMxZTYwYWFiNWFhODA5MzhmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmE3YjJhMjYyZWFlYWJlNjJiYTVjZjI1MDg0ODNiNzUyYmIxYjdjZWU2NjcwNTk3NWU0OTMzMDE1NzY5MzVkNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWNmY2YwMjk1NmJlNDliZWFjZTU0NDg5OTVhZmMwMDE4Y2U1ZWRiZTNlYjM1OTk5NGRjN2Q1OWRlOWIzZWQ0MyJ9"
         }
       ]
     },
@@ -37,7 +37,7 @@
       "statement": "A message is about the projects that it names, or else about those that the agent works in. If neither is known, it is about all of them.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L334-L342",
+          "resource": "repo://src/prompteng/claude_code.py#L356-L364",
           "version": "repo-lines-v1:sha256:403981f3ab664c1eac3b94b06c30098bfb871aa55385ead1b0c152a1255f33e8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzUxMmJjY2M4ZGYxNDg3NmI0ZjRmODE0MWIzODU0NTljOWQyZWVlNWNlMzU5MjIwNjYzN2QxNjkxYmY0ZTRjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDUxY2M0Yzk0MDBlMWZhM2QxMDU0YmQ2NDgyN2NlZjI1NzI0MDdlZGY5NGExOWI2YTBkMGU0YTQxY2QwODc5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ2ZWUzYTUzZDAwYTFjZTk5MjcyZTQ2OWQ1YzA0ZDM3NDE2Njc2ZjNiY2FhY2JkY2ViMWE5NTM0NDQ1NzMzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWY0ZGQxNmI1YzczZGFhZDhjYjVkMTFmYjMzZDc5NzY3ZTIwNjZiMjJmMTIyOWM0ODg2MzNlM2RiNmUyYWVjOSJ9"
         }
       ]
@@ -57,7 +57,7 @@
       "statement": "A project that a message is not about changes its context at once and notes the prompts that the message brought in, without putting them in force.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L388-L401",
+          "resource": "repo://src/prompteng/session.py#L394-L407",
           "version": "repo-lines-v1:sha256:fbb6a4852d294bcff54f0fc9385684b0fcfe4abfbe6b3380035f448b05edff5c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZmI1MDczNTJjMTU0MDllZDU4ZjU4Y2JlMTJjYjFiOTZkYjc4MjM5YTk0MmRkMmQyYzYzODBmOTdlM2YzYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4N2E0ODdjMTQyM2VhMjg0NjQ3OTNkYzk4NDYwN2UwZGMwOTRmNWNlMDMzMWViMGVlOTU1ZmNjNjJkMzg4MmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZWZjY2IzM2VmZjZjYWY4NmI5MWYxYjE5MWI0ZmM5ZTZhMTdiNWU0MjA0MzJkOTQwMmNhZjQzNmZlYmE5MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwYmNmNzZlMWY0MjQyZTcwZDNlOGVmZDIyNTY2NDk1MTk5OWEyYWFmNTEzZTMwNjUyYmFmMTMyODBmYmRmMWIifQ"
         }
       ]
@@ -67,7 +67,7 @@
       "statement": "If several hooks could give what waits, the first claim in the file of the session holds, for a limited time.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L407-L421",
+          "resource": "repo://src/prompteng/session.py#L413-L427",
           "version": "repo-lines-v1:sha256:09136896c0a2dabaa8541de1eba57c6fbc758bed710885ef587e64bae3597fc6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhN2Y1ZDBhOThlYmRkMWNjYjgwMzE0NmYyNzBmMjY3NjgyMWFlNDdhMWFiOTJiZTQwNjVkYmEyYWM2NjdmZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmODZkOGNiNjE4YWZhM2UzYTc1MmNmY2FiMDlhMmQ0ZGMzN2M5M2UxMjZjYzdhYzJmMmE0MGEzNTg1ODBiZTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhYTMwYjE1MjhlZWMyN2JkZGVkMzA3NzdlOWFhMjA4MDRlMmZmNmQ1MzBiYTRkY2E3NGQ2ZTc3MGFjODcwNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhMjQ5OWM2ODkwNTMxNzliNjdhMmYyYjZkYzk5ZjBjYjA4ZWI0ZTg5YTUwMDk1NGQxODVmNzBiYjE3NWVlYzkifQ"
         }
       ]
@@ -77,7 +77,7 @@
       "statement": "Of several answers about an action the strictest holds.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L426-L429",
+          "resource": "repo://src/prompteng/claude_code.py#L448-L451",
           "version": "repo-lines-v1:sha256:b69d2ff7d9186f3e3ec44d59f4262556e3027a6dac9479526b53bc71e2e425fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDNhZmU4N2Q5YTI0ZWI3YmY0MTdhYTg4ZDk1YjEyYjA0YjAyOWM0YmU2MGZlMjgyMzZlZGU3OWIzODBlYTg2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY1Y2RhOWQ0M2E0ZGFjM2U2NWQxM2M2Y2IxMjYyMTlkMGI3M2MxMTAzOTNmOGI3MWNlZGFhYWFmMTYwYTAzOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWMwOTVlYzE2NWY5ZjE0NTY1NDBhMWQxZmZmZGU1NDU2MDE0YzdlZGQ4Zjg0NWFiYWIwMDk5NGI0NDA0ZDFjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDU0YTc0MDJjZGNmNGYxNTJhYzMzM2JkN2MxOGMyZDExOGVhNTk3YTJlZTM1Y2Q1NzI2MzcyMjY3MzhhZGVjOSJ9"
         }
       ]
@@ -99,6 +99,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T01:21:39.294Z"
+    "at": "2026-12-27T13:41:48.379Z"
   }
 }

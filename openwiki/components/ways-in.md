@@ -11,7 +11,7 @@ links:
     to: concepts-several-projects
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T01:21:39.294Z
+    at: 2026-12-27T13:46:18.504Z
 sources:
   - id: openwiki-source-59054acd3a7eb26a27ec7487
     resource: repo://hooks/hooks.json
@@ -65,9 +65,11 @@ An error in the hook is shown to the person, and the agent goes on. What the ver
 Two more cases are treated in the same way:
 
 - **`prompteng.toml` has a mistake.** If it said `unavailable = "deny"` when it could last be read in this session, that still holds. Otherwise `config.py` looks in its plain text for a line that sets something to `deny`, or that gives `unavailable` another value than `allow`. So a slip does not turn `deny` into `allow`.
-- **The verifier goes missing**, for example because another branch has no `prompteng.toml`. `Workspace` keeps which projects had one in this session, and with which `unavailable`. That goes for a verifier that nobody approved too, if its settings say `"deny"`. With `"deny"` every step is held back. With `"allow"` the person is told with each message and at the end of each turn, and the agent is asked to pass it on. Both end when the settings are back, or when the session is ended and resumed, which is told then. A `/clear` ends them too, but nobody is told that there was a verifier, which is a known fault.
+- **The verifier goes missing**, for example because another branch has no `prompteng.toml`. `Workspace` keeps which projects had one in this session, and with which `unavailable`. That goes for a verifier that nobody approved too, if its settings say `"deny"`. With `"deny"` every step is held back. With `"allow"` the person is told with each message and at the end of each turn, and the agent is asked to pass it on. Both end when the settings are back, or when the session is ended and resumed, which is told then. A `/clear` ends them too, but nobody is told that there was a verifier, which is a known fault. Claude Code gives a cleared session another name, so the hook cannot tell which session it was before.
 
 Above several projects, a verifier that nobody approved is [a third case](../concepts/several-projects.md#whose-verifier-runs).
+
+**Who is told what.** When the verifier is gone or not approved and a step is held back for that, the agent and the person both learn why. Only of a blocked message the agent hears nothing, because Claude Code shows its reason to the person alone. How to go on without the checks, or how to approve them, is kept apart from that in `way`, and only the person gets it: in `systemMessage`, or in the reason of the blocked message. The agent is told to stop and to say why. An agent that is told a way around a refusal may take it, so keep it that way in a new text.
 
 In these cases `unavailable = "deny"` does not hold. They are known faults:
 
@@ -89,7 +91,7 @@ One process can serve an agent and its subagents, each under its own name in `ag
 
 The process cannot see when a new conversation begins. So every call gives the texts again, unless the agent says with `kept` that it still has them. `prepend_prompts` returns the prompts without the message, because the agent has that already, and leaves out every other field that is empty.
 
-`start` begins the session anew. A context name that the settings do not have is refused before that, so that such a slip forgets nothing. An unknown prompt id is refused only after it, so this slip does forget the session, which is a known fault. The agent is told why. `_telling` makes a `ToolError` of the errors that this tool raises itself and of those of a file that cannot be read, because the SDK hides the text of any other error. So a new tool needs `@_telling` too.
+`start` begins the session anew. A context name that the settings do not have and an unknown prompt id are refused before that, so that such a slip forgets nothing. The agent is told why. `_telling` makes a `ToolError` of the errors that this tool raises itself and of those of a file that cannot be read, because the SDK hides the text of any other error. So a new tool needs `@_telling` too.
 
 ## The command line
 
@@ -97,7 +99,7 @@ It ends with 0 if all is well, with 1 for `ask` or `deny` and for prompts that a
 
 `show -c` with `--session` moves an agent to another stage or role between two messages. It prints what applies there, with what still waits from an earlier message, and asks no verifier. `show ID` with `--session` puts that prompt in force.
 
-`prepend --start` begins the session anew. As over MCP, an unknown prompt id is refused only after that, which is the same known fault.
+`prepend --start` begins the session anew. As over MCP, an unknown context name or prompt id is refused before that.
 
 `show --here` means the session of Claude Code that the command runs in. Claude Code gives the name of it to each command in `CLAUDE_CODE_SESSION_ID`, and without that `--here` is refused. The hook writes `--here` into the texts for the agent when it finds the same name there as in the event. So these texts are the same in every session, and a model can read them from its cache.
 

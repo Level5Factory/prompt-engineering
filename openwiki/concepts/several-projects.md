@@ -11,7 +11,7 @@ links:
     to: concepts-sessions-and-checks
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T01:21:39.294Z
+    at: 2026-12-27T13:41:48.379Z
 sources:
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py

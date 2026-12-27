@@ -6,7 +6,7 @@ description: Where split cuts a file, what it leaves out, how titles and ids com
 tags: [split, library]
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T01:21:39.294Z
+    at: 2026-12-27T13:41:48.379Z
 sources:
   - id: openwiki-source-fc592d0a73fc791f08d87038
     resource: repo://src/prompteng/cli.py
@@ -130,7 +130,7 @@ The split also looks for its prompts in the other folders of the library, as som
 
 - If the file is of this source, the source has a section for its id and still has its text, and no other file has that id, the split moves it back.
 - If its text is another one, or if the file is of another source, the split is refused, also with `--force`, as long as this source has a section for its id. The file may come from a shared repository, whose source can have the same name.
-- If the source has no section for its id, the split leaves the file. The command mentions it if it is of this source and its id begins with the name of the split. But if such an id is in a file of another source that is still there, the split is refused without `--force`, as for two sources with the same file name.
+- If the source has no section for its id, the split leaves the file. The command mentions it if it is of this source and its id begins with the name of the split. If it is of another source that is still there, and its id begins with the name of the split, the command refuses without `--force`, as for two sources with the same file name. It does so in `_split_one`, before `plan` looks at the files.
 - If two files have the same id, and the source has a section for it, the split is refused, also if one of them is from another source. If both are files of this split in its own folder, it is refused even without such a section.
 
 It knows its prompts by the path of the source in them. So if the source was moved as well, it takes the prompts in the other folder for those of another source, and is refused if the new source has a section for the id of one.
