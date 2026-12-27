@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2c6215162cc9159a9691bb104cf29a68774d5333a1be2ecdbe6b91cb9b4021c2",
+  "pageVersion": "sha256:2b31dafbd9a16e639c6a0b0d44006f15237b61e45b015dacd054050587502f36",
   "claims": [
     {
       "id": "claim_82666b184728419eac256aa38111d0e9",
@@ -97,8 +97,8 @@
       "statement": "Settings of a section replace those of the one above it name by name, and always stays once it is set above.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/context.py#L141-L148",
-          "version": "repo-lines-v1:sha256:1119b91cc2879c9f52f1983c7a14eb6b52b7ce2387cba314bb5d2c816697faff:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDFmZDA3Yzg4MDI3N2ZhYzNiY2NiNTg0N2MxYzEzZjYxMWU4NTQ0MjZlZDc4OWExYzExOGEzN2MwMjE5N2UwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2I3YzgxNDg0NTk2YjkzNjlkYThiY2IxYzdlZjEyZWI2ZmE2MjZjNzEyZTZmZGIzNzVjMmRlZTljNDQ0M2Q2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTM2MDlmYzE2NjQ3NmJlMWE2YWE1MTllMGJiNjZjMmY5OTM2ZDhkYzExMjk1MzdiYWIyZmJiMjk5YTgzNjBlZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjNkZjJhY2YwNmU4YzNmMDNjNzEzNWM2ZThhYzVhOWNhNTQzMmFiZTA2YTc0YWNhMGZkZDlhNTNhMDA4Zjk4NyJ9"
+          "resource": "repo://src/prompteng/context.py#L142-L150",
+          "version": "repo-lines-v1:sha256:9f6c35271f04ba7046c26c476ee07ab0ffdfecb6c364491447e4cdbe65327bc7:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDFmZDA3Yzg4MDI3N2ZhYzNiY2NiNTg0N2MxYzEzZjYxMWU4NTQ0MjZlZDc4OWExYzExOGEzN2MwMjE5N2UwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2I3YzgxNDg0NTk2YjkzNjlkYThiY2IxYzdlZjEyZWI2ZmE2MjZjNzEyZTZmZGIzNzVjMmRlZTljNDQ0M2Q2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2RkNmU5MmFkMWY5NWEyZTA5YWE3OTJmZjUzZWQ3NGQ2YWVkZDY1ZjNhNzhhNGMzNWE3NmIwM2ZlMzhkYTIxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjNkZjJhY2YwNmU4YzNmMDNjNzEzNWM2ZThhYzVhOWNhNTQzMmFiZTA2YTc0YWNhMGZkZDlhNTNhMDA4Zjk4NyJ9"
         }
       ]
     },
@@ -147,15 +147,19 @@
       "statement": "A file is meant as a prompt if one of its first three lines starts with +++ or with a field that every prompt has, also if it was saved as UTF-16. A folder belongs to prompteng if a file in it has two of its own fields.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/library.py#L110-L133",
+          "resource": "repo://src/prompteng/library.py#L114-L137",
           "version": "repo-lines-v1:sha256:a2072833889b147242d89bd9e3b1fc81a1ecc11d08b9288f524974e0c47ac119:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMDhlNWU1MGU1MjQxNzlmZjFiYjc4OTFhYjY4ZGJjMGY2ODFhZWQ3ZDExMGJjNGI3NGNjZjQ1YTI3YjE5OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZjNmMGQ3MzhmNmQ4ZjM1YjIyNDA5YjAwMTM4NDFkMzA3ZDIyZmNlZThiMzJmNWVmM2VjMmRiZmRmNjFhMjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMThlMmNmZjg0ZWExZDFkOTAxYzQ5OThmMjUxN2UwMzI1NGNmYTliMWY1YTBiNWQ0YjA0NGQ5MjllZTdlZDQifQ"
         }
       ]
     },
     {
       "id": "claim_b4617605260b4ea59b73a1bfe6ccd3e0",
-      "statement": "A prompt in another folder of the library, for whose id the source has a section, is moved back if it is of this source and the source has its text. Otherwise it stops the split, also if it is of another source, and so does a second file with that id. One of this source without such a section is only mentioned or passed over, and one of another source is passed over.",
+      "statement": "A prompt in another folder of the library, for whose id the source has a section, is moved back if it is of this source and the source has its text. Otherwise it stops the split, also if it is of another source, and so does a second file with that id. One without such a section is only mentioned or passed over. But if it is of another source that is still there, and its id begins with the name of the split, the command refuses before that, unless it is forced.",
       "evidence": [
+        {
+          "resource": "repo://src/prompteng/cli.py#L69-L73",
+          "version": "repo-lines-v1:sha256:952acdb493ef7cac8ba200e01476397441cbe318735c52626268e88911a0ad6e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQ2NjMxZGU1MzBlODFjYWIyYzM0MDIxNzAwODA0MzU3MTYxMmIzYzU5NjJkZTAxNGIyMGUwNDk0ZTBiOTRhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGQ2ZjdhNDE1NTkwNjdmMzAxZTU2NjZkY2QxMzQwM2E4MjE3N2ZmZDk5ODAwYzFjNTFjYzliMjdhZDI0YTc1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjBhMWVlYmNkOGI2NDM3YjVjNzcwOTQzMGQyODQ4NDA1OWIzZWE1ZTY3MDljNjA2ZTkxZGM4MTA1OTEzMDE0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODZlZjAxZWNjNTc0NGRmYzU2YWNmMGM2YmFmYzdkOWY3MjI4NDZkYjcwYWFlODViMmYxM2JiMzBkODU5OTU3ZSJ9"
+        },
         {
           "resource": "repo://src/prompteng/split.py#L508-L528",
           "version": "repo-lines-v1:sha256:981220a48964010c20c9e47626643df8a350ffd882646d950d55954462742794:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxZTcyZmZkMmViYTI2OWUxNzAxNmI1ZDVhOTRjYTg4MjdiOWUwZDUxMzBkYTlmYjFkZjQ1NDVmNjA1Mzk3M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjNDEyZTcyOTNkZTY3MDJlMTZlZjc1MDRlZDdmODQxODU3NGMxNzAxYzQ2MTk0N2E2OTU2N2RmMTJhZjM3ZmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4NGVlNWY5OTdmYWM5ODI4OWY3NzVjODlhZjUwYjkxNDZlNWI2ZDcxNGFlNTI4ZjEzOTFjMzg0NTIyYzQ0NTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyZGI3NTE0MzI1YTRmZjFmN2VhMjg5ZGU3ZGFhZTZmMzI3NjM5ODA1OWU4MmUwZGQwZmM1ZTYzYzk4MzhiNDAifQ"
@@ -193,6 +197,6 @@
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T01:21:39.294Z"
+    "at": "2026-12-27T13:41:48.379Z"
   }
 }

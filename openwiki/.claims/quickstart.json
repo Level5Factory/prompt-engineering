@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2b1de21d9b80bba64da8ab30d3f03efb66905ed7236a4efbe9f2133575bddf4f",
+  "pageVersion": "sha256:1d0268ca395fb2f476558453c19b11f442b84a0771af4708f56145d5a01dc7b0",
   "claims": [
     {
       "id": "claim_b9238f3be33c4431a38e324adc9e3d84",
       "statement": "A Session chooses the prompts for a message, asks the verifier about both, and puts the prompts in force unless the answer is deny.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L431-L443",
-          "version": "repo-lines-v1:sha256:4b39a84103d52183bf4d703d52d2918eb0fae6170b2b4ecb8e3de2b73bad0019:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZDJjOTliNzI1NGFlOWU1MDE2NDk4MDNiY2E3OWRkYjQxNThiY2I4NDlmOTY5YjlmNmI1MWZkMzU3ZTI3ZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTFkNTk0OTdjNTA5ZDU4YmFlMjkwNjk2OWRkN2YxNzE3NTU2NWRjZjkwNDM0M2I5MDljMDczNzMwZDBkY2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmNmFjOWM2MWIzMGMxMzZhNWYwYzg1MDY4NjAzNGZjYjYzODEzZDQ3Njc4MDA0YTM4ZGIwNjI3Y2MxZWNmMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkMDlkOTg0NzkyMGU1MTdmZTQ5YjFmMjY3N2RjYzU2ZTdjYzY2MDcyOGRjNzRlOTk4ODQzMzMyMGJjZTIwZjYifQ"
+          "resource": "repo://src/prompteng/session.py#L437-L460",
+          "version": "repo-lines-v1:sha256:82f6ceeded5222fed23c860ac097f204359e3fb210b7df37dd72e46c20708548:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZDJjOTliNzI1NGFlOWU1MDE2NDk4MDNiY2E3OWRkYjQxNThiY2I4NDlmOTY5YjlmNmI1MWZkMzU3ZTI3ZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTFkNTk0OTdjNTA5ZDU4YmFlMjkwNjk2OWRkN2YxNzE3NTU2NWRjZjkwNDM0M2I5MDljMDczNzMwZDBkY2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmNmFjOWM2MWIzMGMxMzZhNWYwYzg1MDY4NjAzNGZjYjYzODEzZDQ3Njc4MDA0YTM4ZGIwNjI3Y2MxZWNmMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkMDlkOTg0NzkyMGU1MTdmZTQ5YjFmMjY3N2RjYzU2ZTdjYzY2MDcyOGRjNzRlOTk4ODQzMzMyMGJjZTIwZjYifQ"
         }
       ]
     },
@@ -17,7 +17,7 @@
       "statement": "Without a verifier a step is allowed and counts as not verified.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L458-L459",
+          "resource": "repo://src/prompteng/session.py#L475-L476",
           "version": "repo-lines-v1:sha256:a1a3f6e59a5c41e22a9c425516955c1339e5a180570ca9892f7c2418511a72a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZiNDgxYTg3YWZkNzFkMjMzNDc5MTNlOWMyODhiNGVjYmE0ZjdiNGFmZmNlM2EwZjg2ZWQ3YmY3ZTQzZWRjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI5ZjIzNzIxMTI3Yjg5NDQwZGI2YTQzYTA3OWE5MDU2NWQ4MzRjM2UxMTgwY2RiOGQ2NWVkNDBmY2U2MmEyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGJmMzRmYmFmYzEyNzU2ODc1NDU5MjZjOGQ1YjAzODJjNmRiNWVhMDJkZTYwMjM4YTkxNTZjNTM0MmQzN2E4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGMxMzliNTZhMDU1NGY0N2Q5YjlmMWNhMDA1ZmRhMTVmOGEwYWQ5NTYxNjgzN2YzYjBiOTdlNjBiMmQ4YjA1YyJ9"
         }
       ]
@@ -27,14 +27,14 @@
       "statement": "Prompts that an agent names by id take the place of those that the words of the message would bring in.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/choose.py#L177-L183",
-          "version": "repo-lines-v1:sha256:2fc79d8f6ab68f5eb1e7c6fc2f287000c56eae9df0b5f8e7048b73f1c1294db4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I0MGQyMjZkZjdjYmM4Y2YwN2VlZGM5MzUxZjQzOTY2MTM2Y2NlNGY1YWEyMmZkMTVkMDNhOTk3NzVmN2Q1MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJmOWYwZjZjNWFiNTFjMjE1MWUxYTI1N2I3ODY0Zjk1Njk0Y2YzOTE4MDg2NjFiNGYxOTcyNzM5ZjY3YTA2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTU3ODgyZTY4Y2M5ZDVhMzk1YzEyNDE1NWI2ZTQxNjVkNzM3M2RkYzM0NDQ4M2VjNjQ5YmNhMTM3MjE1NWY4NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdjNTZhYjI3M2U3NTk4ZWZiNjQ0MDlmNzQ3OWYyNWY0NWM5NDY4N2VmY2FmNjEwNjgxYmM0N2M5ZWY1YzBlMiJ9"
+          "resource": "repo://src/prompteng/choose.py#L177-L181",
+          "version": "repo-lines-v1:sha256:248575838cf953c7992838ac204a0b3a5440eaf76bb00b79319d24a0d13d066c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I0MGQyMjZkZjdjYmM4Y2YwN2VlZGM5MzUxZjQzOTY2MTM2Y2NlNGY1YWEyMmZkMTVkMDNhOTk3NzVmN2Q1MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJmOWYwZjZjNWFiNTFjMjE1MWUxYTI1N2I3ODY0Zjk1Njk0Y2YzOTE4MDg2NjFiNGYxOTcyNzM5ZjY3YTA2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzBiNWEyZGJhZjM4ZmEyZjUzYzEzYmYzOGYyNTMyNzg3M2FhZDg5OTE5NjIxZWY1YTJkYmFjZTEzMzYwNWZlOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdjNTZhYjI3M2U3NTk4ZWZiNjQ0MDlmNzQ3OWYyNWY0NWM5NDY4N2VmY2FmNjEwNjgxYmM0N2M5ZWY1YzBlMiJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-22T21:57:32.462Z"
+    "at": "2026-12-27T13:41:48.379Z"
   }
 }

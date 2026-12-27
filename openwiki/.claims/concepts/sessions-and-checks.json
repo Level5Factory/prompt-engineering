@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:defb0f79867a6a4c56285f8bfcc653e79be3271febeb7dad7f42ee2b0c5b9b05",
+  "pageVersion": "sha256:30adbf7cb6c2c59edefd5284f5080fcb149b1c03ab0c103700f6f73cdb551039",
   "claims": [
     {
       "id": "claim_52c5d97fc4784f199e5d891c5931f5ce",
       "statement": "When the context changes, a prompt that is for one ends, unless nothing in the new context speaks against it.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L191-L202",
+          "resource": "repo://src/prompteng/session.py#L194-L205",
           "version": "repo-lines-v1:sha256:24cce1ae5f1ec05ea944f2f61d595dfa12dd9d6742c0eec26602fd259ace6f4f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3NDdiYmNiNjBiYWEwZTkwMzdkMTcwYzk5Y2E1MGI4YTVkOTEzOGZmNmI3NzE4ODU2M2Y1ZTkzNGZhZDUxYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiOGNkMjhiMWJhMDlhODg1ZGFhMmE1MTcxNGMyNDQ1MTBlMzc5MDhiYzBjZDY4YmY0Y2FiYmE5NDA4YTJiMTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwOGQ4ZDMzODUzMzY5MDM4MGViZjQ3MzllOTQ5OWE4OTFlZTAxOTRkMzFiY2Q2YjYyYjExMDc2ZGMyYTBlOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzZTlhODRjMzQ4MjIyOTIzY2ZmZTMyNDdlMTg3MGJjMmExMzk5YjYwZmMwOWQ3YTFjMjQyNGMzNTk4YTIyYzkifQ"
         }
       ]
@@ -17,7 +17,7 @@
       "statement": "For a message the verifier is told what would be in force if it goes through.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L347-L355",
+          "resource": "repo://src/prompteng/session.py#L351-L359",
           "version": "repo-lines-v1:sha256:7ba9d4e73cd7706dde0b97561d42682125682e2052e78a9a2d274d1c55c30261:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmY4ZjRlOTg3ZTAxOGFkZTBkNmZmMDQ3NGI1OGU5OTE3NDRmZjkwZDRmOWY0ZDNjZjVhMWRkMzRjMzA5ZjUyNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODMwZTVlOTFjN2VmM2E1OTQ4MGZjN2U4NmZlOWRlYTc5ZGZmZDc1MjJlNzE4YTg3OWFkMTc2MmRkNzk4M2RjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTAzMmI0NTdmODEyMjA2Mzg1ZTVhN2RlMjc1NmJkZmM1ZDBiMzc5NzQwMzYzZTYyOTYzYTA0ODA3MzQ5MTI3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTI3MzVkMmQwY2U5Yzk3YTYyMmQ1ZTNmMzUxNTY2ZTY0YjY2OWM5NGJiNmE3ZDc1OGU4ZTU1M2RkYzI2MzA5OSJ9"
         }
       ]
@@ -27,7 +27,7 @@
       "statement": "After a deny before_response puts nothing in force.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L437-L439",
+          "resource": "repo://src/prompteng/session.py#L454-L456",
           "version": "repo-lines-v1:sha256:5bef8596e8f4d73a9b5c0099f69df37aeb561d05c5b3ebf241b87a0b8fa93d2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWYyNDlhZjJmODU3ZDZmMDViNWEyMDNlOWI3OWU5MWQ4YjgyNTUxNzRmNzk1NzI0ZDZiNWUxODVkOTNiODU5MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjkwYzA4YzRiNTgzN2NlMDc4NGU3NTE1YjI4NzY4NDlkMDc3Y2Q0MDQ1ODk0MmEyZWM4YmUwZDE0YjI3ZDNmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGUzNjYzNzZhZjllODBmZWYwN2VhYjAyZDU4ZWY3NmRhYjM4ODU5ZDk3NGRkOTcxOTI2NzA5ZDE4MTk5OTIwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2Y4MDk2YjM2ZTdlNDVjNmUzYjk3NmUzYWNlMTFiNzlkM2U3ODJjODg4MGQ2N2NlY2EzYzFkNmIyZGUxNGU3ZSJ9"
         }
       ]
@@ -37,7 +37,7 @@
       "statement": "A text is given again after a number of messages, if it may not have reached the agent, and if the prompt has changed.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L225-L229",
+          "resource": "repo://src/prompteng/session.py#L228-L232",
           "version": "repo-lines-v1:sha256:42eb27d9dea7e1160918fe430f001401eba7eff10f721abdc447253619ddd61b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWNkYTQ1MTNhYTU2NDY1NzAwOTg5NTk1MDQwN2U5YmMyZDhmYmU2YmZmZWRjYmQ2Nzg0MzM0NmQ4ZDE5NmJiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTMwOGVkODNmZmNiMGUyYmRlNDE3NTg0MzRiOGE3ZmFhM2VkMDk3YjIwMTg5YTZmYzI2YTM0ZDJhYmRhY2M1YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTljOGFmNzE1MDNjNjYyZjY5ZWU1Nzc3Njk1NjhiOTRhNjRjMWEzNzJiNWY4NzliNjkxN2IzNDJiOGIwNmU2YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjczZDM2Y2RiMzUyZjRkY2FjZWFmNzNjZTNjMGZjNDU3M2Y2YzhmNzJhZTZlMmYxYmRkYzA3MDRmMDYwOTU3YyJ9"
         }
       ]
@@ -47,8 +47,8 @@
       "statement": "Over MCP a call without kept counts as one after a compaction, so every text is given again.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/mcp_server.py#L85-L86",
-          "version": "repo-lines-v1:sha256:09504bb3db9a542022648e231eddb55243a80f944993a4d176fe9759fbece0c0:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODE1OGY1MWE3MzMzZDI1OTczMTlmZDU5NTA1NjFiM2EwZjY1NDU4ZmY4ZTg1NTA0MTIxZWFhZjY4YTdkNTY4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U4MzY4NzgyOGQ0ZDBkOWE4ZmViNDA0NmQwNzcyM2QwYTVmOGU2ZDI2YmU0OTdlOWFmMWY3NzJhMWUxYjZiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZlOWU2MTQ0OTIzYjZjNTA4NjQ2MmVkOGRjYTVjN2JmMWM0ZjgyMWU0MGUxODYzZWExZWU4NzAyYjU0NWFhMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWQ2NTZkMmYzNGY1Zjc3ZjdiNTU4NjYzOGI0ZWZkYWI2YTVkZjVhMDk0ZjBkYTNkZjQ5Y2RlOWQxMmQ4Y2Q5ZiJ9"
+          "resource": "repo://src/prompteng/mcp_server.py#L83-L84",
+          "version": "repo-lines-v1:sha256:7155696bd9f810370b36d7d4f118683d38fa19b685872e822dadbdab2275a0ae:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTk5NTMxNmU2YjE3YTE0OWNjYjdjNzk1NjNiZTE3NWUyYjllNzI2MGNiNWY2ZjdhNGZiM2YzNTM1YzY0MjcxMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U4MzY4NzgyOGQ0ZDBkOWE4ZmViNDA0NmQwNzcyM2QwYTVmOGU2ZDI2YmU0OTdlOWFmMWY3NzJhMWUxYjZiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGZhMjY5NjM2OGQ1MDYzMjNmZjY4OTk0YzkwZjIxYTdiNGU0Y2I3Y2ViNzIzNzI0MzJlZjdlN2Q1Mzc4ODQ3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTBjMzJlYzI1NWJhNjE3MDIyOTI2NDBjZmE3MzU5MmU2ZmI1MTg5OGE4MGVjNGUyN2NiYmM5N2I4OGI2M2VkYSJ9"
         }
       ]
     },
@@ -57,8 +57,8 @@
       "statement": "Without sure, accept puts the prompts and the context in force at once, but notes the texts as unsure, and what the change put in or out of force as something to say again.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L357-L386",
-          "version": "repo-lines-v1:sha256:011468abe9ec6cd0e1ac849f5a10fd3c93eebaf40229c93d492f0ca75f038d2c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlZmNlMjk4OTUzNDQ5YTRiMmFhMjEzNTQ1ZDBjZjNmMDFiYmE2NGI2ZjRlY2JjNmY4M2MwZGI3MjhjNWFkZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2OWNjN2UwNzg1N2FiODI5MDM0NGExOTNiOTcxODhhZjVhZmUyYjE4ZDdlYTFmYjRlNDk2Y2VkMjBlM2MzMDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ0MjQ2NDY1OGIwOTU5ZWQyODgzZDc0NjhlNWIwZDI4MWQ0N2FiNmI3MWNjZGY2YjFkMjM4NzQzNzgwN2Y1MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3MTk5YTMyMDk5ODkyYzk1NGEyMGEyODIwZDk4YzNhYTViZTBjOWMyY2EwOGNkN2UxOWFjYWQwY2U4MjU5ZjUifQ"
+          "resource": "repo://src/prompteng/session.py#L361-L392",
+          "version": "repo-lines-v1:sha256:ab468ae6add032a7bc444de487979ffe6ab8e1b5ef8a1c79a23d3bf2cb5a5ddd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlZmNlMjk4OTUzNDQ5YTRiMmFhMjEzNTQ1ZDBjZjNmMDFiYmE2NGI2ZjRlY2JjNmY4M2MwZGI3MjhjNWFkZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2OWNjN2UwNzg1N2FiODI5MDM0NGExOTNiOTcxODhhZjVhZmUyYjE4ZDdlYTFmYjRlNDk2Y2VkMjBlM2MzMDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ0MjQ2NDY1OGIwOTU5ZWQyODgzZDc0NjhlNWIwZDI4MWQ0N2FiNmI3MWNjZGY2YjFkMjM4NzQzNzgwN2Y1MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3MTk5YTMyMDk5ODkyYzk1NGEyMGEyODIwZDk4YzNhYTViZTBjOWMyY2EwOGNkN2UxOWFjYWQwY2U4MjU5ZjUifQ"
         }
       ]
     },
@@ -67,7 +67,7 @@
       "statement": "A message through the hook counts as having reached the agent with its next action or response. What a subagent does is not counted.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L301-L303",
+          "resource": "repo://src/prompteng/claude_code.py#L323-L325",
           "version": "repo-lines-v1:sha256:d9e8d63ece446cef22f231d66a8b4904b5f57cfce75e51d39deb0787871d973a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWRiZDczZmM0NzkxNDQ3ZjM0ZWNkMDJlNTFiNDg5NmYzZDdlZDRlNjVmMDkxZGI0ZGY3M2ZlODIzYjZiMTlmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzcxYTE3ZDgxNTdjNTU2Mzg0ZTY5Y2E4MWZjZDk1YWU1NmVhMzc0MzNlN2MyNWVlODU0YWRkMTk4ZGU0Y2U0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzYxNDhiMTAxNTQ4MzY1MjRmZmY0YWNhYWYwNDI3NmJmMzMzZjliYzg0MzY1Y2ZiZWQzNzI4Mjc0NjNjMzcyMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODU0ZjY3ODUxMTA2M2NhMGU1MWY2OTBmMTE5YWU5YmIxMTc5YmQ5OWI3OGRkMTUwY2U2ZmJiMjU5MWFkZTE2YiJ9"
         }
       ]
@@ -87,8 +87,8 @@
       "statement": "Each process replays the lines of the file by their keys, and passes over a line with no known key.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L146-L182",
-          "version": "repo-lines-v1:sha256:7bdb3ab16f86091deb0ebe55b322526d87d85a07b5c4a1dc68c03660bafb0621:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExYmM4NmRiMWFlMDZiY2ZiNTNjOWNhODQyYmY3ODMwZTUyNGJjNzU1NmIxZGEzMWVhMmM0M2Y1ODZlNTg3NTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMTI0ZGYwN2NjNmQzYTBlZWFlMTkwMjUzZGMyNDU1OWNhMTZkNGExMDFkMGYzMTMyZmNiZWQwNzdlNmIyNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzM2Q5OWU3ODI3ZWE1YTg2MjA5YTlkY2U4NDUyOTZiMWZiOThjODZiM2E2M2U0NTk0NTQ2MzMyMzQxNTdiNTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhMTU5NmMxOTdhM2U3YWZlYzI5ZjJlZGY2NDI5ZDc1ZGIwOTQ5YjE2MDFhYTk1MTZkY2VjYTc3OWU4MzY4ZjkifQ"
+          "resource": "repo://src/prompteng/session.py#L148-L185",
+          "version": "repo-lines-v1:sha256:7fb70c2aeb48e4b731013ee49c3169cfa7bf1ee17fd9ba9410eebc469781d482:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExYmM4NmRiMWFlMDZiY2ZiNTNjOWNhODQyYmY3ODMwZTUyNGJjNzU1NmIxZGEzMWVhMmM0M2Y1ODZlNTg3NTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMTI0ZGYwN2NjNmQzYTBlZWFlMTkwMjUzZGMyNDU1OWNhMTZkNGExMDFkMGYzMTMyZmNiZWQwNzdlNmIyNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5MzJhN2I5MDc4NzVjMzMzNjU3NDA4MDkwYmQxMmJiNjk1OWNhYWMxNjNmODVhZmNiODY4YWJiZDI5Njc4NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhMTU5NmMxOTdhM2U3YWZlYzI5ZjJlZGY2NDI5ZDc1ZGIwOTQ5YjE2MDFhYTk1MTZkY2VjYTc3OWU4MzY4ZjkifQ"
         }
       ]
     },
@@ -117,7 +117,7 @@
       "statement": "Without an answer the setting unavailable decides, and the result is not marked as verified.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L471-L479",
+          "resource": "repo://src/prompteng/session.py#L488-L496",
           "version": "repo-lines-v1:sha256:7bacb49c7fb1acb8f560be33b2587253f876d3c283a7773c7aecb181b8b37969:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU2OWNiMDkyODBlZTA3ODE5NDVlNDhkNDA0MWJkMmRmYWFlNjkxYWQyZWFiZjVkM2NiYTA4NDZjNzIxNmNhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTNhYmJkMWUxM2U0ZDAxYjYyM2RjMzRlOTg5ZWMwMWMwMWYyZDYwNzkzN2NmNTgxZTgxODAwZDU1MzU1YTI1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmFkNGNjZDA2ZTNlMjQyMWVkYTc2OTQyYmQ1MzNmMzBkMDI4MWMwZDE1NDAwYmRhODY3M2VjYjk0MDJhYTQyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1YTJkMGQxZTcwZTUwODM5Y2IyZTIyZmFiYWM3OTRhMjY3MTRmNzlkNjg4ZGNkODBjNzk1N2E0ZTgxMWI3MiJ9"
         }
       ]
@@ -127,7 +127,7 @@
       "statement": "After too many failures in a row the verifier is no longer asked, but only if unavailable is allow.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L460-L461",
+          "resource": "repo://src/prompteng/session.py#L477-L478",
           "version": "repo-lines-v1:sha256:511af8659116b384c5984393cf45f60fac1ec0775de9e94f22acada9e2aa5a00:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjNmZDI2YWE1ZGJkZGE1ODNiMTgxNmFhYjc5ZjZiODZkM2Q3NjNkNTdhZjk5NDY2NDFmMDlkNGUyZTFkNjRhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2IwZmI3MmQ1MDQ5ZTYwYWU5YjNiYmQ4MjAzZDBiNGQ3NGE0MmMwZWJkN2FhMjU5ZjFiNjA1MDgwZjYzNTVjNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTYzYjIyZGIyNTcxZDkxZDc3ZGFiM2NjNzg3NTU2MmFkYjAxNjMzM2MyNmI2YzBlZDczYmEwMjRiY2NlYzEwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODUyOTRmNjdhOGNjNDQwZTA0YjllZGM4MWQ0YzY4NzU1ZGQyYzY5YTI5MzU4OTdlYTVlYjU1NjdlZTI4Njc1NiJ9"
         }
       ]
@@ -137,7 +137,7 @@
       "statement": "If an ask or a warn names checks that broke, the step is denied where the settings deny what cannot be verified.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L480-L483",
+          "resource": "repo://src/prompteng/session.py#L497-L500",
           "version": "repo-lines-v1:sha256:2a77b980a7548d24ea7ea2de01cee9cd68b6aec7dccb95201fc0bc4e1085a052:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjQ4YmM2ZTM5M2VjMjMyY2I1NGNkNDFjYWQ3YzcwMjlmNDE2YTgwYzEzNzdkNmExY2YwNjlkZTFmZTRkYmI5MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzgwZWU4OGM2MTNlYjMzNzEwZmM1MGZjZjZlYTQyZmIxMGZmZWQyNzJjMjNiMWY0ZTZiMjlkZTk4ZjBmNjUxZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2RhOTdjN2U0YmM2MjU4MDdiY2RiOThhZWI5Nzk3NzUwMWRhZjM3MjNhMGYzM2M1ODhlOWM4ZTUxODEyMjBhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
@@ -147,7 +147,7 @@
       "statement": "A line that is noted around a check and cannot be written is passed over, so that the decision of the verifier is not lost.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L208-L214",
+          "resource": "repo://src/prompteng/session.py#L211-L217",
           "version": "repo-lines-v1:sha256:a86e745a210304972e42e950dd7603c7a0f4ffa764fe0c09ddc5fdd3bcdcf1c4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2MwMjJmNjdlMjliODU0ZmJmMDJlNjA5NzMzOWJiZTkzYjI5NGIyZGJlZjQ4OTEzMmVhMTdkNDM4OTNjNzQ1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmUzYTYxYzEzOWVmNmY1YWJmZTkzNTViNTYzNGM5NGNlNDQ0M2YyYTE1YWYyNzVkZDk0NTdiNTcwY2MxMTlhNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTE2MTlmMmQ5NjNjNmNiNDQ0MzYzNTA0ODRlMDA4ZjUwM2Y4NjVkODRjNzc0NDI5NGMxYzkzM2M3M2I2Zjk2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzJjMWFjNjBmMGIxNmNhOTJhM2FjNDA5NTQ2MDgyZDc3OTY2ZjZiYzVhMGNjNDBmMzE1OTNhMTk1MzllNTI0NSJ9"
         }
       ]
@@ -157,7 +157,7 @@
       "statement": "At a SessionStart, files that were not used for 30 days are deleted after each project that could be opened has written to its own.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L393-L399",
+          "resource": "repo://src/prompteng/claude_code.py#L415-L421",
           "version": "repo-lines-v1:sha256:5b254cc221802535311a4d558abf63d38f4788b21a904eb76e1e0a89a24bed34:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY2ZWU1YzZhYzJjMDQ3MWI5NTVhNWIwNWJmZmVkMmI1MGUxMjBhZDY1ZmU1ODUxMjhmYWExOTQxYWIwMDk3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWIwMmQyMjlkOTFlMDUxZGUxN2JmNzRmZDI0MDY3YWQ5Yzc0ZTA5OWFhNTVlZjJhOTllNmNhYWEyOTYwNDE5MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg3MzQxMGMxYjk3OTVhOWFiNjNjMGNlZTNjYWI1NjM0Y2RlOWU1OTQyOTU5ZGU2ZmUwMTYzNGY1M2RiMDM2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWY3ZjA5NTFmYjRhZjM1MzdlNzE0N2M3ZTI2OGI1NjEyNjE5NzMxMmVhOTY4ZDZkNGNhYWVjMDg2YTFmMzQ1YiJ9"
         }
       ]
@@ -167,16 +167,16 @@
       "statement": "While the settings of a project cannot be read, no Session is opened for it. So a clear does not delete its file, and a resume does not renew it, which is a known fault.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/claude_code.py#L164-L187",
-          "version": "repo-lines-v1:sha256:75f1c02ab11c39ef9a3f3db756e5ca71339eeb2a9aa4479885fbad52d02582a7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1NmE4Y2NiYTMxNjZmNDFlMGVmMWNjNmQ3OTNlZDU1ZjY1MWM4MWIwNzQxOWUwNWViYmY5YjI5NzU4ZjNlYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjYTRmNDhmZDlmODFiZDg4YjQ5Y2Q2MDlkZWRlMTdmNDI0ZjhhNWU5MDc0Y2QwMTMxYjg3NWY0MzhhZWFjNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxMDA2MjViYjkxMWU0ZDk5MTM0MzllZjEzODEzZTYxNGM0Y2JkOThmNTlhMzkxNDdkN2FjMmQ5Mjk3ODZjYmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0YmZkOTEwNGNjY2YyM2RiYzFlZTZkMmNkYjBmMDY0MWEwNTZjOGUzYTVkZTQ2OWQwNWRlM2I1YjI2MDEzMzIifQ"
+          "resource": "repo://src/prompteng/claude_code.py#L181-L208",
+          "version": "repo-lines-v1:sha256:599449875253b897db85a6b489aa9a237cf87e8af7c76bed81e907a7d2025cd3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1NmE4Y2NiYTMxNjZmNDFlMGVmMWNjNmQ3OTNlZDU1ZjY1MWM4MWIwNzQxOWUwNWViYmY5YjI5NzU4ZjNlYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjYTRmNDhmZDlmODFiZDg4YjQ5Y2Q2MDlkZWRlMTdmNDI0ZjhhNWU5MDc0Y2QwMTMxYjg3NWY0MzhhZWFjNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzYTdkN2VjM2JmYmI5NzVkYWQ2MzlhNDY0Y2IyYTMxOTg3M2MwYzA1NzM2ZDk5MjdkM2U0ZmY2ZDZmODBhYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0YmZkOTEwNGNjY2YyM2RiYzFlZTZkMmNkYjBmMDY0MWEwNTZjOGUzYTVkZTQ2OWQwNWRlM2I1YjI2MDEzMzIifQ"
         },
         {
-          "resource": "repo://src/prompteng/claude_code.py#L233-L238",
+          "resource": "repo://src/prompteng/claude_code.py#L254-L259",
           "version": "repo-lines-v1:sha256:9aa2d33a4a5dbd3b4abad529a3390cb9deedf71506459e4945677e87a1755290:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWVjN2IxMjc0OGQ3ZjFkOTliOWQwM2FlM2UxMGJhOWI0NmRmYzJjNGQ4MGU5ZDdkN2MyYjU2MWU4ZDJiMGQyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTk1MWJiY2U2MTQ1N2UxNzAxMmVjM2RjZjI3ZmVhMGYyMGE3YzcxYTUyNzY2ZmUzMDg3NjE0NDk1MmYxMjllMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmQwNDRkNTUzOTcxMjMzZjAzMDcyZWU3NjIzNWU5NmNjZjU3MmRiOTg2ODkzMWM4MWM4ZmE2YzgwZDNiOGQ2NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2U0ODFmYTAyZjFjNDViZDdiMTNhZDZkYzNkZjUxZTk3MTQ0Mzk1ZjkxY2RiMmVhNDMzYjczZmFmZTIyNDlkZiJ9"
         },
         {
-          "resource": "repo://src/prompteng/claude_code.py#L269-L272",
-          "version": "repo-lines-v1:sha256:4dedc74d64cf78cd09d4716454ca3e80f72473113ad15056debd34199e08ca7c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDBhMTRhYzYzMmI0MWM5NWUyNDFkN2M5MzA5N2JhMGU4ZmE5YzE3MDI2NWFiMjk4ZjMzZjFjOTUzYWM3YTkyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmYzMTMzZWIyNThhYmY0MmU2ZTAyNDQ1MWMyMGIwZTJkZjFhOTcxMWM5M2U3Y2QyOGFkYzdkZGYzZjRjYjE1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2Y0NzQ5MDdmYWRlNjE5OGU1NzNlY2NhODhlMjdmMDk4YjFhZDhlOTA2ZDg3MmQzNGFkNjc5YWYzZjcwNThjMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE0OWRlYzBhZDZjZmNkMTk3YzJjMDdiMWFlMjgyYzY4ZmRhM2JjYjA1ZTkzOWRmYzM5ZjA5ZWUyNjk5MTVlYiJ9"
+          "resource": "repo://src/prompteng/claude_code.py#L290-L293",
+          "version": "repo-lines-v1:sha256:4dedc74d64cf78cd09d4716454ca3e80f72473113ad15056debd34199e08ca7c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDBhMTRhYzYzMmI0MWM5NWUyNDFkN2M5MzA5N2JhMGU4ZmE5YzE3MDI2NWFiMjk4ZjMzZjFjOTUzYWM3YTkyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmYzMTMzZWIyNThhYmY0MmU2ZTAyNDQ1MWMyMGIwZTJkZjFhOTcxMWM5M2U3Y2QyOGFkYzdkZGYzZjRjYjE1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2Y0NzQ5MDdmYWRlNjE5OGU1NzNlY2NhODhlMjdmMDk4YjFhZDhlOTA2ZDg3MmQzNGFkNjc5YWYzZjcwNThjMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWVmMjdmZTQyNTZmNmNhNDRjMDQ1ZGEzOWNhNWIxZWNjOWUzMGRiZTlmMTFmYzllZWZhZDc3OWU1NDJmNGJiMyJ9"
         }
       ]
     },
@@ -185,7 +185,7 @@
       "statement": "If an answer with the outcome nothing names checks that broke, unavailable decides about the step, but the verifier counts as at work.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L472-L479",
+          "resource": "repo://src/prompteng/session.py#L489-L496",
           "version": "repo-lines-v1:sha256:de329802b876f4a1cf9ee22adb7d85afef3d9f3d5f61a54a027cf20c4761c161:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWE3ZmYwMDRiYjU1MzE0OTdhZDlmYzMwMTE3ZDI5ZDM3NDFkMTI0MWUzNTRlMTQyOWQ4NzYyMDEwNmRiZWY5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTNhYmJkMWUxM2U0ZDAxYjYyM2RjMzRlOTg5ZWMwMWMwMWYyZDYwNzkzN2NmNTgxZTgxODAwZDU1MzU1YTI1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjlkYWM5YjM2OGQzYTIyMmYzYWY3NWIyNGIzMDhhM2UxNzYxYTg3NmM5MWM0YWJmNDU2MzJkODA4OWZmYmEwMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1YTJkMGQxZTcwZTUwODM5Y2IyZTIyZmFiYWM3OTRhMjY3MTRmNzlkNjg4ZGNkODBjNzk1N2E0ZTgxMWI3MiJ9"
         },
         {
@@ -199,11 +199,11 @@
       "statement": "Only a verifier that gives no answer counts towards the three times after which it is left alone. Every answer sets the count back, also unchecked, and nothing or an allow beside checks that broke.",
       "evidence": [
         {
-          "resource": "repo://src/prompteng/session.py#L216-L223",
+          "resource": "repo://src/prompteng/session.py#L219-L226",
           "version": "repo-lines-v1:sha256:fd53f9e015189a6f7e6d99f418d9e8bbf434625b51b193a9bbfa322a19059f93:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzZlY2FjYzkzYzdjNjg0YmI2MGY5MWVmZjU0NjVlNWYyZWE3YWE1OTQ4MGYyMjE5YjEwYzllZjlhMDFhYmUzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDM3OGVlODVmYTkyOWI0OGEyNjJkYmNlZDc5Zjc0MDRhNjNhNzQxYjkyZDgwNTY4NzE2N2MzNjJjZDVlMWNkOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTAxMWI1Mjg3MTYxNDFjNzVkNmVlOTllNGE2ZjQwMGMzNDMzNDU5ZGViYTczZDVkNTExZjZjMjMyNzRjMDI4MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTZkYTc5NjU3OTZkYWJhNTkyMzk3MzQ5Y2I4NmI4MWIzMDBjNTU5NDg5ZGIxZDlhZjgxMmQ3ODgyMDg0MjMxNiJ9"
         },
         {
-          "resource": "repo://src/prompteng/session.py#L470-L480",
+          "resource": "repo://src/prompteng/session.py#L487-L497",
           "version": "repo-lines-v1:sha256:c2d2fbd074153b6a7633a78d6b86f5d1c81b1f5759353b9065c8ef116713bfc7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0OGJjNmUzOTNlYzIzMmNiNTRjZDQxY2FkN2M3MDI5ZjQxNmE4MGMxMzc3ZDZhMWNmMDY5ZGUxZmU0ZGJiOTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIxOTIyNTVkOGQ0MjcwZGE3OTg1ZDE4N2ZlM2Y0MjA1OTc0M2JhZjVjY2JjN2U1ZjEwZGZiOTRjZGRjMWY1MTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwYzkwZmUzOGM5MjlmYWI3MDJlMDcxZWRhMGQwNTQwY2I4NDI2NTc1OTBhN2NkYzYzMDU3MjU3NTViNjA2M2QifQ"
         },
         {
@@ -211,10 +211,24 @@
           "version": "repo-lines-v1:sha256:960f9250185f4f9aee83b1b1256c3063c23db3177065cccd8089a74e8611407a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1NDVhOTVjMDQ2Y2ZiNDJiNjU1MDU0MmE0ODlhNmQ3NjZmMzVhOGM1NWViOTYyZWJmZTcwMTRhZjhiZDJjZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1YjMwN2EyZDk2ZDkxNGUzNmFiM2FlZDQ5Y2IyMzNmYzRiOGEwNzgzNmVkNDZlODc3YTQ3OTJjZjRmZWYzODMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhMTE5YzcwMWFjNTdlOTgxNTBjNWZlZWVjN2M5NTQ3ZjNmMmMyZGQ5ZjEyNmZmN2Q5NWFmN2E3NzZjMTRlYzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljMjA3MmI1YTFlZjg5NjlhYzMxYTMyYzAxNjY4ZWI0NDVlNDk4MGZlMDcwY2IwZmI0YmE3NWVlNzNkNjNkZTMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_0c9f4a6d2863412abcd882e3288d1051",
+      "statement": "If a message may be lost, what it put in or out of force is said again with the next one. A prompt in force that the next one does not name stays to be said also after the agent has gone on.",
+      "evidence": [
+        {
+          "resource": "repo://src/prompteng/session.py#L234-L237",
+          "version": "repo-lines-v1:sha256:0340b0f72d09f7e2dd77c7545e7cf726c52130dd5ae9a397d14afb95c8c119e3:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjMyZjQwZjUzMTUwM2IzNTk5MmJiYmE2OTMzMjg5OTEwNTIzZjY3NjUwNmFhNzRjMzEyNGZlOWM0ODA2ZjBkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTQzOTFhM2E2NmYyNDJiNWQ4NjM0ODFhY2I5ZTg5YjUzNDliNTQyZmFkNzA3NGYyNjc2NzU2OGMwYmY0NTg2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2VlNzYzYTQ1YTI5NTg0NjgyMzdkNTNlMjQ3MDkxMGEwZDEyNmQ4MDY1NjAyMTZkZjM2ZWFiNzBiNmY0YmNlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2MxYTU1ZjM4NGU5ZTAzMzBmNDAyZDE4MDEwMmYyNTAzMjczZTgwMzM3ZmI4NDBmNGU0MmVmMGViNjU2MDljMCJ9"
+        },
+        {
+          "resource": "repo://src/prompteng/session.py#L381-L384",
+          "version": "repo-lines-v1:sha256:ad2325a33ceb97e0158ddef0d608e2d3f7a70b9e3d5d12f89a1355a45dcc8510:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjM1MDc5NGEzYWExM2Y2ODQ3MDlkOTZiODQ0OTBkZjUxY2QzYjNjMmM3ZDljM2ZjYTRmMjJlMzFmODJiMzNlMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzlmMzBhNjJjMDczOTU0NDNjZGJkMzkzMjM1ZTliMDM5ZTRiZmRlNzQ3ZDYwMTE0OWMzNzQxOTU3M2ZjNTZjOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2YyODU1YTc3NTFlNTAzOGE0YzFjN2M4OGJhYjhhMDhkMDNmNWVlY2RiNjBhNzc3MjIwMTgyNGQ4Yzg5N2E3MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTQ0ZWVjZTZmYWNkOGZiNGI2YzhhOTEyZWY5ODEwYmQzMzEwZGI5NmM5M2U3YTU0ZWJjMTgxZDE4NTJlOGRhYyJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.11.0",
-    "at": "2026-12-23T01:19:31.444Z"
+    "at": "2026-12-27T13:41:48.379Z"
   }
 }

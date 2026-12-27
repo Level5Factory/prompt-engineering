@@ -9,14 +9,20 @@ links:
     to: processes-splitting
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T01:21:39.294Z
+    at: 2026-12-27T13:46:18.504Z
 sources:
   - id: openwiki-source-0f561ca7c1792953aa94924f
     resource: repo://src/prompteng/choose.py
+  - id: openwiki-source-fc592d0a73fc791f08d87038
+    resource: repo://src/prompteng/cli.py
   - id: openwiki-source-6a337467c611e1c588a6d4bb
     resource: repo://src/prompteng/context.py
+  - id: openwiki-source-f4e9235c8431f74a3bdca61b
+    resource: repo://src/prompteng/library.py
   - id: openwiki-source-5765dd8729fdd339e22cc23c
     resource: repo://src/prompteng/message.py
+  - id: openwiki-source-0473cb8370452d0a66546267
+    resource: repo://src/prompteng/session.py
 generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T21:39:45.405Z" }
 ---
 
@@ -31,7 +37,7 @@ generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T21:39:45.405Z" 
 3. **What shares words** with the message, the best match first.
 4. **What an earlier message brought in** and the agent did not get yet. That is so only in a session with [several projects](several-projects.md).
 
-An agent can name prompts by id instead. These replace 2 to 4. In the text they stand after 1. They come on top of the [budget](#room), so they take no room from the others. One that applies anyway keeps its place in 1.
+An agent can name prompts by id instead. These replace 2 to 4. In the text they stand after 1, and they take no [room](#room) from the others. One that applies anyway keeps its place in 1.
 
 To see why a prompt came, run `prompteng prepend --json` with the message, and with the context in `-c`. It gives the reason for each prompt that came, and lists what was left out, given before or ended. For a prompt that is `always` and for a context, the reason names the context, even if that is not known. A prompt that is in none of these lists was brought in by nothing, or its context kept it out. Leave out the `--session` of a running agent, because the command counts as a message there and changes what the session remembers.
 
@@ -78,20 +84,19 @@ Prompts that are for a context are never found by words, because out of place th
 - Words are compared in lower case, without very common ones and single characters, and with their endings cut in a rough way. The message and the prompts are treated alike.
 - The lines at the top that give the context are words like the others.
 - From the title, only the nearest heading or bold label counts, and not the words that introduce a list. A word there counts as three in the text.
+- The words of the example messages under `like` count as words of the text. They are only searched: neither the block nor `prompteng list` shows them, and the verifier is not told of them.
 - A prompt needs one word of that heading, or two or more shared words that are rare enough together. It also has to reach half the score of the best one.
 - If only one prompt has a word, that word weighs 1, however large the library is.
 
 A `when` phrase is compared as whole words that stand next to each other in the same order. Their endings are cut too, but very common words count here. A phrase without a letter or a digit is refused, because it would leave nothing to compare.
 
-A prompt that says the same in other words is missed. That is what `when` is for.
+A prompt that says the same in other words is missed. That is what `when` and `like` are for. A phrase of `when` that is in the message brings its prompt in whatever the other words are, as far as there is room and no [context](#contexts) keeps it out. `like` only gives it more words by which it can be found, and changes nothing for a prompt that is for a context.
 
 ## Room
 
-`budget` counts the characters of the block with its tags. If the agent asks for prompts by id, these are not counted, and neither are the tags of the block, the line with the context, the names of what no longer applies and the note on a value that was not recognised. `limit` counts only what this message or an earlier one brought in, by phrase or by words. One that the agent still has takes a place too, although it is only named. A prompt that does not fit does not stop a shorter one after it. And if the block gets too long with the names in it, of what did not fit or of what was given earlier, so that a prompt or some of the names have to come out, all that was left out is tried once more.
+`budget` counts the characters of the block with its tags. If the agent asks for prompts by id, these come on top of it, because otherwise an agent on MCP could never read one that is longer than the budget. In that case neither these prompts nor the tags of the block, the line with the context, the names of what no longer applies and the note on a value that was not recognised are counted. `limit` counts only what this message or an earlier one brought in, by phrase or by words. One that the agent still has takes a place too, although it is only named. A prompt that does not fit does not stop a shorter one after it. The block can still get too long with the names in it, of what did not fit or of what was given earlier. Then prompts and names come out until it fits. If there was a prompt in it that the agent did not ask for by id, all that was left out is tried once more after that.
 
 If something does not fit that applies whatever the message says, the person gets a warning with all the names, and the agent is told to read it before it goes on. It gets up to ten of the names, and how many more there are. The general prompts get room first, so it is mostly the most special one that is left out. Of the rest, up to ten are named, so that the agent can read them. It does not learn that there are more. These names take room too. When the block is too long, the prompts that the message brought in go first, then the names one by one, and only then what applies whatever the message says.
-
-Prompts that the agent asks for by id come on top of the budget. Otherwise an agent on MCP could never read one that is longer than the budget.
 
 A text that the agent [still has](sessions-and-checks.md) is not repeated, unless the agent asks for it by id. The block names the prompt if the message brought it in, also beyond `limit`, or if its context has come back. For what has applied all along, one sentence says that it still does.
 

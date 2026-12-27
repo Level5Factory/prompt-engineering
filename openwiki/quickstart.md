@@ -19,7 +19,7 @@ links:
     to: processes-tests-and-merging
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-22T21:57:32.462Z
+    at: 2026-12-27T13:41:48.379Z
 sources:
   - id: openwiki-source-0f561ca7c1792953aa94924f
     resource: repo://src/prompteng/choose.py
@@ -30,7 +30,7 @@ generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T21:39:45.405Z" 
 
 # Quickstart
 
-prompteng cuts a long file of instructions into small prompts, and gives an agent those that apply with each message. It can also ask a verifier about the messages, the actions and the responses. The [README](../README.md) says how to use it. In `docs/` are guides to [use it in another repository](../docs/adopting.md), to [write prompts for a stage, a role, a task or a situation](../docs/context.md) and to [prompt caching](../docs/caching.md). This wiki says how it works inside, for somebody who has to change it or find out why it did what it did.
+prompteng cuts a long file of instructions into small prompts, and gives an agent those that apply with each message. It can also ask a verifier about the messages, the actions and the responses. The [README](../README.md) says what it is for, and [has a table of the guides](../README.md#use-it-in-your-project) that say how to use it. This wiki says how it works inside, for somebody who has to change it or find out why it did what it did.
 
 ## One message from end to end
 

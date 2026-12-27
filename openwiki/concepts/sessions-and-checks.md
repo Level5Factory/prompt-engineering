@@ -11,7 +11,7 @@ links:
     to: level5factory-agent-verifier/concepts-design
 verified:
   - by: openwiki/0.11.0
-    at: 2026-12-23T01:19:31.444Z
+    at: 2026-12-27T13:41:48.379Z
 sources:
   - id: openwiki-source-56b4c6e672393cae11af4903
     resource: repo://src/prompteng/claude_code.py
@@ -54,7 +54,7 @@ Prompts in force are kept by id and digest together, because an id can pass to a
 
 A hook of Claude Code hands over the prompts before the agent sees the message. The person can still interrupt it, and another plugin can hold it back. So the hook calls `accept` with `sure=False` for a message. The prompts are in force at once, but the session does not yet count on the agent having their texts. The next action or response of the agent settles that (`arrived`). What a subagent does settles nothing, because it says nothing about the main agent.
 
-If another message comes first, the texts are given again, as far as they apply to it. What had waited in one of [several projects](several-projects.md) and came with the lost message is kept too (`_waited`). It comes with the next message if that is about the same project, whatever else it says. If there is no room for it, it is only named. If that message is about another project, it waits again. A prompt for a context that has another value by then does not come, but one for a context that was ended and has no new value does. The context that the lost message gave stays, because the person did ask for it. The next message says again which prompts ended with this change and which came back.
+If another message comes first, the texts are given again, as far as they apply to it. What had waited in one of [several projects](several-projects.md) and came with the lost message is kept too (`_waited`). It comes with the next message if that is about the same project, whatever else it says. If there is no room for it, it is only named. If that message is about another project, it waits again. A prompt for a context that has another value by then does not come, but one for a context that was ended and has no new value does. The context that the lost message gave stays, because the person did ask for it. The next message says again which prompts ended with this change and which came back. If one of those in force is not named with that message, it is still to be said after the agent has gone on (`_quiet`), because nothing has told the agent of it.
 
 Until then the verifier already goes by the new state. A prompt that the words of a lost message brought in stays in force, so there the verifier is at most too strict. But a prompt that ended with a lost change of context is no longer in force.
 
