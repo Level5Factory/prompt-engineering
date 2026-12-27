@@ -69,7 +69,7 @@ alias prompteng="uvx --from git+https://github.com/Level5Factory/prompt-engineer
 
 An agent gets each prompt once in a session, and the ones that apply again after a compaction and after ten messages. If you rewind a conversation, run `/compact`, because [no hook tells of it](connect.md#claude-code).
 
-Then turn on the [Claude Code plugin](connect.md#claude-code), once for each person or account and not for each repository.
+Then [connect your agent](connect.md), once for each person or account and not for each repository.
 
 If a [verifier](verifier.md) is to check each step too, name it in `prompteng.toml`. With `unavailable = "deny"`, one that goes missing holds back every step of a session, for example after a branch without `prompteng.toml` was checked out. [How that ends](settings.md#when-the-verifier-gives-no-answer) is in the guide to the settings.
 
@@ -79,6 +79,7 @@ If a [verifier](verifier.md) is to check each step too, name it in `prompteng.to
 | --- | --- |
 | Claude Code in a terminal, an editor or the desktop app | The plugin, installed on that computer |
 | A cloud session, or a thread in a Project | The plugin, turned on in the claude.ai account. A thread in a Project does not run the hooks in a repository's `.claude/settings.json` |
+| Codex, GitHub Copilot CLI, Qwen Code, Kimi Code, Gemini CLI, OpenCode or Kilo Code | [The same plugin, or an adapter](agents.md) |
 | Another agent that speaks MCP | [`prompteng mcp`](connect.md#any-agent-that-speaks-mcp), when the agent calls it |
 | Any other agent | The command in `AGENTS.md`, when the agent runs it |
 

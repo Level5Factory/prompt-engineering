@@ -33,6 +33,7 @@ def test_the_plugin_answers_every_event_and_says_how_to_reach_it_again(project):
     fetch = re.search("run `(python3 .+?)`", start["hookSpecificOutput"]["additionalContext"])[1]
     text = subprocess.run(shlex.split(fetch.replace("ID", "handbook/tone")), capture_output=True, text=True, cwd="/")
     assert text.returncode == 0 and text.stdout
+    assert run(commands.pop("PreCompact"), project, hook_event_name="PreCompact") == {}  # that is for Copilot
     fault = {"prompt": "rm -rf", "tool_name": "Bash", "tool_input": "rm -rf", "last_assistant_message": "rm -rf"}
     assert set(commands) == {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"}
     for event, command in commands.items():

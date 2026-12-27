@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from conftest import sent, settings
 
-from prompteng.claude_code import answer
+from prompteng.agents import answer
 from prompteng.cli import main
 from prompteng.config import find
 from prompteng.session import Session, state_file

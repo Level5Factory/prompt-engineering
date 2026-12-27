@@ -1,0 +1,113 @@
+# Which agent can do what
+
+prompteng is not tied to one company's agent or model. An agent that runs hooks gets the prompts by itself, and every step can be checked. Any other agent can use [MCP or the command line](connect.md#any-agent-that-speaks-mcp), and [anybody can write an adapter](adapters.md).
+
+## Connect it
+
+| Agent | How | Name for `--agent` |
+| --- | --- | --- |
+| Claude Code | [The plugin](connect.md#claude-code) | `claude-code` |
+| [Codex](#codex) | The same plugin | `codex` |
+| [GitHub Copilot CLI](#github-copilot-cli) | The same plugin | `copilot` |
+| [Qwen Code](#qwen-code) | The same plugin | `qwen-code` |
+| [Kimi Code](#kimi-code) | The same plugin | `kimi-code` |
+| [Gemini CLI](#gemini-cli) | A few lines in its settings | `gemini-cli` |
+| [OpenCode and Kilo Code](#opencode-and-kilo-code) | One file | `opencode` |
+| [An agent that takes open plugins](#open-plugins) | A folder | `agent-plugins` |
+| Your own, or any other | [An adapter](adapters.md) | `plain` |
+
+The plugin finds out by itself which agent runs it, so you need the name only where you write `prompteng hook` into some settings yourself. Leave it out there, and prompteng answers as if the agent were Claude Code.
+
+Like the plugin for Claude Code, each of these does nothing in a project without prompts. Where the way needs the command `prompteng`, install it with `uv tool install git+https://github.com/Level5Factory/prompt-engineering` or [with pip](connect.md#anything-else).
+
+## What works where
+
+| | Claude Code | Codex | Copilot CLI | Qwen Code | Kimi Code | Gemini CLI | OpenCode, Kilo Code | Open plugins |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tried with version | 2.1.358 | 0.180.0 | 1.0.129 | 0.32.0 | 2.11.1 | 0.74.1 | 1.19.6, 7.11.3 | 1.1, in Copilot CLI and Qwen Code |
+| The list of prompts at the start | yes | yes | yes | yes | yes | yes [^1] | with the first message | yes |
+| The prompts for each message | yes | yes | yes | yes | yes | yes | yes | yes |
+| A denied message is held back | yes | yes | yes | yes | yes | yes | yes | yes |
+| A denied action is held back | yes | yes | yes | yes | yes | yes [^1] | yes | yes |
+| An action that needs you | you are asked | held back | you are asked | you are asked | held back | held back | held back | held back |
+| What is found after an action reaches the agent | yes | yes | yes | yes | yes [^2] | yes [^1] | yes [^3] | yes |
+| A denied response goes back once | yes | yes | yes [^4] | yes | yes [^5] | yes | yes | not checked [^6] |
+| What always applies returns after a compaction | at once | at once | with the next step | at once | with the next step | after `/compress` [^7] | with the next step | after ten messages |
+| Notes for you, such as "not verified" | shown | shown | from the agent | from the agent [^8] | from the agent | shown [^1] | shown | from the agent |
+
+[^1]: In its terminal. An editor that starts Gemini CLI gets the prompts for each message and the check of the response, but no list, no check around an action and no notes.
+[^2]: At once if the tool worked and gave less than 2,000 characters of text. Otherwise with the next step, because Kimi Code shows a hook no more than that, and has it replace the whole output to add something.
+[^3]: Not after a tool that failed: a plugin is not told of that.
+[^4]: Copilot CLI doesn't tell its hooks what the response was. It is read from the session's record on your disk. If it isn't there in time, the response counts as not verified.
+[^5]: Not with `kimi -p`, which runs no hook at the end.
+[^6]: The standard gives a hook no text of the response, so there is nothing to check.
+[^7]: When Gemini CLI compacts by itself, no hook can tell. Then it returns after ten messages at the latest.
+[^8]: At the end of a turn, its terminal shows them to you.
+
+"With the next step" means with the output of the next tool or with your next message, whichever comes first. "From the agent" means that the agent is asked to tell you, since its program shows you nothing that a hook says.
+
+We ran each of these programs with prompts and a verifier, on Linux and with a stand-in for the model. That shows what each program passes on, and not how well a model follows it. They change often, so a later version can behave differently. If yours does, [open an issue](https://github.com/Level5Factory/prompt-engineering/issues/new/choose).
+
+A verifier gets the names of the tools as the agent has them. The shell is `Bash` in Claude Code, Codex, Copilot CLI and Kimi Code, `run_shell_command` in Qwen Code and Gemini CLI, and `bash` in OpenCode and Kilo Code. So a rule about the shell needs each name that your agents use.
+
+## Codex
+
+```sh
+codex plugin marketplace add Level5Factory/prompt-engineering
+codex plugin add prompteng@prompteng
+```
+
+Then start Codex and approve the plugin's hooks with `/hooks`. Until you do, it runs none of them.
+
+Codex can't ask you about an action because of a hook. So an action for which the verifier says `ask` is held back, and the agent is told that only you can allow it.
+
+## GitHub Copilot CLI
+
+```sh
+copilot plugin marketplace add Level5Factory/prompt-engineering
+copilot plugin install prompteng@prompteng
+```
+
+## Qwen Code
+
+```sh
+qwen extensions install Level5Factory/prompt-engineering
+```
+
+## Kimi Code
+
+Type this in Kimi Code, and then `/new`:
+
+```text
+/plugins install https://github.com/Level5Factory/prompt-engineering
+```
+
+## Gemini CLI
+
+Install the command, and put this into `~/.gemini/settings.json`, or into `.gemini/settings.json` in a project:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "prompteng hook --agent gemini-cli" }] }],
+    "BeforeAgent": [{ "hooks": [{ "type": "command", "command": "prompteng hook --agent gemini-cli" }] }],
+    "BeforeTool": [{ "hooks": [{ "type": "command", "command": "prompteng hook --agent gemini-cli" }] }],
+    "AfterTool": [{ "hooks": [{ "type": "command", "command": "prompteng hook --agent gemini-cli" }] }],
+    "AfterAgent": [{ "hooks": [{ "type": "command", "command": "prompteng hook --agent gemini-cli" }] }],
+    "PreCompress": [{ "matcher": "manual", "hooks": [{ "type": "command", "command": "prompteng hook --agent gemini-cli" }] }]
+  }
+}
+```
+
+## OpenCode and Kilo Code
+
+Install the command, and put [`prompteng.js`](../adapters/opencode/prompteng.js) into `~/.config/opencode/plugins/` for OpenCode or `~/.config/kilo/plugin/` for Kilo Code:
+
+```sh
+curl --create-dirs -o ~/.config/opencode/plugins/prompteng.js \
+  https://raw.githubusercontent.com/Level5Factory/prompt-engineering/main/adapters/opencode/prompteng.js
+```
+
+## Open plugins
+
+[Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) is an open format that several agents take. Install the command, and give the agent the folder [`adapters/agent-plugins`](../adapters/agent-plugins) as a plugin. Use this only for an agent that is not in the table: the ways above do more. In agents other than Copilot CLI and Qwen Code it has not been tried.

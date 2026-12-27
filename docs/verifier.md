@@ -5,6 +5,7 @@ A verifier is a command of your choice that looks at what the agent does. prompt
 What a `deny` does depends on where your agent runs:
 
 - **In Claude Code**, with [the plugin](connect.md#claude-code), every step is checked without anybody asking. An exception is a session in a folder above several repositories, as in the cloud: there a repository's verifier runs only once you have [approved it](connect.md#claude-code). A message or an action that the verifier denies is held back. A response goes back to the agent once. An action that is denied only after it has run can't be undone, so the agent is told.
+- **In another agent that runs hooks**, the same happens as far as [that agent lets a hook do it](agents.md#what-works-where). An action that needs you is held back where the agent can't ask you.
 - **Over MCP and from a shell** your agent or a script has to ask, and to heed the answer. Nothing forces it to.
 
 **When the verifier gives no answer, the step goes on**, and you are told that it was not verified. After three steps in a row without an answer it is not asked again until your next message. To have every step denied that gets no answer, set [`unavailable = "deny"`](settings.md#when-the-verifier-gives-no-answer). A step for which you have set up no check goes on in any case. So a verifier catches slips, but for something that must never happen, take the permission away.

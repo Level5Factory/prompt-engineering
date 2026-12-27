@@ -9,5 +9,5 @@ paths = ["./"]
 unversioned = ["./"] # a change needs no new version: raise it when there should be a release
 version = "pyproject.toml"
 changelog = "CHANGELOG.md"
-setup = "python3 -m pip install -q build"
+setup = "python3 -m pip install -q build==1.6.1"
 package = "."

@@ -1,6 +1,18 @@
 # Changelog
 
-What each version changes for somebody who uses prompteng. The text of a [release](https://github.com/Level5Factory/prompt-engineering/releases) comes from here.
+What each version changes for somebody who uses prompteng. The text of a [release](https://github.com/Level5Factory/prompt-engineering/releases) comes from here. A version can be named, as in `@v0.1.0a2`, once it is on that page.
+
+## Unreleased
+
+**New**
+
+- It works in other agents too, whichever company's model they use. Codex, GitHub Copilot CLI, Qwen Code and Kimi Code take the plugin, and there are adapters for Gemini CLI, OpenCode, Kilo Code and agents that take open plugins. [Which agent can do what](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/agents.md) has a table.
+- Anybody can [connect another agent](https://github.com/Level5Factory/prompt-engineering/blob/main/docs/adapters.md): `prompteng hook --agent plain` takes and gives a plain form of its own.
+
+**When you change to it**
+
+- Nothing changes in Claude Code, and nothing has to be split again.
+- If you put `prompteng hook` into the settings of another agent yourself, name the agent with `--agent`. In Codex an action that needed you ran without asking.
 
 ## 0.1.0a2
 

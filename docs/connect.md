@@ -5,8 +5,11 @@ First [put the prompts into your repository](adopting.md). Then choose the way t
 | Your agent | The way | Who starts it |
 | --- | --- | --- |
 | Claude Code | [The plugin](#claude-code) | It runs by itself, with each message and around each action |
+| Codex, GitHub Copilot CLI, Qwen Code, Kimi Code, Gemini CLI, OpenCode, Kilo Code, or one that takes open plugins | [The same plugin, or an adapter](agents.md) | The same, as far as [each of them can](agents.md#what-works-where) |
 | Another agent that speaks the Model Context Protocol (MCP) | [A server](#any-agent-that-speaks-mcp) | The agent, when it calls the server's tools |
-| Anything else | [The command line](#anything-else) | Your script, or the agent |
+| Anything else | [The command line](#anything-else), or [an adapter of your own](adapters.md) | Your script, or the agent |
+
+It makes no difference which company's model your agent uses. prompteng calls none itself.
 
 ## Claude Code
 
@@ -32,7 +35,17 @@ Without the plugin, [install the command](#anything-else), and put the events of
 
 ## Any agent that speaks MCP
 
-`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then run `prompteng mcp` in the project's folder as a server over standard input and output. It offers `list_prompts`, `prepend_prompts` and `verify`. `prepend_prompts` returns only the prompts, as the agent has the message already. Here the agent has to call these tools itself; nothing forces it to.
+`pip install 'prompteng[mcp] @ git+https://github.com/Level5Factory/prompt-engineering'`, then let your agent start `prompteng mcp` as a server over standard input and output. In most agents that is a few lines of settings:
+
+```json
+{
+  "mcpServers": {
+    "prompteng": { "command": "prompteng", "args": ["--config", "/path/to/your/project", "mcp"] }
+  }
+}
+```
+
+Without `--config` it uses the project whose folder the server is started in. It offers `list_prompts`, `prepend_prompts` and `verify`. `prepend_prompts` returns only the prompts, as the agent has the message already. Here the agent has to call these tools itself; nothing forces it to.
 
 ## Anything else
 

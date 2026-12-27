@@ -6,6 +6,8 @@ A model can keep the beginning of a request and read it again for a fraction of 
 
 There is nothing to set. Claude Code caches by itself, and prompteng only adds to the end of the conversation. The list at the start of a session is the same in every session in a folder, until you change the prompts.
 
+[Other agents](agents.md) get the same text at the same places. In Gemini CLI and from open plugins the list names the session, because the commands of the agent can't find out which one they are in. So there it is the same only within a session.
+
 ## In a program of your own
 
 **In a conversation**, keep every message as you sent it, and pass the same `--session NAME` each time. Then each prompt comes once, and the next request repeats the whole of the one before. In the Claude API one [`cache_control` for the whole request](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) is enough.

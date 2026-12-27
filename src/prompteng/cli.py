@@ -142,7 +142,7 @@ def _changes(args: argparse.Namespace, config: settings.Config) -> Context:
 
 def _show(args: argparse.Namespace, config: settings.Config) -> int:
     if args.here and not session_here():
-        raise LibraryError("--here is for commands inside Claude Code; name the session with --session")
+        raise LibraryError("no agent told this command its session, so name it with --session instead of --here")
     name = session_here() if args.here else args.session
     if args.context:
         if args.id:
@@ -208,11 +208,14 @@ def _verify(args: argparse.Namespace, config: settings.Config) -> int:
     return int(decision.action in ("ask", "deny"))
 
 
-def _hook(settings_file: Path | None) -> int:
-    from .claude_code import answer
+def _hook(settings_file: Path | None, agent: str) -> int:
+    from .agents import AGENTS, answer
 
+    if agent and agent not in AGENTS:
+        print(f"prompteng: unknown agent {agent!r}. Known: {', '.join(AGENTS)}", file=sys.stderr)
+        return 1  # as 2 holds the step back in many agents
     # Bytes in and ASCII out, so that no system's own encoding can get in the way.
-    if reply := answer(sys.stdin.buffer.read().decode("utf-8", "replace"), settings_file):
+    if reply := answer(sys.stdin.buffer.read().decode("utf-8", "replace"), settings_file, agent):
         print(json.dumps(reply))
     return 0
 
@@ -237,7 +240,7 @@ def _parser() -> argparse.ArgumentParser:
     show.add_argument("id", nargs="*")
     whose = show.add_mutually_exclusive_group()
     whose.add_argument("--session", default="", help="count these prompts as given to the agent in this session")
-    whose.add_argument("--here", action="store_true", help="the same, for the Claude Code session that this runs in")
+    whose.add_argument("--here", action="store_true", help="the same, for the agent's session that this runs in")
 
     front = commands.add_parser("prepend", help="put the prompts that apply in front of a message, and verify it")
     front.add_argument("message", nargs="?", default="-", help="the message, or - to read standard input")
@@ -261,7 +264,8 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("event", choices=["before-action", "after-action", "after-response"])
     verify.add_argument("--session", default="")
 
-    commands.add_parser("hook", help="answer a Claude Code hook event, read from standard input")
+    hook = commands.add_parser("hook", help="answer an event of an agent's session, read from standard input as JSON")
+    hook.add_argument("--agent", default="", help="which agent it is, if that can't be seen, or `plain` for your own")
     commands.add_parser("mcp", help="serve the tool over the Model Context Protocol")
     return parser
 
@@ -269,7 +273,7 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "hook":
-        return _hook(args.config)
+        return _hook(args.config, args.agent)
     try:
         if args.config:
             config = settings.named(args.config)

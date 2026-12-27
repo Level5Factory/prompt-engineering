@@ -1,0 +1,217 @@
+"""The files that connect prompteng to other agents than Claude Code, as they are in the repository."""
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from conftest import sent
+
+from prompteng.agents import AGENTS
+from prompteng.cli import main
+
+ROOT = Path(__file__).parent.parent
+EVENTS = {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"}
+
+# OpenCode as far as the adapter sees it. It takes one step after the other, and tells what became of each.
+OPENCODE = """
+import { Prompteng } from "./adapter.mjs"
+import { readFileSync } from "node:fs"
+const { directory, steps } = JSON.parse(readFileSync(0, "utf8"))
+const seen = [], toasts = [], sent = []
+let said = []
+const client = {
+  tui: { showToast: async ({ body }) => { toasts.push(body.message) } },
+  session: {
+    get: async ({ path }) => ({ data: { id: path.id, parentID: path.id === "child" ? "main" : undefined } }),
+    messages: async () => ({ data: said }),
+    promptAsync: async ({ body }) => { sent.push(body.parts[0].text) },
+  },
+}
+const hooks = await Prompteng({ client, directory })
+for (const [step, sessionID, value, more] of steps) {
+  try {
+    if (step === "message") {
+      const part = { id: "prt_1abc", messageID: "m", sessionID, type: "text", text: value }
+      const parts = [part, { id: "prt_1abd", type: "text", text: "a file", synthetic: true }]
+      await hooks["chat.message"]({ sessionID }, { message: {}, parts })
+      seen.push(parts.toSorted((a, b) => (a.id < b.id ? -1 : 1)).map((each) => each.text))
+    } else if (step === "tool") {
+      const args = { command: value }, result = { title: "", output: "done", metadata: {} }
+      await hooks["tool.execute.before"]({ tool: "bash", sessionID, callID: "c" }, { args })
+      await hooks["tool.execute.after"]({ tool: "bash", sessionID, callID: "c", args }, result)
+      seen.push(result.output)
+    } else if (step === "env") {
+      const env = {}
+      await hooks["shell.env"]({ sessionID }, { env })
+      seen.push(env)
+    } else {
+      said = [{ info: { role: "assistant", ...more }, parts: [{ type: "text", text: value }] }]
+      await hooks.event({ event: { type: step, properties: { sessionID } } })
+      seen.push(null)
+    }
+  } catch (error) { seen.push({ held: error.message }) }
+}
+console.log(JSON.stringify({ seen, toasts, sent }))
+"""
+
+
+@pytest.fixture
+def opencode(project, tmp_path, monkeypatch):
+    main(["split", "handbook.md", "--max", "400", "--always", "Tone"])
+    tool = tmp_path / "bin" / "prompteng"
+    tool.parent.mkdir()
+    tool.write_text(f"#!{sys.executable}\nfrom prompteng.cli import main\nraise SystemExit(main())\n")
+    tool.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tool.parent), prepend=":")
+    monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"))
+    shutil.copy(ROOT / "adapters" / "opencode" / "prompteng.js", tmp_path / "adapter.mjs")
+    (tmp_path / "opencode.mjs").write_text(OPENCODE)
+
+    def run(*steps):
+        given = json.dumps({"directory": str(project), "steps": steps})
+        command = ["node", str(tmp_path / "opencode.mjs")]
+        done = subprocess.run(command, input=given, capture_output=True, text=True)
+        assert not done.stderr
+        result = json.loads(done.stdout)
+        return result["seen"], result["toasts"], result["sent"]
+
+    run.tool = tool
+    return run
+
+
+needs_node = pytest.mark.skipif(not shutil.which("node"), reason="OpenCode's adapter is JavaScript, and needs Node.js")
+
+
+@needs_node
+def test_opencode_gets_the_prompts_in_front_of_the_message(opencode):
+    [first, tool, second], toasts, _ = opencode(
+        ["message", "main", "push this fix to main"], ["tool", "main", "ls"], ["message", "main", "thanks"]
+    )
+    block, message, file = first
+    assert (message, file) == ("push this fix to main", "a file")
+    assert block.index("- handbook/branches: ") < block.index('id="handbook/branches"')
+    assert "show ID --here`" in block and tool == "done" and not toasts
+    assert "- handbook/branches: " not in second[0] and 'id="handbook' not in second[0]
+
+
+@needs_node
+def test_opencode_holds_back_what_the_verifier_denies(opencode):
+    (message, tool, asked, warned, end, after), toasts, went_on = opencode(
+        ["message", "main", "rm -rf all"],
+        ["tool", "main", "rm -rf /"],
+        ["tool", "main", "deploy"],
+        ["tool", "main", "maybe"],
+        ["session.idle", "main", "rm -rf"],
+        ["session.idle", "main", "rm -rf"],
+    )
+    assert "the word is there" in message["held"] and message["held"] in toasts
+    assert "the word is there" in tool["held"] and "Only the person can allow this" in asked["held"]
+    assert warned.startswith("done\n\n") and "the word is there" in warned
+    assert len(went_on) == 1 and "the word is there" in went_on[0]  # the second time the turn ends
+
+
+@needs_node
+def test_what_goes_on_after_a_turn_was_held_back_is_no_message_of_the_person(opencode, project):
+    _, _, [reason] = opencode(["message", "main", "hello"], ["session.idle", "main", "rm -rf"])
+    seen, _, _ = opencode(["message", "main", "hello"], ["session.idle", "main", "rm -rf"], ["message", "main", reason])
+    assert seen[-1] == [reason, "a file"] and sent(project)["event"] == "turn-end"
+
+
+@needs_node
+@pytest.mark.parametrize("more", [{"error": {"name": "MessageAbortedError"}}, {"summary": True}])
+def test_a_turn_that_the_person_stopped_or_that_only_compacted_is_not_checked(opencode, project, more):
+    opencode(["message", "main", "hello"], ["session.idle", "main", "rm -rf", more])
+    assert sent(project)["event"] == "message"
+
+
+@needs_node
+def test_opencode_gets_what_always_applies_again_after_a_compaction(opencode):
+    seen, _, _ = opencode(
+        ["message", "main", "hello"], ["tool", "main", "ls"], ["session.compacted", "main", ""], ["tool", "main", "ls"]
+    )
+    assert 'id="handbook/tone"' in seen[0][0] and 'id="handbook/tone"' not in seen[1]
+    assert seen[3].startswith("done\n\n") and 'id="handbook/tone"' in seen[3]
+
+
+@needs_node
+def test_a_subagent_of_opencode_works_under_the_session_it_works_for(opencode, project):
+    seen, _, _ = opencode(
+        ["message", "main", "hello"], ["message", "child", "push to main"], ["tool", "child", "rm -rf /"], ["env", "child"]
+    )
+    assert seen[1] == ["push to main", "a file"] and "the word is there" in seen[2]["held"]
+    assert sent(project)["session"] == "main" and seen[3] == {"PROMPTENG_SESSION": "main"}
+
+
+@needs_node
+def test_opencode_works_on_without_the_command_and_says_so(opencode):
+    opencode.tool.write_text("#!/bin/sh\necho no such thing >&2\nexit 1\n")
+    [message, tool], toasts, _ = opencode(["message", "main", "hello"], ["tool", "main", "ls"])
+    assert message == ["hello", "a file"] and tool == "done"
+    assert "no such thing" in toasts[0] and "not verified" in toasts[0]
+
+
+def test_kimi_code_runs_the_copy_that_it_installed(project):
+    main(["split", "handbook.md", "--max", "400"])
+    plugin = json.loads((ROOT / ".kimi-plugin" / "plugin.json").read_text())
+    commands = {hook["event"]: hook["command"] for hook in plugin["hooks"]}
+    assert set(commands) == EVENTS | {AGENTS["kimi-code"].compacts}
+    for event, command in commands.items():
+        payload = {"hook_event_name": event, "session_id": "s1", "cwd": str(project), "source": "startup"}
+        done = subprocess.run(["sh", "-c", command], input=json.dumps(payload), capture_output=True, text=True, cwd=ROOT)
+        assert done.returncode == 0
+        if event == "SessionStart":
+            assert "python3" in json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_the_open_plugin_has_the_form_of_its_standard():
+    folder = ROOT / "adapters" / "agent-plugins"
+    plugin, hooks = (json.loads((folder / name).read_text()) for name in ("plugin.json", "hooks.json"))
+    assert plugin["$schema"] == "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json"
+    assert set(plugin) <= {"$schema", "name", "displayName", "description", "author", "homepage", "repository", "license"}
+    # It is not told what the response was, so there is nothing that could be checked at the end of a turn.
+    assert set(hooks["hooks"]) == EVENTS - {"Stop", "PostToolUseFailure"}
+    for [handler] in hooks["hooks"].values():
+        assert handler == {"command": "prompteng", "args": ["hook", "--agent", "agent-plugins"]}
+
+
+def test_every_plugin_says_the_same_of_itself():
+    paths = [".claude-plugin/plugin.json", ".kimi-plugin/plugin.json", "adapters/agent-plugins/plugin.json"]
+    plugins = [json.loads((ROOT / path).read_text()) for path in paths]
+    for field in ("name", "description", "homepage", "license"):
+        assert len({plugin[field] for plugin in plugins}) == 1
+
+
+def test_there_is_no_open_plugin_at_the_root():
+    assert not (ROOT / "plugin.json").exists(), "Codex then refuses to install the plugin"
+
+
+def test_the_guide_connects_gemini_cli_with_every_event_it_needs():
+    [block] = re.findall(r"```json\n(\{.*?PreCompress.*?)```", (ROOT / "docs" / "agents.md").read_text(), re.DOTALL)
+    hooks = json.loads(block)["hooks"]
+    assert set(hooks) == {"SessionStart", "BeforeAgent", "BeforeTool", "AfterTool", "AfterAgent", "PreCompress"}
+    assert {group["hooks"][0]["command"] for [group] in hooks.values()} == {"prompteng hook --agent gemini-cli"}
+    assert hooks["PreCompress"][0]["matcher"] == "manual"
+
+
+def test_the_example_in_the_guide_is_a_whole_adapter(opencode, project, capsys):
+    [example] = re.findall(r"```python\n(.*?)```", (ROOT / "docs" / "adapters.md").read_text(), re.DOTALL)
+    parts: dict = {}
+    exec(example, parts)
+    conversation: list[dict] = []
+    responses = iter(["I ran rm -rf", "I ran rm -rf again", "Pushed to a branch."])
+    parts["answer"]("push this fix to main", conversation, lambda _: next(responses))
+    message, first, reason, second = (each["content"] for each in conversation)
+    assert 'id="handbook/branches"' in message and message.endswith("\n\npush this fix to main")
+    assert "the word is there" in reason and "the word is there" in capsys.readouterr().out
+    parts["answer"]("rm -rf all", conversation, lambda _: next(responses))
+    assert len(conversation) == 4 and "the word is there" in capsys.readouterr().out
+
+
+def test_the_guides_name_every_agent():
+    guides = "".join((ROOT / "docs" / name).read_text() for name in ("agents.md", "adapters.md"))
+    for name in AGENTS:
+        assert f"`{name}`" in guides
