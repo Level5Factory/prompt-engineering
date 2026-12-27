@@ -152,9 +152,86 @@ def test_a_verifier_gets_only_the_secrets_that_the_settings_name(project, monkey
     assert set(missed.split(", ")) == names
 
 
-def test_a_value_that_can_stand_anywhere_is_not_blanked(project, session, monkeypatch):
-    monkeypatch.setenv("SOME_AUTH", "deny")
-    assert session.after_response("rm -rf /").action == "deny"
+WRITTEN = {
+    "python": "json.dumps(answer)",
+    "letters as they are": "json.dumps(answer, ensure_ascii=False)",
+    "slashes escaped": r"json.dumps(answer).replace('/', '\\/')",
+    "ampersands escaped": r"json.dumps(answer).replace('&', '\\u0026')",
+    "among a log": "'started\\n' + json.dumps(answer) + '\\nended'",
+    "in time": "json.dumps(answer), flush=True); time.sleep(5",
+}
+
+
+@pytest.mark.parametrize("way", WRITTEN)
+def test_a_secret_is_left_out_however_the_answer_is_written(project, monkeypatch, way):
+    part, whole = 'postgres://me:pä"ss&word@host', 'postgres://me:pä"ss&word@host/data?a=1&b=2'
+    monkeypatch.setenv("PART", part)
+    monkeypatch.setenv("WHOLE", whole)
+    (project / "verifier.py").write_text(f"""
+import json, os, sys, time
+sys.stdout.reconfigure(encoding="utf-8")
+said = os.environ["WHOLE"] + " and " + os.environ["PART"]
+answer = {{"decision": "deny", "findings": [{{"rule": "planted", "why": said, said: [said]}}], "errors": said}}
+print({WRITTEN[way]})
+""")
+    settings(project, timeout=1)
+    with (project / "prompteng.toml").open("a") as file:
+        file.write('keep = ["PART", "WHOLE"]\n')
+    decision = Session(find(project)).after_response("fine")
+    [finding], [error] = decision.findings, decision.errors
+    assert decision.action == "deny" and finding["why"] == error["error"] == "[WHOLE] and [PART]"
+    assert finding["[WHOLE] and [PART]"] == ["[WHOLE] and [PART]"]
+
+
+@pytest.mark.parametrize("value", ["deny", "decision", "findings"])
+def test_a_secret_that_is_a_word_of_the_answer_changes_no_decision(session, monkeypatch, value):
+    monkeypatch.setenv("SOME_AUTH", value)
+    decision = session.after_response("rm -rf /")
+    assert decision.action == "deny" and "the word is there" in decision.explain()
+
+
+@pytest.mark.parametrize(
+    "name, value, given",
+    [
+        ("SOME_JWT", "a.b.c", False),
+        ("SENTRY_DSN", "https://abc@host/1", False),
+        ("CHAT_WEBHOOK_URL", "https://host/abc", False),
+        ("INDEX", "https://abc@host/simple", False),
+        ("https_proxy", "http://me:abc@proxy:1", False),
+        ("https_proxy", "http://proxy:1", True),
+        ("REMOTE", "ssh://git@host/some/project", True),
+        ("PAGE", "https://host/@somebody?to=me@host", True),
+        ("GIT_AUTHOR_NAME", "Dana", True),
+        ("GIT_ASKPASS", "/bin/ask", True),
+        ("SSH_AUTH_SOCK", "/tmp/agent", True),
+    ],
+)
+def test_what_looks_like_a_secret(project, monkeypatch, name, value, given):
+    monkeypatch.setenv(name, value)
+    (project / "verifier.py").write_text(f"""
+import json, os
+print(json.dumps({{"decision": "deny" if os.environ.get({name!r}) == {value!r} else "allow"}}))
+""")
+    assert (Session(find(project)).after_response("fine").action == "deny") == given
+
+
+def test_the_note_names_the_variable_that_was_missed_and_no_other(project, monkeypatch):
+    monkeypatch.setenv("API_KEY", "one")
+    monkeypatch.setenv("SOME_API_KEY", "two")
+    (project / "verifier.py").write_text("raise SystemExit('SOME_API_KEY is wrong')")
+    with (project / "prompteng.toml").open("a") as file:
+        file.write('keep = ["SOME_API_KEY"]\n')
+    assert "It was not given" not in Session(find(project)).after_response("fine").note
+    settings(project)  # without `keep`
+    assert "It was not given SOME_API_KEY:" in Session(find(project)).after_response("fine").note
+
+
+@pytest.mark.parametrize("keep", ['"SOME_API_KEY"', "[1]"])
+def test_what_a_verifier_needs_is_a_list_of_names(project, keep):
+    with (project / "prompteng.toml").open("a") as file:
+        file.write(f"keep = {keep}\n")
+    with pytest.raises(ConfigError, match="keep"):
+        find(project)
 
 
 def test_after_three_failures_in_a_row_it_stands_down_and_never_hides_it(project, session):

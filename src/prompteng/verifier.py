@@ -15,15 +15,22 @@ from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 ACTIONS = ("allow", "warn", "ask", "deny")
 NOT_CONFIGURED = "Not verified: no verifier is configured in prompteng.toml."
 NOTHING_ASKED = "Not verified: no check is set up for this step."
 _NO_CHECK = 4  # the exit code that says the same
 # What tells that a variable holds a secret: its name, or its value, such as the address of a database.
-_SECRET = re.compile("KEY|TOKEN|SECRET|PASS|_PWD|_PAT$|CREDENTIAL|AUTH(?!ORS?(_|$))|COOKIE", re.IGNORECASE)
-_PASSWORD = re.compile(r"://[^/@\s]*:[^/@\s]+@")
+# `GIT_ASKPASS`, `SSH_AUTH_SOCK`, `XAUTHORITY` and `GIT_AUTHOR_NAME` hold none, and git needs some of them.
+_SECRET = re.compile(
+    "KEY|TOKEN|SECRET|(?<!ASK)PASS|_PWD|_PAT$|CREDENTIAL|COOKIE|JWT|DSN|WEBHOOK|CONNECTION_STRING"
+    "|AUTH(?!_SOCK|OR(S|ITY)?(_|$))",
+    re.IGNORECASE,
+)
+_PASSWORD = re.compile(r"://(?!git@)[^/?#@\s]+@")  # or a token alone
 _BLANKED = 8  # characters. A shorter value, such as "true", can stand anywhere
+_TEXTS = ("findings", "errors", "why")  # what an answer has for people. The rest are words of the protocol
 
 
 @dataclass(frozen=True)
@@ -98,12 +105,16 @@ def _broken(answer: object) -> tuple[dict, ...]:
     return _objects(answer, "errors") or ({"error": str(said)[:200]},) if said else ()
 
 
-def _blank(said: bytes, secrets: dict[str, str]) -> bytes:
-    """What it said without the values of the secrets, as they are and as JSON writes them."""
-    for name, value in sorted(secrets.items(), key=lambda each: -len(each[1])):  # one can be a part of another
-        if len(value) >= _BLANKED:
-            for form in {os.fsencode(value), json.dumps(value)[1:-1].encode()}:
-                said = said.replace(form, f"[{name}]".encode())
+def _blanked(said: Any, secrets: dict[str, str]) -> Any:
+    """What it said, in every text of it, without the values of the secrets, as they are or as JSON writes them."""
+    if isinstance(said, dict):
+        return {_blanked(key, secrets): _blanked(value, secrets) for key, value in said.items()}
+    if isinstance(said, list):
+        return [_blanked(each, secrets) for each in said]
+    if isinstance(said, str):
+        for name, value in sorted(secrets.items(), key=lambda each: -len(each[1])):  # one can be a part of another
+            if len(value) >= _BLANKED:
+                said = said.replace(value, f"[{name}]").replace(json.dumps(value)[1:-1], f"[{name}]")
     return said
 
 
@@ -126,16 +137,17 @@ def ask(command: tuple[str, ...], event: dict, *, timeout: float, cwd: Path, kee
     except OSError as error:
         raise Unavailable(f"{name} could not be run: {error}") from error
     try:
-        return _decision(name, _blank(said, secrets), code, _blank(errors, secrets), fault)
+        return _decision(name, said, code, errors, fault, secrets)
     except Unavailable as error:
-        missed = [each for each in without if os.fsencode(each) in said + errors]
+        text = (said + errors).decode(errors="replace")
+        missed = [each for each in without if re.search(rf"(?<!\w){re.escape(each)}(?!\w)", text)]
         if not missed:
             raise
         why = f"{error}. It was not given {', '.join(missed)}: `keep` in prompteng.toml can name what it needs"
         raise Unavailable(why, error.answered) from error
 
 
-def _decision(name: str, said: bytes, code: int, errors: bytes, fault: str) -> Decision:
+def _decision(name: str, said: bytes, code: int, errors: bytes, fault: str, secrets: dict[str, str]) -> Decision:
     try:
         answer = json.loads(said.decode())
     except ValueError:
@@ -143,6 +155,8 @@ def _decision(name: str, said: bytes, code: int, errors: bytes, fault: str) -> D
         fault = fault or f"{name} gave no decision of {', '.join(ACTIONS)} in JSON"
     # A step that the verifier holds back stays held, whatever else is wrong with its answer.
     held = answer if isinstance(answer, dict) else _held(said.decode(errors="replace"))
+    if held:  # once it is read, as a program can write one text in several ways in JSON
+        held |= {each: _blanked(held[each], secrets) for each in _TEXTS if each in held}
     action = held.get("decision") if held else None
     findings, broken = _objects(held, "findings"), _broken(held)
     if action in ("ask", "deny"):
@@ -160,7 +174,7 @@ def _decision(name: str, said: bytes, code: int, errors: bytes, fault: str) -> D
         if answer.get("outcome") == "unchecked":
             raise Unavailable(f"{name} could not judge this step: {why}", answered=True)
     if code != 0:
-        last = (errors.decode(errors="replace").strip().splitlines() or ["no message"])[-1]
+        last = (_blanked(errors.decode(errors="replace"), secrets).strip().splitlines() or ["no message"])[-1]
         raise Unavailable(f"{name} stopped with exit code {code}: {last[:200]}")
     if fault:
         raise Unavailable(fault)

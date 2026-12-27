@@ -105,7 +105,7 @@ def test_no_change_makes_it_more_expensive_unnoticed(tmp_path, monkeypatch):
     assert not changed, "If this is right, run `python tests/test_efficiency.py`, and say why in the pull request."
 
 
-@pytest.mark.parametrize("event", ["UserPromptSubmit", "PreToolUse", "Stop"])
+@pytest.mark.parametrize("event", ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"])
 def test_a_hook_loads_nothing_that_takes_long(project, event):
     """It runs at every step of an agent, and nearly all of its time goes into starting Python and loading."""
     main(["split", "handbook.md"])

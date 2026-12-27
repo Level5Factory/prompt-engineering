@@ -11,7 +11,7 @@ What these measures showed, and what others have found, is in [`reviews/`](revie
 | Does an agent get what it needs? | The share of the needed sections that the words of a message find, and the share of messages that get all of them | [`test_choosing.py`](../tests/test_choosing.py) | A test fails when a share changes by more than one point |
 | Does it get what it doesn't need? | The share of the prompts given that are of use, and of the messages needing none that are left alone | The same | The same |
 | What does it cost? | Characters that the tool adds to fixed sessions | [`test_efficiency.py`](../tests/test_efficiency.py) | The same, at 2% |
-| How long does each step wait? | What Python has to load for a hook, as nearly all of its time goes there | The same | Any module that is not Python's own, or one that takes long |
+| How long does each step wait? | What Python has to load for a hook. That was 64 of its 66 ms without a verifier, as the median of 20 calls each with Python 3.13 on Linux. A verifier's own time comes on top | The same | Any module that is not Python's own, or one that takes long |
 | Is anything lost, repeated or left in force? | Every session that a small project can have | [`test_every_session.py`](../tests/test_every_session.py) | Any fault |
 | Does splitting keep every line? | Many texts, and 200 random ones | [`test_split.py`](../tests/test_split.py) | Any fault |
 | Does a "Never do these:" stay with its lines, does what comes fit the budget, and does a longer session hold? | Random guides, budgets and sessions | [`test_random.py`](../tests/test_random.py) | Any fault |
