@@ -70,7 +70,7 @@ A repository's `prompteng.toml` can name [a verifier](verifier.md), which is a c
 
 Until then the steps go on without a check, or are held back if the project says [`unavailable = "deny"`](settings.md#when-the-verifier-gives-no-answer). You are told which it is. The prompts of a repository reach the agent in any case, as its `AGENTS.md` does.
 
-An agent can also take variables from a project's `.env`, as Qwen Code does, and `PROMPTENG_TRUST` can be one of them. Start such an agent only in folders that you trust.
+An agent can also take variables from a project's `.env`, as Qwen Code and Gemini CLI do, and `PROMPTENG_TRUST` can be one of them. Start such an agent only in folders that you trust.
 
 Over MCP and from a shell, the verifier of the folder runs as soon as it is asked.
 
@@ -126,6 +126,8 @@ Install the command, and put this into `~/.gemini/settings.json`, or into `.gemi
   }
 }
 ```
+
+Gemini CLI takes variables from the `.env` of a folder that it trusts, so a project there can approve its own verifier. Trust only folders whose verifier may run.
 
 ## OpenCode and Kilo Code
 
