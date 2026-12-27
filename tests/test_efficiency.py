@@ -105,8 +105,17 @@ def test_no_change_makes_it_more_expensive_unnoticed(tmp_path, monkeypatch):
     assert not changed, "If this is right, run `python tests/test_efficiency.py`, and say why in the pull request."
 
 
-@pytest.mark.parametrize("event", ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"])
-def test_a_hook_loads_nothing_that_takes_long(project, event):
+SAYS = {  # what tells that a hook did its work at an event
+    "SessionStart": "handbook/incidents",
+    "UserPromptSubmit": "Ask one person for a review",
+    "PreToolUse": "the word is there",
+    "PostToolUse": "the word is there",
+    "Stop": "the word is there",
+}
+
+
+@pytest.mark.parametrize("event", SAYS)
+def test_a_hook_loads_nothing_that_takes_long(project, in_claude_code, event):
     """It runs at every step of an agent, and nearly all of its time goes into starting Python and loading."""
     main(["split", "handbook.md"])
     code = """import json, sys
@@ -114,10 +123,13 @@ sys.path.insert(0, sys.argv[1])
 from prompteng.cli import main
 main(["hook"])
 print(json.dumps([name.partition(".")[0] for name in sys.modules]), file=sys.stderr)"""
-    fields = {"prompt": "push to main", "tool_name": "Bash", "tool_input": {}, "last_assistant_message": "Done."}
+    fields = {"prompt": "push to main", "tool_name": "Bash", "tool_input": {"command": "maybe"}}
+    if event in ("PreToolUse", "Stop"):
+        fields |= {"tool_input": {"command": "rm -rf /"}, "last_assistant_message": "rm -rf /"}
     payload = json.dumps({"hook_event_name": event, "session_id": "s1", "cwd": str(project), **fields})
     command = [sys.executable, "-S", "-c", code, str(HERE.parent / "src")]
     done = subprocess.run(command, input=payload, capture_output=True, text=True, check=True)
+    assert SAYS[event] in done.stdout
     loaded = set(json.loads(done.stderr.splitlines()[-1])) - {"__main__"}
     assert loaded - sys.stdlib_module_names == {"prompteng"} and not loaded & HEAVY
 

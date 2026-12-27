@@ -184,35 +184,125 @@ print({WRITTEN[way]})
 
 
 @pytest.mark.parametrize("value", ["deny", "decision", "findings"])
-def test_a_secret_that_is_a_word_of_the_answer_changes_no_decision(session, monkeypatch, value):
+def test_a_secret_that_is_a_word_of_the_answer_changes_no_decision(project, monkeypatch, value):
     monkeypatch.setenv("SOME_AUTH", value)
-    decision = session.after_response("rm -rf /")
+    with (project / "prompteng.toml").open("a") as file:
+        file.write('keep = ["SOME_AUTH"]\n')
+    decision = Session(find(project)).after_response("rm -rf /")
     assert decision.action == "deny" and "the word is there" in decision.explain()
 
 
-@pytest.mark.parametrize(
-    "name, value, given",
-    [
-        ("SOME_JWT", "a.b.c", False),
-        ("SENTRY_DSN", "https://abc@host/1", False),
-        ("CHAT_WEBHOOK_URL", "https://host/abc", False),
-        ("INDEX", "https://abc@host/simple", False),
-        ("https_proxy", "http://me:abc@proxy:1", False),
-        ("https_proxy", "http://proxy:1", True),
-        ("REMOTE", "ssh://git@host/some/project", True),
-        ("PAGE", "https://host/@somebody?to=me@host", True),
-        ("GIT_AUTHOR_NAME", "Dana", True),
-        ("GIT_ASKPASS", "/bin/ask", True),
-        ("SSH_AUTH_SOCK", "/run/agent", True),
-    ],
-)
-def test_what_looks_like_a_secret(project, monkeypatch, name, value, given):
+NO_SECRETS = {
+    "https_proxy": "http://proxy:1",
+    "REMOTE": "ssh://somebody@host/some/project",
+    "ORIGIN": "https://git@host/some/project",
+    "PAGE": "https://host/@somebody?to=me@host",
+    "LS_COLORS": "rs=0:di=01;34:*.pub=00;32",
+    "GIT_AUTHOR_NAME": "Dana",
+    "COMMIT_AUTHOR": "Dana",
+    "GIT_ASKPASS": "/bin/ask",
+    "SSH_ASKPASS": "/bin/ask",
+    "SSH_AUTH_SOCK": "/run/agent",
+    "XAUTHORITY": "/home/x",
+    "GIT_SSL_KEY": "/etc/x",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "user.name",
+    "GIT_CONFIG_VALUE_0": "Dana",
+}
+SOME_SECRETS = {
+    "SOME_KEY": "x",
+    "GITHUB_TOKEN": "x",
+    "CLIENT_SECRET": "x",
+    "DB_PASSWORD": "x",
+    "MYSQL_PWD": "x",
+    "GH_PAT": "x",
+    "SOME_CREDENTIALS": "x",
+    "SESSION_COOKIE": "x",
+    "SOME_JWT": "x",
+    "SENTRY_DSN": "x",
+    "CHAT_WEBHOOK_URL": "x",
+    "STORAGE_CONNECTION_STRING": "x",
+    "PROXY_AUTH": "x",
+    "GIT_ASKPASS": "https://me:abc@host",
+    "https_proxy": "http://me:abc@proxy:1",
+    "INDEX": "https://abc@host/simple",
+    "JDBC_URL": "jdbc:postgresql://host/db?user=me&password=abc",
+    "SIGNED": "https://host/file?X-Some-Signature=abc",
+    "STORAGE": "Name=some;AccountKey=abc==;Suffix=net",
+    "LIBPQ": "host=some password=abc",
+    "HEADERS": '{"Authorization": "Bearer abc"}',
+}
+
+
+@pytest.mark.parametrize("name, value", [*NO_SECRETS.items(), *SOME_SECRETS.items()])
+def test_what_looks_like_a_secret(project, monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     (project / "verifier.py").write_text(f"""
 import json, os
 print(json.dumps({{"decision": "deny" if os.environ.get({name!r}) == {value!r} else "allow"}}))
 """)
-    assert (Session(find(project)).after_response("fine").action == "deny") == given
+    given = Session(find(project)).after_response("fine").action == "deny"
+    assert given == (NO_SECRETS.get(name) == value)
+
+
+@pytest.mark.parametrize(
+    "key, value, given",
+    [
+        ("user.name", "Dana", True),
+        ("url.https://abc@host/.insteadOf", "https://host/", False),
+        ("http.extraHeader", "Authorization: Basic abc", False),
+    ],
+)
+def test_the_settings_that_git_takes_from_variables_come_whole_or_not_at_all(project, monkeypatch, key, value, given):
+    for name in [name for name in os.environ if name.startswith("GIT_CONFIG_")]:
+        monkeypatch.delenv(name)
+    settings = {"COUNT": "2", "KEY_0": "color.ui", "VALUE_0": "never", "KEY_1": key, "VALUE_1": value}
+    for name, each in settings.items():
+        monkeypatch.setenv(f"GIT_CONFIG_{name}", each)
+    (project / "verifier.py").write_text("""
+import json, os
+said = sorted(name for name in os.environ if name.startswith("GIT_CONFIG_"))
+print(json.dumps({"decision": "warn", "findings": [{"rule": "planted", "why": said}]}))
+""")
+    [finding] = Session(find(project)).after_response("fine").findings
+    assert finding["why"] == (sorted(f"GIT_CONFIG_{name}" for name in settings) if given else [])
+
+
+SHORT = {"SOME_PAT": "short"}
+LONG = {"SOME_PAT": 'a "long" one'}
+ADDRESS = {"DATABASE_URL": "postgres://me:pass-word@host/data"}
+
+
+@pytest.mark.parametrize(
+    "variable, said, told",
+    [
+        (LONG, 'so a "long" one it is', "so [SOME_PAT] it is"),
+        (SHORT, "so short it is", "so short it is"),
+        (ADDRESS, "me and pass-word at host", "me and [DATABASE_URL] at host"),
+        (ADDRESS, "it is " + ADDRESS["DATABASE_URL"], "it is [DATABASE_URL]"),
+        ({"SOME_URL": "https://host?sig=abc-123-def&x=1"}, "abc-123-def", "[SOME_URL]"),
+        ({"SOME_HEADER": "Authorization: Basic abc-123-def"}, "abc-123-def", "[SOME_HEADER]"),
+        ({"PLAIN": "a plain one"}, "a plain one", "[PLAIN]"),
+    ],
+)
+def test_no_place_of_an_answer_tells_a_secret(project, monkeypatch, variable, said, told):
+    [(name, value)] = variable.items()
+    monkeypatch.setenv(name, value)
+    with (project / "prompteng.toml").open("a") as file:
+        file.write(f'keep = ["{name}"]\n')
+    (project / "verifier.py").write_text(f"""
+import json, sys
+said, text = {said!r}, json.load(sys.stdin)["text"]
+if text == "log": sys.exit(json.dumps({{"message": said}}))
+print(json.dumps({{
+    "finding": {{"decision": "warn", "findings": [{{"rule": "planted", "why": said}}]}},
+    "error": {{"decision": "warn", "errors": [{{"check": "planted", "error": said}}]}},
+    "nothing": {{"outcome": "nothing", "why": said}},
+    "unchecked": {{"outcome": "unchecked", "why": said}},
+}}[text]))
+""")
+    for text in ("finding", "error", "nothing", "unchecked", "log"):
+        assert told in Session(find(project)).after_response(text).explain().replace('\\"', '"'), text
 
 
 def test_the_note_names_the_variable_that_was_missed_and_no_other(project, monkeypatch):
@@ -224,6 +314,12 @@ def test_the_note_names_the_variable_that_was_missed_and_no_other(project, monke
     assert "It was not given" not in Session(find(project)).after_response("fine").note
     settings(project)  # without `keep`
     assert "It was not given SOME_API_KEY:" in Session(find(project)).after_response("fine").note
+    settings(project, timeout=1)
+    (project / "verifier.py").write_text(
+        "import sys, time; print('no SOME_API_KEY yet', file=sys.stderr, flush=True); time.sleep(5)"
+    )
+    note = Session(find(project)).after_response("fine").note
+    assert "gave no answer within 1 s" in note and "It was not given SOME_API_KEY:" in note
 
 
 @pytest.mark.parametrize("keep", ['"SOME_API_KEY"', "[1]"])

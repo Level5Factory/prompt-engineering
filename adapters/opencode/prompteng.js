@@ -72,10 +72,15 @@ export const Prompteng = async ({ client, directory }) => {
     if (reply.decision !== "deny") return
     rounds.set(session, reply.reason)
     // Without a choice OpenCode takes its default agent, which may do more than the one that the person chose.
-    const body = { ...choice.get(session), parts: [{ type: "text", text: reply.reason }] }
+    const kept = waiting.get(session)
+    waiting.delete(session)
+    const parts = [{ type: "text", text: reply.reason }]
+    if (kept) parts.unshift({ type: "text", text: kept, synthetic: true })
+    const body = { ...choice.get(session), parts }
     const { error } = await client.session.promptAsync({ path: { id: session }, body }).catch((error) => ({ error }))
     if (!error) return
     rounds.delete(session)
+    if (kept) waiting.set(session, kept)
     say(reply.reason)
   }
 
