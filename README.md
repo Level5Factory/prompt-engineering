@@ -33,7 +33,7 @@ prompteng split examples/handbook.md --max 400 --always 'always apply'
 prompteng prepend 'push this fix to main'
 ```
 
-`split` cuts the [handbook](examples/handbook.md) into prompts of about 400 characters, and marks one of them to come always. `prepend` puts those that fit in front of the message. It says that nothing was verified, because no program that checks is set up, and prints:
+`split` cuts the [handbook](examples/handbook.md) into prompts of at most about 400 characters, and marks one of them to come always. `prepend` puts those that fit in front of the message. It says that nothing was verified, because no program that checks is set up, and prints:
 
 ```text
 <prompts>

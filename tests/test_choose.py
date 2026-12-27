@@ -47,9 +47,9 @@ def test_a_when_phrase_brings_in_a_prompt_that_words_would_miss(prompts):
 
 
 def test_a_when_phrase_can_be_a_line_that_names_the_stage_of_the_work():
-    prompt = Prompt("x/build", "Build", "x.md", (1, 1), "Write the test first.", when=("WORK_STAGE: 2.3.1",))
-    assert ids(choose([prompt], "WORK_STAGE: 2.3.1 - Implementation\n\nCarry on.")) == ["build"]
-    assert not ids(choose([prompt], "WORK_STAGE: 2.3.12 - Review\n\nCarry on."))
+    prompt = Prompt("x/build", "Build", "x.md", (1, 1), "Write the test first.", when=("WORK_STAGE: 4.1",))
+    assert ids(choose([prompt], "WORK_STAGE: 4.1 - Painting\n\nCarry on.")) == ["build"]
+    assert not ids(choose([prompt], "WORK_STAGE: 4.12 - Cleaning\n\nCarry on."))
 
 
 def test_the_words_of_an_example_message_help_to_find_a_prompt_and_are_never_shown(prompts):

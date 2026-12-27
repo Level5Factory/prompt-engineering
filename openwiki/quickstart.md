@@ -30,7 +30,7 @@ generated: { by: "coding-agent/openwiki-0.11.0", at: "2026-12-22T21:39:45.405Z" 
 
 # Quickstart
 
-prompteng cuts a long file of instructions into small prompts, and gives an agent those that apply with each message. It can also ask a verifier about the messages, the actions and the responses. The [README](../README.md) says how to use it, and links to the guides in `docs/`. This wiki says how it works inside, for somebody who has to change it or find out why it did what it did.
+prompteng cuts a long file of instructions into small prompts, and gives an agent those that apply with each message. It can also ask a verifier about the messages, the actions and the responses. The [README](../README.md) says how to use it. In `docs/` are guides to [use it in another repository](../docs/adopting.md), to [write prompts for a stage, a role, a task or a situation](../docs/context.md) and to [prompt caching](../docs/caching.md). This wiki says how it works inside, for somebody who has to change it or find out why it did what it did.
 
 ## One message from end to end
 
