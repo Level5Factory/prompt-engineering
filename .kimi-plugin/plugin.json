@@ -1,0 +1,15 @@
+{
+  "name": "prompteng",
+  "description": "Adds the instructions that apply to each message, from the small prompts in a project's prompts folder, and has a verifier check each response and action. Does nothing in a project without prompts.",
+  "homepage": "https://github.com/Level5Factory/prompt-engineering",
+  "license": "MIT OR Apache-2.0",
+  "hooks": [
+    { "event": "SessionStart", "command": "python3 \"$KIMI_PLUGIN_ROOT/src\" hook --agent kimi-code", "timeout": 600 },
+    { "event": "UserPromptSubmit", "command": "python3 \"$KIMI_PLUGIN_ROOT/src\" hook --agent kimi-code", "timeout": 600 },
+    { "event": "PreToolUse", "command": "python3 \"$KIMI_PLUGIN_ROOT/src\" hook --agent kimi-code", "timeout": 600 },
+    { "event": "PostToolUse", "command": "python3 \"$KIMI_PLUGIN_ROOT/src\" hook --agent kimi-code", "timeout": 600 },
+    { "event": "PostToolUseFailure", "command": "python3 \"$KIMI_PLUGIN_ROOT/src\" hook --agent kimi-code", "timeout": 600 },
+    { "event": "PostCompact", "command": "python3 \"$KIMI_PLUGIN_ROOT/src\" hook --agent kimi-code", "timeout": 600 },
+    { "event": "Stop", "command": "python3 \"$KIMI_PLUGIN_ROOT/src\" hook --agent kimi-code", "timeout": 600 }
+  ]
+}

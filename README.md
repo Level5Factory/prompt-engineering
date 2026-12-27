@@ -1,6 +1,6 @@
 # prompteng
 
-An AI agent reads its instruction file, such as `AGENTS.md` or `CLAUDE.md`, in full at the start of every session, and those files tend to grow. prompteng cuts a long one into small prompts and gives the agent only those that fit each message. It is for anybody who works with Claude Code or another AI agent and has more rules than fit on a page or two.
+An AI agent reads its instruction file, such as `AGENTS.md` or `CLAUDE.md`, in full at the start of every session, and those files tend to grow. prompteng cuts a long one into small prompts and gives the agent only those that fit each message. It is for anybody who works with an AI agent, such as Claude Code, Codex, Copilot or Gemini CLI, and has more rules than fit on a page or two. It is not tied to one company's agent or model.
 
 It can also ask a program of your choice to check each message, action and response.
 
@@ -57,7 +57,7 @@ Everything else in the handbook, such as the rules for refunds and for the datab
 
 1. **Split.** It breaks a Markdown file into small prompts at its headings and labels, without rewording or losing a line. You keep editing the file, and split it again.
 2. **Prepend.** It finds prompts by the words of the message, and by a [context](docs/context.md) if you define one, such as the stage of the work or the agent's role. An agent gets each prompt once, and not again with every message.
-3. **Verify.** If you name a [verifier](docs/verifier.md), it is asked before each response, before and after each action, and after the response. In Claude Code that happens by itself. Elsewhere your agent or a script has to ask.
+3. **Verify.** If you name a [verifier](docs/verifier.md), it is asked before each response, before and after each action, and after the response. In [an agent that runs hooks](docs/agents.md) that happens by itself. Elsewhere your agent or a script has to ask.
 
 There is no language model inside: the same message always brings the same prompts. Words miss a prompt that says the same thing in other words, so [mark what an agent must never miss](docs/prompts.md#when-a-prompt-is-chosen).
 
@@ -70,10 +70,14 @@ There is no language model inside: the same message always brings the same promp
    /plugin install prompteng --marketplace Level5Factory/prompt-engineering
    ```
 
+   Codex, GitHub Copilot CLI, Qwen Code and Kimi Code take the same plugin, and there are [adapters](docs/agents.md) for Gemini CLI, OpenCode and Kilo Code. Any other agent can use MCP or the command line.
+
 | Read | To |
 | --- | --- |
 | [Use prompteng in your repository](docs/adopting.md) | set it up, share prompts between repositories, or remove it again |
 | [Connect your agent](docs/connect.md) | use it from Claude Code, over the Model Context Protocol (MCP) or from a shell |
+| [Which agent can do what](docs/agents.md) | use it in Codex, Copilot CLI, Qwen Code, Kimi Code, Gemini CLI, OpenCode or Kilo Code, and see what works there |
+| [Write an adapter](docs/adapters.md) | connect an agent that is not in that list |
 | [The prompts](docs/prompts.md) | see what is in a prompt's file, and when it is chosen |
 | [Stages, roles and other contexts](docs/context.md) | give each agent only what its place in the work needs, with a [starter guide](examples/playbook/playbook.md) to copy |
 | [Settings](docs/settings.md) | change how much text comes, and see what is stored on your computer |

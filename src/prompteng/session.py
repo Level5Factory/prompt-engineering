@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import shlex
+import shutil
 import sys
 import time
 from collections.abc import Iterable, Sequence
@@ -34,6 +35,15 @@ _CLAIM = 60  # seconds that a hook has for giving the agent what waits
 _UNUSED = 30 * 24 * 3600  # seconds after which a session's file is cleared away
 _FAILED = f"failed {_STAND_DOWN} times in a row and is not asked again until the next message."
 STOOD_DOWN = f"Not verified: the verifier {_FAILED}"
+_UNHEARD = "Not verified: the agent did not tell its hooks what it answered."
+_HERE = (  # one that somebody's own adapter can set, and then what each agent in `agents.py` sets
+    "PROMPTENG_SESSION",
+    "CLAUDE_CODE_SESSION_ID",
+    "CODEX_SESSION_ID",
+    "COPILOT_AGENT_SESSION_ID",
+    "KIMI_CODE_SESSION_ID",
+    "QWEN_CODE_SESSION_ID",
+)
 STANDS_DOWN = f"The verifier {_FAILED}"
 
 
@@ -73,11 +83,15 @@ def clear_unused() -> None:
         with suppress(OSError):  # another session clears it at this moment, or the folder is closed to us
             if file.stat().st_mtime < time.time() - _UNUSED:
                 file.unlink(missing_ok=True)
+    for folder in _state_folder().glob("[0-9a-f]" * 32):  # what an agent was still to be told
+        with suppress(OSError):
+            if folder.stat().st_mtime < time.time() - _UNUSED:
+                shutil.rmtree(folder)
 
 
 def session_here() -> str:
-    """The Claude Code session that this process runs in. Its hooks and its commands know that of themselves."""
-    return os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    """The agent's session that this process runs in, where the agent tells its commands of it."""
+    return next(filter(None, map(os.environ.get, _HERE)), "")
 
 
 def _command(config: Config, name: str) -> tuple[str, str]:
@@ -459,8 +473,11 @@ class Session:
                 self._wait(name for name in waiting if name not in given)
         return chosen, decision
 
-    def after_response(self, text: str) -> Decision:
-        return self._ask("turn-end", role="agent", text=text)
+    def after_response(self, text: str | None) -> Decision:
+        """Check a response. One that nobody can tell is not verified, and never passes as an empty one."""
+        if text is None and self.config.verifier:
+            return Decision(self.config.unavailable, verified=False, note=_UNHEARD)
+        return self._ask("turn-end", role="agent", text=text or "")
 
     def before_action(self, tool: str, arguments: object) -> Decision:
         return self._ask("before-tool", tool={"name": tool, "input": arguments})

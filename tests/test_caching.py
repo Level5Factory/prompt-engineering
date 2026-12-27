@@ -57,7 +57,7 @@ def test_without_any_prompt_the_message_stays_alone(project, capsys):
 
 
 def test_every_session_in_a_folder_starts_with_the_same_text(project, monkeypatch, capsys):
-    from prompteng.claude_code import answer
+    from prompteng.agents import answer
 
     main(["split", "handbook.md", "--max", "400"])
 

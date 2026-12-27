@@ -18,15 +18,18 @@ from pathlib import Path
 import pytest
 from conftest import sent, settings
 
-from prompteng.claude_code import answer
+from prompteng.agents import answer
 from prompteng.cli import main
 from prompteng.config import find
 from prompteng.session import Session, state_file
 from prompteng.workspace import Workspace, touched
 
 
+pytestmark = pytest.mark.usefixtures("in_claude_code")
+
+
 @pytest.fixture
-def hook(project, monkeypatch):
+def hook(project, monkeypatch, in_claude_code):
     main(["split", "handbook.md", "--max", "400"])
 
     def run(event, **fields):

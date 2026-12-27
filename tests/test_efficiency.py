@@ -17,7 +17,7 @@ from os.path import commonprefix
 from pathlib import Path
 
 from prompteng.choose import render
-from prompteng.claude_code import answer
+from prompteng.agents import answer
 from prompteng.cli import main
 from prompteng.config import find
 from prompteng.session import Session
