@@ -32,7 +32,7 @@ content.append({"type": "text", "text": parts["message"]})
 
 ## What still costs
 
-**Each prompt that an agent fetches is one more request**, which reads the whole conversation again, if only from the cache. So let the prompts come with the message: give the [context](context.md) in it, and add a [`when` phrase](../README.md#the-prompts) to a prompt that the words miss.
+**Each prompt that an agent fetches is one more request**, which reads the whole conversation again, if only from the cache. So let the prompts come with the message: give the [context](context.md) in it, and add a [`when` phrase](prompts.md#when-a-prompt-is-chosen) to a prompt that the words miss.
 
 ## How it stays that way
 

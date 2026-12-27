@@ -170,7 +170,7 @@ def load_file(path: Path) -> tuple[Prompt, bool]:
         NAME.fullmatch(name) and isinstance(values, list) and values and all(isinstance(v, str) for v in values)
         for name, values in where.items()
     ):
-        raise LibraryError(f'{path}: for must name contexts with lists of values, as in {{ stage = ["2.3"] }}')
+        raise LibraryError(f'{path}: for must name contexts with lists of values, as in {{ stage = ["release"] }}')
     prompt = Prompt(
         id=fields["id"],
         title=fields["title"],

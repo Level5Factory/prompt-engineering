@@ -60,7 +60,7 @@ Until then the verifier already goes by the new state. A prompt that the words o
 
 ## What is on disk
 
-In Claude Code, and on the command line with `--session`, a `Session` keeps a file of JSON lines in `~/.local/state/prompteng/`. The file's name is a hash of the session's name and the project's folder. Each process reads the file from the top and works out where things stand. The [README](../../README.md#what-is-stored) says what is stored.
+In Claude Code, and on the command line with `--session`, a `Session` keeps a file of JSON lines in `~/.local/state/prompteng/`. The file's name is a hash of the session's name and the project's folder. Each process reads the file from the top and works out where things stand. The [guide to the settings](../../docs/settings.md#what-is-stored) says what is stored.
 
 Lines are only ever added. A line about prompts, the context or a failure says only what changed, so two hooks that run at the same moment do not undo each other there. The state of the last message and what still waits are written whole, so there the last line wins. A process can be stopped in the middle of a line. That line is passed over, and the next one starts on a line of its own. In Claude Code, `Workspace` keeps a second file, also for a session in one project. It says which projects take part, in which of them the agent works, which had a verifier, and which have not been told of a compaction. What has to be known while the settings of a project cannot be read belongs there, because no `Session` can be opened then.
 
@@ -72,7 +72,7 @@ If a `Session` cannot write a line, that is an error. But what is noted around a
 
 ## Asking the verifier
 
-There are four checks: before a response, before and after an action, and after the response. The [README](../../README.md#the-verifier) has the form of the question and of the answer. The question is put together in `session.py`: in `_ask`, in the methods that call it, and in `_entry` for each prompt. The answer is read in `verifier.py`. Both follow version 1 of [agent-verifier's protocol](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PROTOCOL.md). How agent-verifier comes to its answer is in [its own wiki](https://github.com/Level5Factory/agent-verifier/blob/main/openwiki/concepts/design.md).
+There are four checks: before a response, before and after an action, and after the response. [docs/verifier.md](../../docs/verifier.md#what-it-is-asked) has the form of the question and of the answer. The question is put together in `session.py`: in `_ask`, in the methods that call it, and in `_entry` for each prompt. The answer is read in `verifier.py`. Both follow version 1 of [agent-verifier's protocol](https://github.com/Level5Factory/agent-verifier/blob/main/docs/PROTOCOL.md). How agent-verifier comes to its answer is in [its own wiki](https://github.com/Level5Factory/agent-verifier/blob/main/openwiki/concepts/design.md).
 
 The answer is read in this order:
 

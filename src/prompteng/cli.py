@@ -252,7 +252,7 @@ def _parser() -> argparse.ArgumentParser:
             action="append",
             default=[],
             metavar="NAME=VALUE",
-            help=f"what changes in the context, such as stage=2.3.1: {what} stay in it; repeatable, and empty ends it",
+            help=f"what changes in the context, such as stage=release: {what} stay in it; repeatable, and empty ends it",
         )
     front.add_argument("--start", action="store_true", help="begin the session anew, with no prompt in force")
     front.add_argument("--json", action="store_true")

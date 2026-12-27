@@ -529,8 +529,8 @@ def test_a_value_that_no_prompt_is_for_is_said_once(session, playbook, capsys):
 
 
 def test_the_lines_at_the_top_of_a_message_give_the_context():
-    labels = {"stage": "ACTIVE_NODE", "role": "ROLE", "task": ""}
-    top = "ACTIVE_NODE: 2.3.1 - Implementation\nBUDGET: 5\nrole: Builder (lead), Verifier\n"
+    labels = {"stage": "WORK_STAGE", "role": "ROLE", "task": ""}
+    top = "WORK_STAGE: 2.3.1 - Implementation\nBUDGET: 5\nrole: Builder (lead), Verifier\n"
     assert from_message(top + "\nDo it.", labels) == {"stage": ("2.3.1",), "role": ("Builder", "Verifier")}
     assert from_message("ROLE:\nDo it.", labels) == {"role": ()}
     assert from_message("Look at this log:\n\nROLE: Verifier", labels) == {}
