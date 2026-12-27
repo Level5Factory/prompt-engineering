@@ -29,7 +29,7 @@ const client = {
   session: {
     get: async ({ path }) => ({ data: { id: path.id, parentID: path.id === "child" ? "main" : undefined } }),
     messages: async () => ({ data: said }),
-    promptAsync: async ({ body }) => { sent.push(body.parts[0].text); return {} },
+    promptAsync: async ({ body }) => { sent.push(body); return {} },
   },
 }
 const hooks = await Prompteng({ client, directory })
@@ -38,7 +38,8 @@ for (const [step, sessionID, value, more] of steps) {
     if (step === "message") {
       const part = { id: "prt_0abc", messageID: "m", sessionID, type: "text", text: value }
       const parts = [part, { id: "prt_0abd", type: "text", text: "a file", synthetic: true }]
-      await hooks["chat.message"]({ sessionID }, { message: {}, parts })
+      const model = { providerID: "lab", modelID: "large", ...more?.model }
+      await hooks["chat.message"]({ sessionID }, { message: { agent: more?.agent ?? "build", model }, parts })
       const stored = Object.fromEntries(parts.map((each) => [each.id, each.text]))
       seen.push(Object.keys(stored).toSorted().map((id) => stored[id]))
     } else if (step === "tool") {
@@ -51,7 +52,7 @@ for (const [step, sessionID, value, more] of steps) {
       await hooks["shell.env"]({ sessionID }, { env })
       seen.push(env)
     } else {
-      const info = { id: `msg_${++turns}`, role: "assistant" }
+      const info = { id: `msg_${++turns}`, role: "assistant", time: { created: 1, completed: 2 } }
       said = [...(said ?? []), { info: { ...info, ...more }, parts: [{ type: "text", text: value }] }]
       if (more?.lost) said = undefined
       await hooks.event({ event: { type: step, properties: { sessionID } } })
@@ -115,12 +116,33 @@ def test_opencode_holds_back_what_the_verifier_denies(opencode):
     assert "the word is there" in message["held"] and message["held"] in toasts
     assert "the word is there" in tool["held"] and "Only the person can allow this" in asked["held"]
     assert warned.startswith("done\n\n") and "the word is there" in warned
-    assert len(went_on) == 1 and "the word is there" in went_on[0]  # the second time the turn ends
+    assert len(went_on) == 1 and "the word is there" in went_on[0]["parts"][0]["text"]  # not when it ends again
+
+
+@needs_node
+@pytest.mark.parametrize("variant", [{}, {"variant": "high"}])
+def test_what_goes_on_has_no_more_rights_than_the_person_gave(opencode, variant):
+    plan = {"agent": "plan", "model": {"providerID": "other", **variant}}
+    steps = ["message", "main", "hello"], ["message", "main", "hello", plan], ["session.idle", "main", "rm -rf"]
+    _, _, [went_on] = opencode(*steps)
+    del went_on["parts"]
+    assert went_on == {"agent": "plan", "model": {"providerID": "other", "modelID": "large"}, **variant}
+
+
+@needs_node
+def test_a_response_that_has_only_begun_is_left_for_the_end_of_its_turn(opencode, project):
+    begun = {"id": "msg_9", "time": {"created": 3}}
+    first, second = ["session.idle", "main", "rm -rf"], ["session.idle", "main", "", begun]
+    _, _, went_on = opencode(["message", "main", "hello"], first, second)
+    assert len(went_on) == 1 and sent(project)["text"] == "rm -rf"
+    _, _, went_on = opencode(["message", "main", "hello"], second, ["session.idle", "main", "rm -rf", {"id": "msg_9"}])
+    assert len(went_on) == 1
 
 
 @needs_node
 def test_what_goes_on_after_a_turn_was_held_back_is_no_message_of_the_person(opencode, project):
-    _, _, [reason] = opencode(["message", "main", "hello"], ["session.idle", "main", "rm -rf"])
+    _, _, [went_on] = opencode(["message", "main", "hello"], ["session.idle", "main", "rm -rf"])
+    reason = went_on["parts"][0]["text"]
     seen, _, _ = opencode(["message", "main", "hello"], ["session.idle", "main", "rm -rf"], ["message", "main", reason])
     assert seen[-1] == [reason, "a file"] and sent(project)["event"] == "turn-end"
 

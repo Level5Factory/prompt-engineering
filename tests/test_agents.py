@@ -18,6 +18,7 @@ from conftest import sent, settings
 
 from prompteng.agents import _SEE, AGENTS, _Owed
 from prompteng.cli import main
+from prompteng.hooks import Reply
 from prompteng.session import _HERE
 
 ROOT = Path(__file__).parent.parent
@@ -388,6 +389,36 @@ def test_only_the_person_learns_how_to_go_on_without_the_verifier(every, project
         assert "What they can do is in prompteng's docs/settings.md" in model
 
 
+@pytest.mark.parametrize("fault", [MemoryError(), ValueError("Traceback (most recent call last):\nsomewhere")])
+def test_a_fault_is_told_whatever_its_text_looks_like(every, monkeypatch, fault):
+    def fails(*_):
+        raise fault
+
+    monkeypatch.setattr("prompteng.hooks.Workspace", fails)
+    heard = every("message", "hello")
+    told = heard.person or heard.model
+    assert "not verified: " in told and (str(fault) or "MemoryError") in told
+
+
+def test_the_model_tells_of_the_project_with_a_fault_and_not_of_the_one_without_a_verifier(every, tmp_path):
+    for name, text in {"app": "", "web": "limit = 'three'"}.items():
+        (tmp_path / "both" / name / "prompts").mkdir(parents=True)
+        (tmp_path / "both" / name / "prompteng.toml").write_text(text)
+    heard = every("start", cwd=str(tmp_path / "both"))
+    if heard.person:
+        assert "app: Not verified: no verifier" in heard.person
+    else:
+        assert "Tell the person: web: prompteng failed" in heard.model and "app: " not in heard.model
+
+
+def test_the_model_reads_once_that_the_verifier_is_gone(every, project):
+    settings(project, unavailable="deny")
+    every("start")
+    settings(project, verifier=False)
+    heard = every("after", "ls")
+    assert (heard.model + heard.reason).count("is gone") == 1
+
+
 def test_the_guide_has_what_the_agent_points_the_person_to():
     guide = (ROOT / "docs" / "settings.md").read_text()
     assert re.search("under '(.+)'", _SEE)[1] in re.findall("^## (.+)$", guide, re.MULTILINE)
@@ -419,6 +450,15 @@ def test_no_answer_after_an_action_gets_too_long_for_copilot(session):
     [rules] = owed()
     assert len(rules) > 6000 and _Owed(SESSION).owe("y" * 4000)
     assert [copilot("after", "ls").model for _ in range(2)] == [rules, "y" * 4000]
+
+
+def test_what_is_new_leaves_no_answer_too_long_either(session, monkeypatch):
+    long = Reply(context="p" * 8000, notice="n" * 2500)
+    monkeypatch.setattr("prompteng.agents.respond", lambda *_: long)
+    codex = session(Codex)
+    assert codex("message", "hello").model == long.context
+    monkeypatch.setattr("prompteng.agents.respond", lambda *_: Reply())
+    assert codex("after", "ls").model == f"Tell the person: {long.notice}"
 
 
 def test_what_an_ended_session_was_owed_is_cleared_away(session):
@@ -459,6 +499,21 @@ def test_codex_is_known_by_its_events_too(session, monkeypatch):
     codex = session(Codex)
     monkeypatch.delenv("PLUGIN_ROOT")
     assert codex("before", "deploy").held == "deny"
+
+
+def test_an_agent_that_only_looks_like_codex_has_to_say_that_there_was_no_response(session):
+    codex = session(Codex)
+    assert "Not verified" not in str(codex.hook("Stop", turn_id="t1"))
+    assert "did not tell its hooks" in str(codex.hook("Stop"))
+
+
+@pytest.mark.parametrize("verifier", [True, False])
+def test_an_agent_that_never_tells_its_response_says_so_at_the_start(every, project, verifier):
+    settings(project, verifier=verifier)
+    heard = every("start")
+    says = "no response is checked" in heard.model
+    assert says == (verifier and every.agent.name == "agent-plugins")
+    assert "no response is checked" not in every("message", "hello").model
 
 
 def test_an_unknown_agent_is_an_error_that_holds_nothing_back(capsys):

@@ -108,6 +108,7 @@ class Agent:
     asks: bool = True  # whether a hook can have it ask the person to allow a step
     shows: tuple[str, ...] = _ALL  # the events at which a hook can tell the person something
     everywhere: bool = True  # whether it can so wherever the agent runs, and not only in its terminal
+    ends: bool = True  # whether it tells its hooks what the response was
     silent: bool = False  # whether it leaves the response out, or says null, when there was none
     keeps: bool = False  # whether the model gets both a tool's output and what a hook objects to in it
     deaf: tuple[str, ...] = ()  # the events at which a hook can't tell the model something
@@ -138,7 +139,7 @@ AGENTS = {
     "qwen-code": Agent(
         _claude_code, shows=(_END,), everywhere=False, silent=True, session="QWEN_CODE_SESSION_ID"
     ),
-    "agent-plugins": Agent(_standard, asks=False, shows=(), deaf=(_BEFORE,)),
+    "agent-plugins": Agent(_standard, asks=False, shows=(), ends=False, deaf=(_BEFORE,)),
     "plain": Agent(_plain, keeps=True),
 }
 
@@ -153,7 +154,8 @@ def _whose(payload: dict) -> Agent:
     elif session and session == os.environ.get("QWEN_CODE_SESSION_ID"):
         name = "qwen-code"
     elif root and root == os.environ.get("CLAUDE_PLUGIN_ROOT") or "turn_id" in payload:
-        name = "codex"
+        # It gives a turn with every event but the start. Another one may keep the response to itself.
+        return replace(AGENTS["codex"], silent="turn_id" in payload)
     elif payload.get("hook_event_name") in (*_GEMINI, "PreCompress"):
         name = "gemini-cli"
     else:  # one that has taken over the hooks of Claude Code, as far as anybody can tell
@@ -210,8 +212,10 @@ def _read(given: dict, agent: Agent) -> dict:
     if _compacted(given, agent):
         # What applies comes back as after a compaction in Claude Code, only that it has to wait for the next step.
         return payload | {"hook_event_name": _START, "source": "compact"}
-    if event == _START and payload.get("source") == "new":
-        payload["source"] = "startup"
+    if event == _START:
+        payload["never_heard"] = not agent.ends
+        if payload.get("source") == "new":
+            payload["source"] = "startup"
     if isinstance(prompt := payload.get("prompt"), list):  # of parts, some of which can be pictures
         prompt = "\n".join(str(part["text"]) for part in prompt if isinstance(part, dict) and part.get("text"))
     if event == _MESSAGE:
@@ -343,8 +347,12 @@ class _Owed:
 
 def _to_pass_on(notice: str) -> str:
     """What an agent can tell the person of a notice. That a project has no verifier is no fault."""
-    lines = (line.replace(NOT_CONFIGURED, "").strip() for line in for_agent(notice).splitlines())
-    return "\n".join(line for line in lines if line and not line.endswith(":"))  # of a project with nothing else
+    lines = []
+    for line in for_agent(notice).splitlines():
+        before, found, after = line.partition(NOT_CONFIGURED)
+        if not (found and before.endswith(": ") and not after.strip()):  # that has only the project's name
+            lines.append(f"{before}{after}".strip())
+    return "\n".join(filter(None, lines))
 
 
 def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
@@ -364,7 +372,7 @@ def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
     notices, unkept = [for_person(reply.notice)], list[str]()
     text = "" if shown and agent.everywhere else _to_pass_on(reply.notice)
     if text and owed.tell(text, event):
-        if not aside and text in f"{reply.context}\n{reason}":  # the model reads it there
+        if not aside and text in "\n".join([*context, reason]):  # the model reads it there
             text = ""
         if for_agent(reply.notice) != reply.notice:  # it is not told the way to go on without the checks
             text = f"{text} {_SEE}".strip()
@@ -373,17 +381,20 @@ def _fitted(agent: Agent, payload: dict, reply: Reply, waits: bool) -> Reply:
             context.append(text)
         elif text and not owed.owe(text):
             unkept.append(text)
-    new = "\n\n".join(filter(None, context))
     waits = waits or event in agent.deaf or event == _END or event == _MESSAGE and bool(decision)
     if event == _AFTER and agent.only:
         output = payload.get("tool_response")
         waits = waits or payload.get("tool_name") not in agent.only or not isinstance(output, str) or len(output) >= _CUT
+    context = [text for text in context if text]
     if waits:
-        if new and not owed.owe(new):
+        if context and not owed.owe(new := "\n\n".join(context)):
             unkept.append(new)
-        new = ""
-    elif not aside:
+        context = []
+    new = "\n\n".join(context)
+    if not waits and not aside:
         room = agent.room if event == _MESSAGE else _ROOM
+        while len(new) > room and len(context) > 1 and owed.owe(context.pop()):
+            new = "\n\n".join(context)
         before = owed.pay(room - len(new), sure=event != _MESSAGE)
         new = "\n\n".join(filter(None, [*(text for text in before if text.removeprefix(_PASS_ON) not in new), new]))
         if event == _START and agent.form is _gemini and new:

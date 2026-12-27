@@ -29,7 +29,7 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 | The prompts for each message | yes | yes | yes | yes | yes | yes | yes | yes |
 | A denied message is held back | yes | yes | yes | yes | yes | yes | yes | yes |
 | A denied action is held back | yes | yes | yes | yes | yes | yes [^1] | yes | yes |
-| An action that needs you | you are asked | held back | you are asked | you are asked | held back | held back | held back | held back |
+| An action that needs you | you are asked [^9] | held back | you are asked [^9] | you are asked [^9] | held back | held back | held back | held back |
 | What is found after an action reaches the agent | yes | yes | yes | yes | yes [^2] | yes [^1] | yes [^3] | yes |
 | A denied response goes back once | yes | yes | yes [^4] | yes | yes [^5] | yes | yes | not checked [^6] |
 | What always applies returns after a compaction | at once | at once | with the next step | at once | with the next step | after `/compress` [^7] | with the next step | after ten messages |
@@ -40,9 +40,10 @@ Like the plugin for Claude Code, each of these does nothing in a project without
 [^3]: Not after a tool that failed: a plugin is not told of that.
 [^4]: Copilot CLI doesn't tell its hooks what the response was. It is read from the session's record on your disk. If it isn't there in time, the response counts as not verified.
 [^5]: Not with `kimi -p`, which runs no hook at the end.
-[^6]: The standard gives a hook no text of the response, so there is nothing to check.
+[^6]: The standard gives a hook no text of the response, so there is nothing to check. If the project has a verifier, the agent is asked to tell you so when a session starts.
 [^7]: When Gemini CLI compacts by itself, no hook can tell. Then it returns after ten messages at the latest.
 [^8]: Its terminal shows them at the end of a turn only.
+[^9]: Where nobody can answer, as in a run with `-p`, the action is held back.
 
 "With the next step" means with the output of the next tool or with your next message, whichever comes first. "From the agent" means that the agent is asked to tell you, once in each turn, since its program shows you nothing that a hook says. "Both" means that its terminal shows them, and that the agent is asked too, because it can also run where nothing shows them, such as in an editor. It is not told how to go on without a verifier that is missing. [The guide to the settings](settings.md#when-the-verifier-gives-no-answer) says why, and what you can do.
 

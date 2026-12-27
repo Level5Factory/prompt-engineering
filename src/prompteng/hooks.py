@@ -35,6 +35,7 @@ _MOST = 9900
 _VALUES = 400  # for the values of one context in that list
 _CATALOGUE = 1500  # kept for the list of prompts, when what always applies is given again beside it
 _FAILED = "prompteng failed, so this step has no prompts and is not verified: {}"
+_NEVER_HEARD = "Not verified: this agent does not tell its hooks what it answers, so no response is checked."
 _GONE = "Not verified: the verifier that this session had for {} is gone, as its settings name none or are not there."
 _HOW_IT_ENDS = "Put them back, or end the session and resume it, to go on without."
 _IT_ENDED = "The session goes on without it."
@@ -58,8 +59,12 @@ def for_agent(text: str) -> str:
     return _ASIDE.sub("", text)
 
 
+def _why(error: Exception) -> str:
+    return str(error) or type(error).__name__  # some have no text
+
+
 def failed(error: Exception) -> Reply:
-    return Reply(notice=_FAILED.format(error))
+    return Reply(notice=_FAILED.format(_why(error)))
 
 
 def catalogue(session: Session, most: int = _PROMPTS) -> str:
@@ -240,7 +245,7 @@ class _Project:
     def _fail(self, error: Exception) -> None:
         # What the verifier found before the fault stays, and what it held back stays held.
         found = self.checked or Reply()
-        note, way = str(error), self.way
+        note, way = _why(error), self.way
         if note != self.note:  # that a verifier is gone or not approved is no fault in here
             note, way = (_FAILED if self.checked is None else _NO_PROMPTS).format(note), ""
         if not found.decision and (self.deny or isinstance(error, ConfigError) and error.deny):
@@ -315,7 +320,8 @@ class _Project:
                 session.forget()  # after a resume the agent still has its prompts
             session.restart(self.anew)
             gap = missing(*session.config.libraries)
-            again, notes = "", [gap, "" if session.config.verifier else self.whole_note]
+            unheard = _NEVER_HEARD if payload.get("never_heard") else ""
+            again, notes = "", [gap, unheard if session.config.verifier else self.whole_note]
             if payload.get("source") == "compact" and self.aside:
                 session.compacted()
                 self.chosen = session.catch_up()
@@ -420,7 +426,7 @@ def respond(payload: dict, settings: Path | None = None) -> Reply:
         try:
             named = _turn_to([each for each in projects if each.below and not each.lost], workspace, payload)
         except Exception as error:
-            lost = _WHICH.format(error)
+            lost = _WHICH.format(_why(error))
     # Those that want the least go first, so that the room they leave goes to the others.
     left = _PROMPTS
     turns = sorted(projects, key=_Project.wants) if len(projects) > 1 else projects

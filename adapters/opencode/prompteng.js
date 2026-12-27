@@ -11,6 +11,7 @@ export const Prompteng = async ({ client, directory }) => {
   const starts = new Map() // what the start of a session said, until a message brings it
   const rounds = new Map() // sessions that go on because the end of their turn was held back, with the reason
   const checked = new Map() // the last response of each session that was checked
+  const choice = new Map() // the agent and the model that the person chose for the last message
 
   const say = (message) =>
     client.tui.showToast({ body: { title: "prompteng", message, variant: "warning" } }).catch(() => {})
@@ -50,7 +51,8 @@ export const Prompteng = async ({ client, directory }) => {
     if (!begun.has(session) || parents.get(session)) return
     const again = rounds.delete(session)
     const { data } = await client.session.messages({ path: { id: session } }).catch(() => ({}))
-    const last = data?.findLast(({ info }) => info.role === "assistant" && !info.summary) // which compactions write
+    const finished = ({ info }) => info.role === "assistant" && info.time.completed && !info.summary // of a compaction
+    const last = data?.findLast(finished)
     if (data && (!last || last.info.id === checked.get(session))) return // there is no new response
     checked.set(session, last?.info.id)
     if (last?.info.error?.name === "MessageAbortedError") return // the person stopped it
@@ -59,15 +61,16 @@ export const Prompteng = async ({ client, directory }) => {
     const reply = await ask("Stop", session, { last_assistant_message: said, stop_hook_active: again })
     if (reply.decision !== "deny") return
     rounds.set(session, reply.reason)
-    const parts = [{ type: "text", text: reply.reason }]
-    const { error } = await client.session.promptAsync({ path: { id: session }, body: { parts } })
+    // Without a choice OpenCode takes its default agent, which may do more than the one that the person chose.
+    const body = { ...choice.get(session), parts: [{ type: "text", text: reply.reason }] }
+    const { error } = await client.session.promptAsync({ path: { id: session }, body })
     if (!error) return
     rounds.delete(session)
     say(reply.reason)
   }
 
   return {
-    "chat.message": async ({ sessionID }, { parts }) => {
+    "chat.message": async ({ sessionID }, { message, parts }) => {
       await begin(sessionID)
       const texts = parts.filter((part) => part.type === "text" && !part.synthetic).map((part) => part.text)
       const prompt = texts.join("\n")
@@ -77,6 +80,8 @@ export const Prompteng = async ({ client, directory }) => {
         say(reply.reason)
         throw new Error(reply.reason) // which keeps the message from the model
       }
+      const { variant, ...model } = message.model ?? {}
+      choice.set(sessionID, { agent: message.agent, model, variant })
       const text = [starts.get(sessionID), reply.context].filter(Boolean).join("\n\n")
       starts.delete(sessionID)
       // Parts are put in the order of their ids, which are digits and letters after `prt_`. So this one is the first.
