@@ -6,7 +6,7 @@ You commit only the prompts, and a settings file if you need one. The tool stays
 
 ## Set it up
 
-You need Python 3.11 or later. [`uvx`](https://docs.astral.sh/uv/) runs the tool without installing it. Set `COMMIT` to the full name of a commit of this repository, so that a change here reaches you only when you choose it. A [release](https://github.com/Level5Factory/prompt-engineering/releases) such as `v0.1.0a1` does too, as long as nobody moves its tag:
+You need Python 3.11 or later. [`uvx`](https://docs.astral.sh/uv/) runs the tool without installing it. Set `COMMIT` to the full name of a commit of this repository, so that a change here reaches you only when you choose it. The tag of a [release](https://github.com/Level5Factory/prompt-engineering/releases) does too, as long as nobody moves it. [CHANGELOG.md](../CHANGELOG.md) says what each brings:
 
 ```sh
 COMMIT=...
@@ -84,7 +84,7 @@ If a [verifier](verifier.md) is to check each step too, name it in `prompteng.to
 
 To see that the plugin is on, start a session and ask the agent which prompts it was given a list of.
 
-A cloud session runs in the folder above its repositories. There the prompts come in by themselves, from the repositories that the work is about, but a repository's verifier needs [your approval](connect.md#claude-code). To approve those of all its repositories, set `PROMPTENG_TRUST` to that folder in the variables of the cloud environment. To find out which it is, ask the agent in such a session to run `pwd` before it does anything else. prompteng names the folder too, when it says that nobody approved a verifier.
+A cloud session runs in the folder above its repositories. There the prompts come in by themselves, from the repositories that the work is about, but a repository's verifier needs [your approval](connect.md#claude-code). To approve those of all its repositories, set `PROMPTENG_TRUST` to that folder in the variables of the cloud environment. To find out which it is, ask the agent in such a session to run `pwd` before it does anything else. prompteng names the folder too, when it says that nobody approved a verifier, also where every step is held back for that.
 
 ## When a program wraps the messages
 

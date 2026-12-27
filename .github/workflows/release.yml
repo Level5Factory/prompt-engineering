@@ -1,0 +1,50 @@
+# Prepares each version as a draft on the releases page, for a person to publish. AGENTS.md says how to make one.
+# Guide: https://github.com/Level5Factory/common-agent-infrastructure-operations/blob/main/docs/release.md
+name: release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # by hand, by an agent, or by the job that merges: `gh workflow run release.yml`
+    inputs:
+      dry-run:
+        description: Say what is due, and make nothing.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-check-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Level5Factory/common-agent-infrastructure-operations/actions/release@c697812d29395e9a63d60d819068e33a80ef8766
+
+  publish:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-publish${{ inputs.dry-run && '-dry' || '' }} # a dry run must not push a waiting run out of the line
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false # the release is made with gh; a `publish` hook that runs `git push` needs this line gone
+      - uses: Level5Factory/common-agent-infrastructure-operations/actions/release@c697812d29395e9a63d60d819068e33a80ef8766
+        with:
+          dry-run: ${{ inputs.dry-run }}

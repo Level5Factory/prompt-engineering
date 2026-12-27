@@ -36,6 +36,6 @@ Without the plugin, [install the command](#anything-else), and put the events of
 
 ## Anything else
 
-Install the command where your agent or script finds it, with `pip install git+https://github.com/Level5Factory/prompt-engineering`. `prompteng prepend` prints a message with the prompts that apply in front of it, and has it checked. `prompteng verify` has an action or a response checked. Give both the same `--session NAME`, and each prompt is given once and the verifier is told which were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
+Install the command where your agent or script finds it, with `pip install git+https://github.com/Level5Factory/prompt-engineering`. `prompteng prepend` prints a message with the prompts that apply in front of it, and asks the verifier about it if the project has one. `prompteng verify` asks it about an action or a response. Give both the same `--session NAME`, and each prompt is given once and the verifier is told which were in force; `--start` begins that session anew. `prompteng --help` lists the rest.
 
 If your program calls a model itself, [the guide to caching](caching.md) says where the cache can end.
